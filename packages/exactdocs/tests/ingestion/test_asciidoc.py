@@ -910,3 +910,46 @@ def test_quotes_without_a_closing_comma_cannot_stall_the_attribute_split() -> No
     for quote in "\"'":
         assert _ATTRIBUTE_ITEM.search(quote + ("!" + quote) * 18) is None
     assert time.perf_counter() - started < 0.1
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        *(
+            "= T\n\n" + opening * 20_000 + "\n"
+            for opening in (
+                *("(((", "((", "http://a[", "link:a[", "kbd:[", "footnote:[", "image:a["),
+                *("xref:a[", "xref:", "<<a, ", "pass:[", "[[a,", "[a", '"`a', "+++a "),
+                *("`a ", "``a", "*a ", "_a ", "#a ", "+a "),
+            )
+        ),
+        "= T\n\nhttp://a" + "." * 40_000 + "x\n",
+        "= a" + " " * 40_000 + "b\n",
+        "ifeval::[a" + " " * 40_000 + "b]\nx\nendif::[]\n",
+    ],
+    ids=lambda source: source[5:14].strip() or "spaces",
+)
+def test_markup_that_never_closes_is_read_in_linear_time(source: str) -> None:
+    started = time.process_time()
+    convert(source)
+
+    assert time.process_time() - started < 5
+
+
+@pytest.mark.parametrize(
+    ("source", "written"),
+    [
+        ("(((hidden))) a ((shown)) b", "a shown b"),
+        ("a (()))", "a )"),
+        ("*a* then *b", "**a** then \\*b"),
+        ("`a` then `b", "`a` then \\`b"),
+        ("http://a.example/x[X] and http://b.example/y[", "[X](http://a.example/x) and "),
+        ("see http://a.example/x...", "see <http://a.example/x>..."),
+        ("kbd:[A] kbd:[B", "`A` kbd:\\[B"),
+        ("[.role]#x# y# #z", "x# y #z"),
+    ],
+)
+def test_markup_closes_at_its_own_mark_and_an_open_one_stays_text(
+    source: str, written: str
+) -> None:
+    assert body(source + "\n").startswith(written)

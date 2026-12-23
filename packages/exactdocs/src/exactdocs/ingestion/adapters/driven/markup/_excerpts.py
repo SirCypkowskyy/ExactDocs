@@ -1,8 +1,9 @@
-"""Cut the part of an included file that a directive's options name."""
+"""Find pieces of a source text: the part of an included file a directive names, inline markup."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
+from exactdocs.ingestion.constants._asciidoc import _Spans
 from exactdocs.ingestion.constants._restructuredtext import _LINES_SPEC
 
 
@@ -129,3 +130,56 @@ def python_object(text: str, name: str) -> str:
     while end > start and not lines[end - 1].strip():
         end -= 1
     return "\n".join(lines[start:end])
+
+
+def replace_spans(spans: _Spans, write: Callable[[re.Match[str]], str], text: str) -> str:
+    """Replace each piece of one kind of inline markup, as ``re.sub`` does.
+
+    A lazy pattern whose closing mark is missing reads to the end of the text at every opening.
+    Here each form is tried only up to the last place that can close it.
+
+    Args:
+        spans: Where the markup may start, and its forms in the order they are tried.
+        write: Writes a match.
+        text: The text.
+
+    Returns:
+        The text with each match replaced.
+    """
+    starts, forms = spans
+    if starts.search(text) is None:
+        return text
+    ends = [_last_end(closing, text) for _, closing in forms]
+    parts: list[str] = []
+    at = 0
+    for start in starts.finditer(text):
+        here = start.start()
+        if here < at:
+            continue
+        for (form, _), end in zip(forms, ends, strict=True):
+            if here < end and (match := form.match(text, here, end)) is not None:
+                parts.extend((text[at:here], write(match)))
+                at = match.end()
+                break
+    parts.append(text[at:])
+    return "".join(parts)
+
+
+def _last_end(closing: re.Pattern[str] | None, text: str) -> int:
+    """Find where the last closing mark ends; marks may overlap (``)))`` holds two ``))``).
+
+    Args:
+        closing: What closes the markup; None when nothing has to.
+        text: The text.
+
+    Returns:
+        The index after it, or -1 without one.
+    """
+    if closing is None:
+        return len(text)
+    end = -1
+    found = closing.search(text)
+    while found is not None:
+        end = found.end()
+        found = closing.search(text, found.start() + 1)
+    return end

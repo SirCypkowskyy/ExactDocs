@@ -31,11 +31,13 @@ The block parser then writes CommonMark (plus tables and GitHub alerts):
 
 import csv
 import logging
+import operator
 import posixpath
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
+from exactdocs.ingestion.adapters.driven.markup._excerpts import replace_spans
 from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
 from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
@@ -463,7 +465,8 @@ def _compare(expression: str) -> bool:
     match = _EVAL.match(expression)
     if match is None:
         return False
-    left, compare, right = match[1].strip("\"'"), _COMPARISONS[match[2]], match[3].strip("\"'")
+    left, right = (match[side].strip().strip("\"'") for side in (1, 3))
+    compare = _COMPARISONS[match[2]]
     try:
         return compare(float(left), float(right))
     except ValueError:
@@ -1177,19 +1180,19 @@ class _Writer:
             The Markdown.
         """
         stash = self._stash
-        text = _CURVED_QUOTES.sub(lambda m: _CURVED[m[1]].format(m[2]), text)
-        text = _MONOSPACE.sub(lambda m: stash(code_span(_unplussed(m[1] or m[2]))), text)
-        text = _PASSTHROUGH.sub(lambda m: stash(escape(m[1] or m[2] or m[3] or "")), text)
+        text = replace_spans(_CURVED_QUOTES, lambda m: _CURVED[m[0][0]].format(m[1]), text)
+        text = replace_spans(_MONOSPACE, lambda m: stash(code_span(_unplussed(m[1]))), text)
+        text = replace_spans(_PASSTHROUGH, lambda m: stash(escape(m[1])), text)
         text = _ESCAPED_MARK.sub(lambda m: stash(escape(m[1])), text)
         text = _INLINE_ANCHOR.sub("", text)
-        text = _INDEX_TERM.sub(lambda m: m[1] or "", text)
-        text = _INLINE_IMAGE.sub(lambda m: stash(self._image(m[1], m[2])), text)
-        text = _XREF.sub(self._xref_mark, text)
-        text = _URL.sub(self._link, text)
-        text = _INLINE_MACRO.sub(self._inline_macro, text)
-        text = _STRONG.sub(lambda m: stash(_strong(self._inline(m[1] or m[2]), "**")), text)
-        text = _EMPHASIS.sub(lambda m: stash(_strong(self._inline(m[1] or m[2]), "*")), text)
-        text = _MARKED.sub(lambda m: stash(self._inline(m[1] or m[2])), text)
+        text = replace_spans(_INDEX_TERM, operator.itemgetter(1), text)
+        text = replace_spans(_INLINE_IMAGE, lambda m: stash(self._image(m[1], m[2])), text)
+        text = replace_spans(_XREF, self._xref_mark, text)
+        text = replace_spans(_URL, self._link, text)
+        text = replace_spans(_INLINE_MACRO, self._inline_macro, text)
+        text = replace_spans(_STRONG, lambda m: stash(_strong(self._inline(m[1]), "**")), text)
+        text = replace_spans(_EMPHASIS, lambda m: stash(_strong(self._inline(m[1]), "*")), text)
+        text = replace_spans(_MARKED, lambda m: stash(self._inline(m[1])), text)
         written = escape(text)
         for _ in range(len(self._pieces) + 1):
             if "\x00" not in written:
@@ -1218,9 +1221,7 @@ class _Writer:
         Returns:
             Its placeholder.
         """
-        target = (match[1] or match[3] or "").strip()
-        text = match[2] if match[1] is not None else match[4]
-        self._xrefs.append((target, text or None))
+        self._xrefs.append((match[1].strip(), match[2] or None))
         return self._stash(_XREF_PLACEHOLDER.format(len(self._xrefs) - 1))
 
     def _xref(self, target: str, text: str | None) -> str:
@@ -1261,15 +1262,14 @@ class _Writer:
         Returns:
             A placeholder for the Markdown.
         """
-        target = match[1] or match[2]
-        text = match[3]
-        if text is None and match[2] is None:  # link: needs its brackets
-            return match[0]
-        if text is None:
-            trail = re.search(r"[.,;:!?)]+$", target)
-            cut = trail[0] if trail else ""
-            target = target[: len(target) - len(cut)]
+        target = match[1]
+        if match.lastindex == 1:  # without text
+            if target.startswith("link:"):  # it needs its brackets
+                return target
+            cut = target[len(target.rstrip(".,;:!?)")) :]
+            target = target.removesuffix(cut)
             return self._stash(f"<{target}>" if " " not in target else escape(target)) + cut
+        text = match[2]
         positional, _ = _attribute_list(text) if "=" in text else ([text], {})
         shown = (positional[0] if positional else "").rstrip("^")
         shown = self._inline(shown) if shown else escape(target.removeprefix("mailto:"))
