@@ -7,7 +7,7 @@ from typing import Any, Final
 
 ASCIIDOC_SUFFIXES: Final[tuple[str, ...]] = (".adoc", ".asciidoc")
 """File suffixes of AsciiDoc articles."""
-_CONVERTER_VERSION: Final[int] = 3
+_CONVERTER_VERSION: Final[int] = 4
 """Bump on any change to how AsciiDoc is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6
@@ -75,7 +75,7 @@ _CONDITIONAL: Final[re.Pattern[str]] = re.compile(
 )
 """A preprocessor conditional: ``ifdef::a,b[]``, ``ifndef::a+b[]``, ``ifeval::[x == 1]``,
 ``endif::[]``, or the one-line ``ifdef::a[text]``."""
-_EVAL: Final[re.Pattern[str]] = re.compile(r"^\s*(.*?)\s*(==|!=|<=|>=|<|>)\s*(.*?)\s*$")
+_EVAL: Final[re.Pattern[str]] = re.compile(r"^(.*?)(==|!=|<=|>=|<|>)(.*)$")
 """An ``ifeval`` expression: two values and a comparison."""
 _INCLUDE: Final[re.Pattern[str]] = re.compile(r"^(\\)?include::([^\[\s][^\[]*)\[(.*)\]$")
 """``include::path[options]``."""
@@ -83,7 +83,9 @@ _TAG_MARKER: Final[re.Pattern[str]] = re.compile(r"\b(tag|end)::([\w.*-]+)\[\]")
 """A tagged region's start or end inside an included file (``// tag::name[]``)."""
 _LINE_RANGE: Final[re.Pattern[str]] = re.compile(r"^\s*(-?\d+)\s*(?:\.\.\s*(-?\d*)\s*)?$")
 """One range of an include's ``lines`` option: ``3``, ``3..7``, ``3..-1``, ``3..``."""
-_HEADING: Final[re.Pattern[str]] = re.compile(r"^(={1,6}|#{1,6})[ \t]+(\S.*?)(?:[ \t]+\1)?$")
+_HEADING: Final[re.Pattern[str]] = re.compile(
+    r"^(={1,6}|#{1,6})[ \t]+(\S.*?)(?:(?<![ \t])[ \t]+\1)?$"
+)
 """A section title: ``== Title`` (or Markdown's ``## Title``)."""
 _DELIMITER: Final[re.Pattern[str]] = re.compile(
     r"^(?:-{4,}|\.{4,}|\+{4,}|/{4,}|={4,}|\*{4,}|_{4,}|--|```.*|[|,:!]={3,})$"
@@ -129,52 +131,123 @@ _SHORTHAND: Final[re.Pattern[str]] = re.compile(r"^[\w-]*[#.%][\w-]")
 """A block style with shorthands: ``#id``, ``.role``, ``%option`` (``source%linenums``)."""
 _TABLE: Final[re.Pattern[str]] = re.compile(r"^[|,:!]={3,}$")
 """A table's delimiter: ``|===`` (``!===`` nested), ``,===`` (CSV), ``:===`` (DSV)."""
-_SUBSTITUTED: Final[re.Pattern[str]] = re.compile(r"subs=\"?[^\"\]]*(attributes|normal)")
+_SUBSTITUTED: Final[re.Pattern[str]] = re.compile(r"subs=\"?[^\"\]=]*(attributes|normal)")
 """Block attributes that ask a verbatim block for attribute substitution."""
 _COLUMNS: Final[re.Pattern[str]] = re.compile(r"^\s*(?:(\d+)\*)?")
 """One entry of a ``cols`` attribute; ``3*`` repeats it."""
 _LANGUAGE_TOKEN: Final[re.Pattern[str]] = re.compile(r"^[\w+#.-]{1,64}$")
 """A code block's language: what a Markdown fence's info string may carry."""
 
-_PASSTHROUGH: Final[re.Pattern[str]] = re.compile(
-    r"\+\+\+(.+?)\+\+\+|pass:[a-z,]*\[(.*?)\]|(?<![\w+])\+([^\s+](?:.*?[^\s+])?)\+(?![\w+])"
+type _Spans = tuple[re.Pattern[str], tuple[tuple[re.Pattern[str], re.Pattern[str] | None], ...]]
+"""Inline markup of one kind, for ``replace_spans``: where it may start, then each form with what
+closes it (None: nothing has to). A closing pattern matches a few characters at most."""
+_BRACKET: Final[re.Pattern[str]] = re.compile(r"\]")
+"""What closes a macro's text."""
+_PASSTHROUGH: Final[_Spans] = (
+    re.compile(r"(?=\+|pass:)"),
+    (
+        (re.compile(r"\+\+\+(.+?)\+\+\+"), re.compile(r"\+\+\+")),
+        (re.compile(r"pass:[a-z,]*\[(.*?)\]"), _BRACKET),
+        (
+            re.compile(r"(?<![\w+])\+([^\s+](?:.*?[^\s+])?)\+(?![\w+])"),
+            re.compile(r"(?<=[^\s+])\+(?![\w+])"),
+        ),
+    ),
 )
 """Inline passthroughs: ``+++raw+++``, ``pass:[raw]``, ``+literal+``."""
-_MONOSPACE: Final[re.Pattern[str]] = re.compile(
-    r"``(.+?)``|(?<![\w`\\])`([^\s`](?:.*?[^\s`])?)`(?![\w`])"
+_MONOSPACE: Final[_Spans] = (
+    re.compile(r"(?=`)"),
+    (
+        (re.compile(r"``(.+?)``"), re.compile(r"``")),
+        (
+            re.compile(r"(?<![\w`\\])`([^\s`](?:.*?[^\s`])?)`(?![\w`])"),
+            re.compile(r"(?<=[^\s`])`(?![\w`])"),
+        ),
+    ),
 )
 """Monospace text: ``` ``text`` ``` anywhere, `` `text` `` at word boundaries."""
-_CURVED_QUOTES: Final[re.Pattern[str]] = re.compile(r"(\"|')`(.+?)`\1")
+_CURVED_QUOTES: Final[_Spans] = (
+    re.compile(r"(?=[\"']`)"),
+    (
+        (re.compile(r"\"`(.+?)`\""), re.compile(r"`\"")),
+        (re.compile(r"'`(.+?)`'"), re.compile(r"`'")),
+    ),
+)
 """Curved quotes: ``"`text`"`` and ``'`text`'``."""
-_STRONG: Final[re.Pattern[str]] = re.compile(
-    r"(?<!\\)\*\*(.+?)\*\*|(?<![\w*\\])\*([^\s*](?:.*?[^\s*])?)\*(?![\w*])"
+_STRONG: Final[_Spans] = (
+    re.compile(r"(?<!\\)(?=\*)"),
+    (
+        (re.compile(r"\*\*(.+?)\*\*"), re.compile(r"\*\*")),
+        (
+            re.compile(r"(?<![\w*])\*([^\s*](?:.*?[^\s*])?)\*(?![\w*])"),
+            re.compile(r"(?<=[^\s*])\*(?![\w*])"),
+        ),
+    ),
 )
 """Bold text: ``**text**`` anywhere, ``*text*`` at word boundaries."""
-_EMPHASIS: Final[re.Pattern[str]] = re.compile(
-    r"(?<!\\)__(.+?)__|(?<![\w_\\])_([^\s_](?:.*?[^\s_])?)_(?![\w_])"
+_EMPHASIS: Final[_Spans] = (
+    re.compile(r"(?<!\\)(?=_)"),
+    (
+        (re.compile(r"__(.+?)__"), re.compile(r"__")),
+        (
+            re.compile(r"(?<![\w_])_([^\s_](?:.*?[^\s_])?)_(?![\w_])"),
+            re.compile(r"(?<=[^\s_])_(?![\w_])"),
+        ),
+    ),
 )
 """Italic text: ``__text__`` anywhere, ``_text_`` at word boundaries."""
-_MARKED: Final[re.Pattern[str]] = re.compile(
-    r"(?<!\\)(?:\[[^\]]*\])?##(.+?)##|(?<![\w#\\])(?:\[[^\]]*\])?#([^\s#](?:.*?[^\s#])?)#(?![\w#])"
+_MARKED: Final[_Spans] = (
+    re.compile(r"(?<!\\)(?=[\[#])"),
+    (
+        (re.compile(r"(?:\[[^\[\]]*\])?##(.+?)##"), re.compile(r"##")),
+        (
+            re.compile(r"(?<![\w#])(?:\[[^\[\]]*\])?#([^\s#](?:.*?[^\s#])?)#(?![\w#])"),
+            re.compile(r"(?<=[^\s#])#(?![\w#])"),
+        ),
+    ),
 )
 """Highlighted or styled text: ``#text#``, ``[.role]#text#``."""
-_XREF: Final[re.Pattern[str]] = re.compile(r"<<([^<>,]+?)(?:,\s*(.+?))?>>|xref:([^\s\[]+)\[(.*?)\]")
+_XREF: Final[_Spans] = (
+    re.compile(r"(?=<<|xref:)"),
+    (
+        (re.compile(r"<<([^<>,]+?)(?:,\s*(.+?))?>>"), re.compile(r">>")),
+        (re.compile(r"xref:([^\s\[]{1,2000})\[(.*?)\]"), _BRACKET),
+    ),
+)
 """A cross reference: ``<<id>>``, ``<<id,text>>``, ``<<file.adoc#id,text>>``,
 ``xref:file.adoc#id[text]``."""
-_URL: Final[re.Pattern[str]] = re.compile(
-    r"(?<![\w/\\])(?:link:([^\s\[]+)|((?:https?|ftp|mailto):[^\s\[<>]+))(?:\[(.*?)\])?"
+_URL: Final[_Spans] = (
+    re.compile(r"(?<![\w/\\])(?=link:|https?:|ftp:|mailto:)"),
+    (
+        (re.compile(r"link:([^\s\[]+)\[(.*?)\]"), _BRACKET),
+        (re.compile(r"((?:https?|ftp|mailto):[^\s\[<>]+)\[(.*?)\]"), _BRACKET),
+        (re.compile(r"(link:[^\s\[]+)"), None),
+        (re.compile(r"((?:https?|ftp|mailto):[^\s\[<>]+)"), None),
+    ),
 )
-"""A link: ``link:target[text]``, ``https://url[text]``, a bare URL, ``mailto:x[text]``."""
-_INLINE_IMAGE: Final[re.Pattern[str]] = re.compile(r"(?<![\w\\])image:([^\s:\[][^\s\[]*)\[(.*?)\]")
+"""A link: ``link:target[text]``, ``https://url[text]``, ``mailto:x[text]``, or a bare URL."""
+_INLINE_IMAGE: Final[_Spans] = (
+    re.compile(r"(?<![\w\\])(?=image:)"),
+    ((re.compile(r"image:([^\s:\[][^\s\[]{0,2000})\[(.*?)\]"), _BRACKET),),
+)
 """An inline image: ``image:path[alt]``."""
-_INLINE_MACRO: Final[re.Pattern[str]] = re.compile(
-    r"(?<![\w\\])(kbd|btn|menu|footnote|footnoteref|anchor|indexterm2?|icon|stem|latexmath|asciimath):"
-    r"([^\s\[]*)\[(.*?)\]"
+_INLINE_MACRO: Final[_Spans] = (
+    re.compile(
+        r"(?<![\w\\])(?=(?:kbd|btn|menu|footnote|footnoteref|anchor|indexterm2?|icon|stem"
+        r"|latexmath|asciimath):)"
+    ),
+    ((re.compile(r"(\w+):([^\s\[]{0,2000})\[(.*?)\]"), _BRACKET),),
 )
 """The other inline macros: keys, buttons, menus, footnotes, anchors, index terms, icons, math."""
-_INLINE_ANCHOR: Final[re.Pattern[str]] = re.compile(r"\[\[\[?[\w:.-]+(?:,[^\]]*)?\]\]\]?")
+_INLINE_ANCHOR: Final[re.Pattern[str]] = re.compile(r"\[\[\[?[\w:.-]+(?:,[^\[\]]*)?\]\]\]?")
 """An inline anchor ``[[id]]`` or bibliography anchor ``[[[id]]]``: not shown."""
-_INDEX_TERM: Final[re.Pattern[str]] = re.compile(r"\({3}.*?\){3}|\({2}(.+?)\){2}")
+_INDEX_TERM: Final[_Spans] = (
+    re.compile(r"(?=\(\()"),
+    (
+        (re.compile(r"\({3}.*?\){3}()"), re.compile(r"\){3}")),
+        (re.compile(r"\({2}(.+?)\){2}"), re.compile(r"\){2}")),
+    ),
+)
 """Index terms: ``(((hidden)))`` and ``((shown))``."""
 _HARD_BREAK: Final[re.Pattern[str]] = re.compile(r"[ \t]\+$")
 """A line that ends in `` +``: a hard line break."""
