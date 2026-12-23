@@ -41,7 +41,7 @@ web/src/features/library-settings/components/paths-section.tsx	module-size	lines
 web/src/features/library-settings/components/versions-section.tsx	module-size	lines	102
 web/src/features/library-settings/model/settings.ts	module-size	lines	219
 web/src/features/search/components/global-search-page.tsx	module-size	lines	166
-web/src/features/sharing/components/sharing-page.tsx	module-size	lines	96
+web/src/features/sharing/components/sharing-page.tsx	module-size	lines	93
 web/src/features/users/components/users-page.tsx	module-size	lines	169
 web/src/features/users/messages.tsx	module-size	lines	38
 web/src/routes	package-width	modules	13

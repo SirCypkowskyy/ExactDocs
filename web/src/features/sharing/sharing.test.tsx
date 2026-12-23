@@ -318,6 +318,27 @@ describe("sharing page", () => {
     expect(screen.getByText("Created by", { exact: false })).toBeInTheDocument();
   });
 
+  it("says that who has access may be out of date when only the summary's refresh fails", async () => {
+    const api = stubApi("alice");
+    const { client } = renderPage();
+    await rows();
+    const answer = api.getMockImplementation() as typeof fetch;
+    api.mockImplementation(async (url, init) =>
+      String(url).endsWith("/grants?limit=1")
+        ? Response.json({ error: "internal", detail: "x", fields: [] }, { status: 500 })
+        : answer(url, init),
+    );
+    await act(() => client.invalidateQueries());
+    // Once: the table's own rows did refresh.
+    const notice = /may be out of date. The server failed to answer/;
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(row("bob").getByText("bob")).toBeInTheDocument();
+    expect(screen.getByText("Created by", { exact: false })).toBeInTheDocument();
+    api.mockImplementation(answer);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText(notice)).toBeNull());
+  });
+
   it("offers the other roles and removal in a row's menu, mirrored in its context menu", async () => {
     const fetchMock = stubApi("alice");
     renderPage();
