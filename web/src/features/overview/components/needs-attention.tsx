@@ -9,12 +9,12 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { aiUsageQueryOptions, failingLibrariesQueryOptions } from "../api/overview";
 import { attentionLink, attentionRow, FAILING_SHOWN } from "../constants";
 import { overviewMessages } from "../messages";
 import { type BudgetAlert, budgetAlerts, type LibrarySummary } from "../model/overview";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 type M = (typeof overviewMessages)["en"]["attention"];
 
@@ -188,7 +188,7 @@ export function NeedsAttention() {
     >
       <div className="flex flex-col gap-3">
         {problem}
-        <OutOfDate query={failing.isRefetchError ? failing : ai} />
+        <BlockOutOfDate query={failing.isRefetchError ? failing : ai} />
         {body}
       </div>
     </Section>

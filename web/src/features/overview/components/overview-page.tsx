@@ -11,7 +11,6 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { Meter } from "@/shared/ui/meter";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { jobStatsQueryOptions, spendHistoryQueryOptions, usageQueryOptions } from "../api/overview";
 import { JOB_STATES, STATE_COLOURS } from "../constants";
 import { overviewMessages } from "../messages";
@@ -32,6 +31,7 @@ import { BlockProblem } from "./block-problem";
 import { ChartCard } from "./chart-card";
 import { NeedsAttention } from "./needs-attention";
 import { RangeSwitch } from "./range-switch";
+import { BlockOutOfDate, RefreshNotice } from "./refresh-notice";
 import { StatTiles } from "./stat-tiles";
 
 const dayFormats = new Map<Language, Intl.DateTimeFormat>();
@@ -58,7 +58,7 @@ function TopLibraries({ usage }: { usage: UseQueryResult<UsageStats> }) {
         {t.title}
       </h3>
       <div className="mt-4">
-        <OutOfDate query={usage} />
+        <BlockOutOfDate query={usage} />
         {!groups ? (
           usage.isError ? (
             <BlockProblem message={m.charts.failed} error={usage.error} onRetry={usage.refetch} />
@@ -183,51 +183,55 @@ export function OverviewPage({ children }: { children?: ReactNode }) {
         description={t.description}
         actions={<RangeSwitch />}
       />
-      <div className="flex flex-col gap-10">
-        <StatTiles jobsFrom={from} />
-        <section aria-labelledby="charts-title">
-          <h2 id="charts-title" className="sr-only">
-            {t.charts.label}
-          </h2>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard
-              title={t.charts.reads.title}
-              figure={t.charts.reads.figure(readsTotal)}
-              summary={t.charts.reads.summary(readsTotal, days, peakDay(usageData, "reads"))}
-              rows={usageData}
-              series={[{ key: "reads", label: t.charts.reads.reads, color: "var(--chart-series)" }]}
-              formatDay={day}
-              formatValue={count}
-              query={usage}
-            />
-            <ChartCard
-              title={t.charts.spend.title}
-              figure={money(spendTotal)}
-              summary={t.charts.spend.summary(money(spendTotal), days, peakDay(spendData, "usd"))}
-              rows={spendData}
-              series={[{ key: "usd", label: t.charts.usd, color: "var(--chart-series)" }]}
-              formatDay={day}
-              formatValue={money}
-              formatTick={moneyTick}
-              query={spend}
-            />
-            <ChartCard
-              title={t.charts.jobs.title}
-              figure={t.charts.jobs.figure(jobTotal)}
-              summary={t.charts.jobs.summary(jobTotal, days, jobPeak ? day(jobPeak.day) : null)}
-              rows={jobData}
-              series={jobSeries}
-              stacked
-              formatDay={day}
-              formatValue={count}
-              query={jobs}
-            />
-            <TopLibraries usage={usage} />
-          </div>
-        </section>
-        <NeedsAttention />
-        {children}
-      </div>
+      <RefreshNotice from={from} days={days}>
+        <div className="flex flex-col gap-10">
+          <StatTiles jobsFrom={from} />
+          <section aria-labelledby="charts-title">
+            <h2 id="charts-title" className="sr-only">
+              {t.charts.label}
+            </h2>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ChartCard
+                title={t.charts.reads.title}
+                figure={t.charts.reads.figure(readsTotal)}
+                summary={t.charts.reads.summary(readsTotal, days, peakDay(usageData, "reads"))}
+                rows={usageData}
+                series={[
+                  { key: "reads", label: t.charts.reads.reads, color: "var(--chart-series)" },
+                ]}
+                formatDay={day}
+                formatValue={count}
+                query={usage}
+              />
+              <ChartCard
+                title={t.charts.spend.title}
+                figure={money(spendTotal)}
+                summary={t.charts.spend.summary(money(spendTotal), days, peakDay(spendData, "usd"))}
+                rows={spendData}
+                series={[{ key: "usd", label: t.charts.usd, color: "var(--chart-series)" }]}
+                formatDay={day}
+                formatValue={money}
+                formatTick={moneyTick}
+                query={spend}
+              />
+              <ChartCard
+                title={t.charts.jobs.title}
+                figure={t.charts.jobs.figure(jobTotal)}
+                summary={t.charts.jobs.summary(jobTotal, days, jobPeak ? day(jobPeak.day) : null)}
+                rows={jobData}
+                series={jobSeries}
+                stacked
+                formatDay={day}
+                formatValue={count}
+                query={jobs}
+              />
+              <TopLibraries usage={usage} />
+            </div>
+          </section>
+          <NeedsAttention />
+          {children}
+        </div>
+      </RefreshNotice>
     </Page>
   );
 }

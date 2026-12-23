@@ -6,7 +6,6 @@ import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { OutOfDate } from "@/shared/ui/states/load-failed";
 import {
   Table,
   TableBody,
@@ -20,6 +19,7 @@ import { overviewMessages } from "../messages";
 import type { ChartRow } from "../model/overview";
 import type { BarChartProps, ChartSeries } from "./bar-chart";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 // Recharts lives only in this lazily loaded chunk (owner's decision; blocks-map §5.2).
 const OverviewBarChart = lazy(() => import("./bar-chart"));
@@ -225,7 +225,7 @@ export function ChartCard({
         )}
       </div>
       <div className={cn("mt-4 min-w-0", busy && "refreshing")}>
-        <OutOfDate query={query} />
+        <BlockOutOfDate query={query} />
         <ChartBody
           {...data}
           query={query}

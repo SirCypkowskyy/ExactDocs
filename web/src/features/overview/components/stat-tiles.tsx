@@ -8,7 +8,6 @@ import { formatNumber, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Meter } from "@/shared/ui/meter";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { OutOfDate } from "@/shared/ui/states/load-failed";
 import {
   aiUsageQueryOptions,
   jobStatsQueryOptions,
@@ -19,6 +18,7 @@ import { tilesGrid } from "../constants";
 import { overviewMessages } from "../messages";
 import { monthSpendOf, todayOf } from "../model/overview";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 /**
  * One stat tile: a label, the figure (`text-figure`, no colour unless something is wrong), a line.
@@ -53,7 +53,7 @@ function Tile({
         <>
           <p className="text-figure">{figure}</p>
           <div className="text-small text-muted-foreground">{children}</div>
-          <OutOfDate query={query} />
+          <BlockOutOfDate query={query} />
         </>
       )}
     </li>
