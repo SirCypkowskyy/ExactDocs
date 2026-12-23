@@ -46,6 +46,9 @@ class LimitSubstitutions(Transform):
         pending = [] if key in lengths else [key]
         while pending:  # no recursion: a chain of definitions may be longer than the call stack
             current = pending[-1]
+            if lengths.get(current):  # counted since another definition queued it too
+                pending.pop()
+                continue
             definition = self.document.substitution_defs[current]
             inner = [
                 found
@@ -54,15 +57,14 @@ class LimitSubstitutions(Transform):
             ]
             if current not in lengths:
                 lengths[current] = 0  # a circle ends here
-                pending += [found for found in inner if found not in lengths]
+                pending += [found for found in dict.fromkeys(inner) if found not in lengths]
                 continue
             pending.pop()
-            if not lengths[current]:
-                lengths[current] = (
-                    _SUBSTITUTION_COST
-                    + len(definition.rawsource)
-                    + sum(lengths[found] for found in inner)
-                )
+            lengths[current] = (
+                _SUBSTITUTION_COST
+                + len(definition.rawsource)
+                + sum(lengths[found] for found in inner)
+            )
         return lengths[key]
 
     def _key(self, name: str) -> str | None:

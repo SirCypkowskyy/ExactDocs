@@ -7,7 +7,7 @@ from typing import Any, Final
 
 ASCIIDOC_SUFFIXES: Final[tuple[str, ...]] = (".adoc", ".asciidoc")
 """File suffixes of AsciiDoc articles."""
-_CONVERTER_VERSION: Final[int] = 2
+_CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how AsciiDoc is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6

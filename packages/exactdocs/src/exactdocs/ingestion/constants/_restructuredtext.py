@@ -21,13 +21,13 @@ _MAX_FRAGMENT_DEPTH: Final[int] = 8
 _MAX_REPEATED: Final[int] = 2 * 2**20
 """How many characters one article may get from text it defines once and uses again (a title, a
 URL, a substitution, an attribute); past that the references stay as written."""
-_SUBSTITUTION_COST: Final[int] = 64
+_SUBSTITUTION_COST: Final[int] = 256
 """What a substitution costs on top of its text: each use copies document nodes, however short."""
 _MAX_SOURCE_ROOT_DEPTH: Final[int] = 16
 """Folders above an article looked in for the Sphinx ``conf.py`` that marks its source root."""
 MAX_MARKUP_REASON: Final[int] = 500
 """Longest text of an article's markup problem, in characters."""
-_CONVERTER_VERSION: Final[int] = 2
+_CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
 article's key, so every such article is converted and chunked again at its next import."""
 _CONF: Final[str] = "conf.py"

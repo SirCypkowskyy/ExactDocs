@@ -108,8 +108,8 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       `&version;`). Nothing is fetched, and XInclude is not followed. A cross reference to
       another file shows its target's `id`. SGML that is not XML (PostgreSQL 10 and older) is
       imported as plain text with a `markup` problem, and so is a file whose elements nest more
-      than 32 deep or whose Markdown would pass 4 MiB. The titles that entities and cross
-      references repeat share one 2 MiB budget; past it a cross reference is not linked.
+      than 32 deep or whose Markdown would pass 4,194,304 characters. The titles that entities and cross
+      references repeat share one budget of 2,097,152 characters; past it a cross reference is not linked.
     - On upgrade to the release that reads DocBook, a library with no paths, or with paths that
       already cover `.sgml` files, gets those files as articles at its next import; until then
       they were not imported. `.xml` files arrive only once a path names `.xml`.

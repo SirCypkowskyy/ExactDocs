@@ -61,8 +61,8 @@ def plain(element: Element) -> str:
 def _texts(element: Element) -> Iterator[str]:
     """Yield the element's text pieces in order, without dropped elements (their tails kept).
 
-    An ``optional`` part is put in ``[ ]`` and a key combination's keys are joined, as DocBook
-    shows them.
+    An ``optional`` part is put in ``[ ]``, a superscript after a caret and a key combination's
+    keys are joined, as DocBook shows them.
 
     Args:
         element: The element.
@@ -74,11 +74,25 @@ def _texts(element: Element) -> Iterator[str]:
     for child in element:
         if child.tag == "optional":
             yield from ("[", *_texts(child), "]")
+        elif child.tag == "superscript":
+            yield raised("".join(_texts(child)).strip())
         elif child.tag == "keycombo":
             yield _keys(child)
         elif child.tag not in _DROPPED and child.tag != "footnote":
             yield from _texts(child)
         yield child.tail or ""
+
+
+def raised(text: str) -> str:
+    """Write a superscript as the reStructuredText converter does: ``^32``, ``^(n+1)``.
+
+    Args:
+        text: The superscript.
+
+    Returns:
+        It, after a caret (nothing for a blank one).
+    """
+    return f"^{text}" if text.isalnum() else f"^({text})" if text else ""
 
 
 def _keys(element: Element) -> str:
@@ -114,7 +128,29 @@ def inline(element: Element, context: Context) -> str:
 
 
 def piece(element: Element, context: Context) -> str:
-    """Write one inline element as Markdown.
+    """Write one inline element as Markdown, the spaces its words start and end with outside it.
+
+    White space next to a child element only lays the source out and is left to the text around.
+
+    Args:
+        element: The element.
+        context: The conversion's context.
+
+    Returns:
+        Its Markdown (empty for what is written as nothing).
+    """
+    written = _written(element, context)
+    first = element.text or ""
+    last = (element[-1].tail or "") if len(element) else first
+    if not written:
+        return ""
+    before = " " if first.strip() and first[:1].isspace() else ""
+    after = " " if last.strip() and last[-1:].isspace() else ""
+    return f"{before}{written}{after}"
+
+
+def _written(element: Element, context: Context) -> str:
+    """Write one inline element as Markdown, without the spaces at its ends.
 
     Args:
         element: The element.
@@ -175,8 +211,7 @@ def _marked(element: Element, context: Context) -> str:
     if element.tag == "optional":
         return f"\\[{inline(element, context)}\\]"
     if element.tag == "superscript":
-        text = inline(element, context)
-        return f"^{text}" if text.isalnum() else f"^({text})"
+        return raised(inline(element, context))
     if element.tag == "menuchoice":
         return " > ".join(piece(c, context) for c in element if c.tag != "shortcut")
     return inline(element, context)

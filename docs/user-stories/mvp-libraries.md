@@ -142,7 +142,7 @@
         - `.sgml` files are articles, with no paths set and when paths match them; `.xml` files only when a path names `.xml`. A file whose root element is not DocBook's (`pom.xml`, an SVG image, a file of entity declarations) is skipped with that reason
         - titled sections (`chapter`, `sect1`..`sect5`, `section`, `refentry`, `refsect1`...) are the outline and the chunk boundaries; a reference page's names and purpose follow its title
         - program listings and synopses are fenced code kept exactly, `command` / `literal` / `function` / `varname`... inline code, tables pipe tables, admonitions GitHub alerts, lists and variable lists Markdown lists
-        - entities the file's own DOCTYPE declares and HTML character entities are expanded, at most 2 MiB and 8 levels deep; others stay as written and are named in a `markup` problem; nothing is fetched
+        - entities the file's own DOCTYPE declares and HTML character entities are expanded, at most 2,097,152 characters and 8 levels deep; others stay as written and are named in a `markup` problem; nothing is fetched
         - a file that is not well-formed XML is imported as plain text with a `markup` problem.
 - **[IMP-05]** As ExactDocs, I want an import to be all-or-nothing per version and resumable after a restart, because readers must never see half a version, and a crash must not restart a large import from zero.
     - Acceptance:

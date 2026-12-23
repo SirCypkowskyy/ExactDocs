@@ -76,7 +76,9 @@ _XML_DECLARATION: Final[re.Pattern[str]] = re.compile(r"^\ufeff?\s*<\?xml\s[^>]*
 _FRAGMENT: Final[str] = "exactdocs-fragment"
 """The element a file's text is parsed inside, so a file of several sections (an entity's text
 that PostgreSQL includes in a chapter) parses too."""
-_PROTECTED: Final[tuple[tuple[str, str], ...]] = (("<!--", "-->"), ("<![CDATA[", "]]>"))
+_COMMENT: Final[tuple[str, str]] = ("<!--", "-->")
+"""How a comment opens and closes."""
+_PROTECTED: Final[tuple[tuple[str, str], ...]] = (_COMMENT, ("<![CDATA[", "]]>"))
 """How comments and CDATA sections open and close: their ``&`` is not a reference."""
 _REFERENCE: Final[re.Pattern[str]] = re.compile(r"&([A-Za-z_][\w.-]*);")
 """A general entity reference: ``&name;`` (character references ``&#...;`` do not match)."""

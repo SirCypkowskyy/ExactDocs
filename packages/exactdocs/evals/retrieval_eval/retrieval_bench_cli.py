@@ -199,7 +199,7 @@ def _local(model: str, models: Models) -> str | None:
         The reason, or None when it is pulled.
     """
     taken = models.hosted.providers.get(LOCAL_PROFILE)
-    if taken is not None and taken.kind != ProviderKind.LOCAL:
+    if taken is not None and taken.kind.strip().lower() != ProviderKind.LOCAL:
         return f"rename the {taken.kind} profile `{LOCAL_PROFILE}`: pulled models use that name"
     marker = read_marker(model_folder(models.models_dir, model))
     if marker is None or marker.model != model:

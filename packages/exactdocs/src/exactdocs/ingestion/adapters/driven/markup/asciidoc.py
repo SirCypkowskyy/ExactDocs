@@ -46,6 +46,7 @@ from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     fence,
     inline_first,
     prefixed,
+    shown_text,
     slug,
     table_row,
 )
@@ -756,7 +757,7 @@ class _Writer:
         """
         level = len(heading[1])
         text = self._inline(heading[2])
-        plain = _plain(text)
+        plain = shown_text(text)
         anchor = slug(plain, self._used)
         ids = {pending.anchor or "", "_" + _ID_DROP.sub("_", plain.lower()).strip("_")}
         for found in ids - {""}:
@@ -1380,20 +1381,6 @@ def _strong(text: str, marker: str) -> str:
     """
     stripped = text.strip()
     return f"{marker}{stripped}{marker}" if stripped else text
-
-
-def _plain(markdown: str) -> str:
-    """The text a heading shows, as markdown-it reads it back (for its anchor).
-
-    Args:
-        markdown: The heading's Markdown.
-
-    Returns:
-        The text.
-    """
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
-    text = re.sub(r"\\(.)", r"\1", re.sub(r"(?<!\\)[*`]", "", text))
-    return text.strip()
 
 
 def _width(columns: str) -> int:

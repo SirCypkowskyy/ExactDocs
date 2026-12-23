@@ -727,6 +727,17 @@ def test_a_served_model_needs_no_folder_name(tmp_path: Path) -> None:
     assert [info.model for info in model_infos(ai, models)] == ["tei:reranker:v1"]
 
 
+def test_a_pulled_model_takes_a_local_profile_in_any_letter_case(tmp_path: Path) -> None:
+    models = Models(
+        hosted=AiSettings(providers={"local": ProviderSettings(kind="Local")}),
+        models_dir=tmp_path,
+        local_reranker="cross-encoder/ms-marco-MiniLM-L-6-v2",
+    )
+    (config,) = [c for c in matrix([]) if c.name == "bm25+ce"]
+
+    assert "models pull" in str(ai_for(config, models))
+
+
 def test_a_pulled_model_refuses_a_served_profile_named_local(tmp_path: Path) -> None:
     tei = ProviderSettings(kind="tei", base_url="http://127.0.0.1:8080")
     models = Models(

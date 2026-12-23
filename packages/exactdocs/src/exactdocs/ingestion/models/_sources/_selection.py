@@ -239,6 +239,8 @@ class PathSelection:
         explicit = next((s for s in EXPLICIT_SUFFIXES if lowered.endswith(s)), "")
         if not self.include:
             return not explicit
-        return any(
-            _matches(_glob(p), path) for p in self.include if not explicit or explicit in p.lower()
-        )
+        if not explicit:
+            return any(_matches(_glob(p), path) for p in self.include)
+        # a pattern names the suffix when it matches the file but not one ending in anything else
+        other = f"{path[: -len(explicit)]}.{'\0' * (len(explicit) - 1)}"
+        return any(_matches(_glob(p), path) and not _matches(_glob(p), other) for p in self.include)
