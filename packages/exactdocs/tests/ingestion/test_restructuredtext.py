@@ -657,6 +657,13 @@ def test_substitutions_naming_each_other_in_a_circle_do_not_hang() -> None:
     assert isinstance(body(".. |a| replace:: |b|\n.. |b| replace:: |a|\n\n|a|\n"), str)
 
 
+def test_a_long_chain_of_substitutions_keeps_the_article() -> None:
+    source = "".join(f".. |s{n}| replace:: |s{n + 1}|\n" for n in range(2000))
+    converted = convert(source + ".. |s2000| replace:: end\n\nTitle\n=====\n\nsee |s0|\n")
+    assert converted.body.startswith("# Title\n")
+    assert "substitutions past" in converted.problems[0]
+
+
 def test_superscripts_keep_their_meaning() -> None:
     text = body("2\\ :sup:`32` bytes, x\\ :superscript:`n+1`, H\\ :sub:`2`\\ O\n")
     assert text == "2^32 bytes, x^(n+1), H2O\n"
