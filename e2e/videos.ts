@@ -27,6 +27,7 @@ test.afterEach(() => Terminal.closeAll());
 const RUN = "docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data ghcr.io/sircypkowskyy/exactdocs:latest";
 
 test("setup 1-2: a container, and a new one for its volume", async ({ page }) => {
+  test.setTimeout(10 * 60_000); // a busy computer starts a container slowly
   const docker = (...args: string[]) => spawnSync("docker", args).status === 0;
   test.skip(!docker("info"), "Docker is not running");
   const image = RUN.split(" ").at(-1) ?? "";
@@ -40,12 +41,15 @@ test("setup 1-2: a container, and a new one for its volume", async ({ page }) =>
   try {
     const terminal = await Terminal.open(page, SHOP, `${both}; export -f docker`, 66);
     await terminal.say(`${RUN.replace(/ (?=--name|-p|-v|ghcr)/g, " \\\n  ")}\n`, 0.02);
-    await terminal.line(/^[0-9a-f]{64}/).waitFor();
+    await terminal.line(/^[0-9a-f]{64}/).waitFor({ timeout: 120_000 });
+    await terminal.line(/^\$\s*$/).waitFor({ timeout: 120_000 }); // what is typed before the prompt shows twice
     await terminal.say("docker rm -f exactdocs\n", 0.02);
-    await terminal.line(/^exactdocs/).waitFor();
+    await terminal.line(/^exactdocs/).waitFor({ timeout: 120_000 });
+    await terminal.line(/^\$\s*$/).waitFor({ timeout: 120_000 });
     await terminal.say("\x1b[A\x1b[A"); // the first command again, as the shell remembers it
     await terminal.say("\r");
-    await expect.poll(async () => (await terminal.text()).match(/^[0-9a-f]{64}$/gm)?.length).toBe(2);
+    await expect.poll(async () => (await terminal.text()).match(/^[0-9a-f]{64}$/gm)?.length, { timeout: 120_000 }).toBe(2);
+    await terminal.line(/^\$\s*$/).waitFor({ timeout: 120_000 });
     saveLines("docker-run", await terminal.lines());
   } finally {
     Terminal.closeAll();
@@ -81,17 +85,21 @@ async function ask(page: Page): Promise<Line[]> {
   await terminal.say(
     `clear; claude --model claude-opus-5-6 --permission-mode manual --no-chrome --verbose --tools "" --disable-slash-commands --setting-sources project --settings ${settings} --strict-mcp-config --mcp-config .mcp.json --allowedTools ${allowed} --disallowedTools ${others}\r`,
   );
-  if (await terminal.line("trust this folder").count()) {
-    await terminal.say("\x1b[B"); // it is new, and has only our .mcp.json
-    await terminal.line(/❯ Yes, I trust/).waitFor();
-    await terminal.say("\r");
-  }
-  for (const question of [
+  // Each step waits for what it needs on screen: on a busy computer, silence isn't the end of anything.
+  await terminal.line("trust this folder").waitFor({ timeout: 90_000 });
+  await terminal.say("\x1b[B"); // it is new, and has only our .mcp.json
+  await terminal.line(/❯ Yes, I trust/).waitFor();
+  await terminal.say("\r");
+  await terminal.line("manual mode on").waitFor({ timeout: 90_000 });
+  const questions = [
     "How do I start the Acme Payments sandbox with Docker in v1.3.0, and in v1.4.0? Give the file and commit for each.",
     "Add v2.2.0 of /acme/store and tell me when it is imported.",
-  ]) {
+  ];
+  for (const [i, question] of questions.entries()) {
     await terminal.say(question, 0.045);
     await terminal.say("\r");
+    const answered = async () => (await terminal.text()).split("· done ").length > i + 1;
+    for (let wait = 0; wait < 120 && !(await answered()); wait++) await page.waitForTimeout(1000);
   }
   const lines = await terminal.lines();
   Terminal.closeAll();
@@ -464,7 +472,9 @@ test.describe("films", () => {
   });
 
   test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) => {
-    const theo = await browser.newContext({ deviceScaleFactor: 3, colorScheme: "dark", viewport: STAGE });
+    // STAGE's shape, and wide enough for his name in the header: it says whose window this is.
+    const viewport = { width: 1280, height: 670 };
+    const theo = await browser.newContext({ deviceScaleFactor: 3, colorScheme: "dark", viewport });
     await stableContext(theo, true);
     const his = await theo.newPage();
     await signIn(his, "theo", PASSWORD);

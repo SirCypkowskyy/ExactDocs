@@ -22,6 +22,11 @@ a file, keeping branch versions fresh, adding more accounts and signing in throu
 provider.
 
 <!-- videos: setup -->
+
+![type:video](https://www.youtube-nocookie.com/embed/FT3bkMlIAno){ title="Video: Setup" loading=lazy }
+
+[Watch "Setup" on YouTube](https://www.youtube.com/watch?v=FT3bkMlIAno). The voice is AI-generated.
+
 <!-- videos: end -->
 
 ## Start the server
@@ -116,6 +121,11 @@ A fresh instance does nothing but offer its setup: until the first admin account
 ## Add your first library
 
 <!-- videos: add-library -->
+
+![type:video](https://www.youtube-nocookie.com/embed/lTyvRT_RSg0){ title="Video: Adding a library and its versions" loading=lazy }
+
+[Watch "Adding a library and its versions" on YouTube](https://www.youtube.com/watch?v=lTyvRT_RSg0). The voice is AI-generated.
+
 <!-- videos: end -->
 
 In the web UI, choose **Add library** and give:
@@ -163,6 +173,11 @@ and only the files that changed are chunked again.
 </figure>
 
 <!-- videos: read-search -->
+
+![type:video](https://www.youtube-nocookie.com/embed/jkG2OSpWp7I){ title="Video: Reading and searching" loading=lazy }
+
+[Watch "Reading and searching" on YouTube](https://www.youtube.com/watch?v=jkG2OSpWp7I). The voice is AI-generated.
+
 <!-- videos: end -->
 
 ## From `docker run` to a searchable library, over REST

@@ -1,6 +1,7 @@
 // Puts the videos that have a YouTube ID in scenes.json on their pages: `pnpm links`. It writes
-// between `<!-- videos: <id> -->` and `<!-- videos: end -->`: a player in the docs, and in the
-// README, where GitHub removes players, a still image of each video that links to it.
+// between `<!-- videos: <id> -->` and `<!-- videos: end -->`: a player in the docs (Zensical's
+// `mkdocs-video` plugin, set up in zensical.toml), and in the README, where GitHub removes
+// players, a still image of each video that links to it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { type VideoData, videos } from "./src/scenes.ts";
 
@@ -15,9 +16,7 @@ const VOICE = "The voice is AI-generated.";
 const watch = (video: VideoData) => `https://www.youtube.com/watch?v=${video.youtube}`;
 
 const player = (video: VideoData) => `
-<div class="xd-video">
-<iframe src="https://www.youtube-nocookie.com/embed/${video.youtube}" title="Video: ${video.title}" loading="lazy" allowfullscreen></iframe>
-</div>
+![type:video](https://www.youtube-nocookie.com/embed/${video.youtube}){ title="Video: ${video.title}" loading=lazy }
 
 [Watch "${video.title}" on YouTube](${watch(video)}). ${VOICE}
 `;

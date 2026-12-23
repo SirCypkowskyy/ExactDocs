@@ -18,7 +18,7 @@
     {
       "id": "setup",
       "title": "Setup",
-      "youtube": "",
+      "youtube": "FT3bkMlIAno",
       "scenes": [
         {
           "voice": "If you have Docker, this is the whole install. Keyword search works straight away, and you can connect a model later.",
@@ -55,7 +55,7 @@
     {
       "id": "add-library",
       "title": "Adding a library and its versions",
-      "youtube": "",
+      "youtube": "lTyvRT_RSg0",
       "scenes": [
         {
           "voice": "You can import your own project or one you depend on.",
@@ -117,7 +117,7 @@
     {
       "id": "read-search",
       "title": "Reading and searching",
-      "youtube": "",
+      "youtube": "jkG2OSpWp7I",
       "scenes": [
         {
           "voice": "If you don't name a version, you get the default one.",
@@ -159,7 +159,7 @@
     {
       "id": "connect-agent",
       "title": "Connecting an agent",
-      "youtube": "",
+      "youtube": "3rRsQZU1IsM",
       "scenes": [
         {
           "voice": "The config tells your agent where the server is and how to sign in. We're using Claude Code here. The command asks for the password you chose during setup.",
@@ -216,7 +216,7 @@
     {
       "id": "team",
       "title": "Running it for a team",
-      "youtube": "",
+      "youtube": "52crGquuDo8",
       "scenes": [
         {
           "voice": "The sign-in column shows which is which. Only local accounts have a password here.",
