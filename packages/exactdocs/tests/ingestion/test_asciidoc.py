@@ -824,6 +824,12 @@ def test_a_cross_reference_past_the_budget_shows_its_id() -> None:
     assert converted.body.endswith("\n\nsee s\n")
 
 
+def test_an_image_past_the_budget_shows_its_text() -> None:
+    images = "image::a.png[]\n\n" * 1000
+    converted = convert(f":imagesdir: {'x' * 5000}\n\n{images}image::a.png[Diagram]\n")
+    assert converted.body.endswith("\n\nDiagram\n")
+
+
 def test_a_code_language_too_long_to_be_one_is_dropped() -> None:
     assert body(f":source-language: {'x' * 5000}\n\n[source]\n----\na\n----\n") == "```\na\n```\n"
 
