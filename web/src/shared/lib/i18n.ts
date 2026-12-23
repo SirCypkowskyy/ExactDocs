@@ -125,7 +125,6 @@ export const common = defineMessages(
     clearSearch: "Clear search",
     showMore: "Show more",
     showLess: "Show less",
-    somethingWentWrong: "Something went wrong",
   },
   {
     cancel: "Anuluj",
@@ -151,6 +150,5 @@ export const common = defineMessages(
     clearSearch: "Wyczyść wyszukiwanie",
     showMore: "Pokaż więcej",
     showLess: "Pokaż mniej",
-    somethingWentWrong: "Coś poszło nie tak",
   },
 );
