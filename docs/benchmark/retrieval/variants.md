@@ -9,6 +9,10 @@
       the first five for 97.0% (+3.8, p 0.031), in 1.7 s per search on an Apple M1 Pro's GPU.
       Jina's hosted `jina-reranker-v3` reaches 87.2% and 97.7% in 0.6 s. An LLM judge
       (`claude-haiku-5.5`) reaches 92.5% and 97.7% for about $1.86 per 1,000 searches.
+    - Behind TEI on a GB10's GPU, ExactDocs' own search with `gte-reranker-modernbert-base` takes
+      219 ms (p50) and 303 ms (p95). On the 313 answerable questions the held-out part has now it
+      puts the answer first for 87.9% (+10.2 over the BM25 shipped now, p < 0.001) and in the
+      first five for 97.1% (+3.2, p < 0.001) ([below](#through-tei-on-a-gpu-744)).
     - The cross-encoder ExactDocs offers today (`ms-marco-MiniLM-L-6-v2`) gains 6.8 points at
       rank 1, not significant here (p 0.076). Over the BM25 shipped since #800 it gains nothing
       ([Retrieval results](index.md#what-it-shows)).
@@ -97,10 +101,10 @@ question at a time, added to the BM25 search.
 - **Not run.** `Qwen3-Reranker-0.6B` did not finish three questions in four minutes on this GPU.
   `jina-reranker-v2-base-multilingual` does not load with the installed transformers.
   `mxbai-rerank-v2` was not tried.
-- **Served by Text Embeddings Inference** (not verified here): MiniLM and `bge-reranker-v2-m3`
-  are sequence-classification models it serves; recent releases list ModernBERT. Qwen3's
-  reranker is a causal language model and needs a converted checkpoint. `jina-reranker-v3` was
-  measured through Jina's API only.
+- **Served by Text Embeddings Inference**: `gte-reranker-modernbert-base` and
+  `bge-reranker-v2-m3` were measured through it [below](#through-tei-on-a-gpu-744). MiniLM was not
+  tried there. Qwen3's reranker is a causal language model and needs a converted checkpoint.
+  `jina-reranker-v3` was measured through Jina's API only.
 
 !!! note "A judge of the same family as the cases' authors"
     Agents wrote the golden cases, and the judge is a language model. Its 92.5% may be helped by
@@ -115,6 +119,48 @@ and 0.86, `bge-reranker-v2-m3` 0.87 and 0.92, the ModernBERT reranker 0.93 and 0
 of the unanswerable ones, the ModernBERT reranker's 79% and the judge's all of them. #747 turned
 this into `retrieval.weak_match`, with a threshold per reranker
 ([A weak best match after reranking](../../decisions/weak-match.md)).
+
+### Through TEI on a GPU (#744)
+
+The rows above reranked BM25's chunks outside the app, on a laptop. Here ExactDocs' own search
+reranks through a `tei` profile, over the first 32 chunks of the BM25 shipped since #800, on the
+held-out part as #746 left it: 341 cases, 313 of them answerable.
+
+| Reranker | recall@1 | recall@5 | MRR | nDCG@10 | tokens to the answer | within 1,000 tokens | p50 / p95 per search |
+|---|---|---|---|---|---|---|---|
+| none (BM25 at `default`) | 77.6% | 93.9% | 0.845 | 0.813 | 1,406 | 44.4% | 53 / 70 ms |
+| `Alibaba-NLP/gte-reranker-modernbert-base` | **87.9%** (+10.2, p < 0.001) | **97.1%** (+3.2, p < 0.001) | **0.917** | **0.877** | 1,310 | 48.6% (p 0.092) | 219 / 303 ms |
+| `BAAI/bge-reranker-v2-m3` | **82.4%** (+4.8, p 0.048) | 94.9% (+1.0, p 0.42) | **0.881** | **0.841** | 1,719 | 39.9% (p 0.063) | 322 / 453 ms |
+
+Bold: significantly better than no reranking. The times are whole searches.
+
+| | |
+|---|---|
+| Report | `packages/exactdocs/evals/results/retrieval-tei-modernbert.json` and `retrieval-tei-bge.json` |
+| Recorded | 23 December 2026 |
+| Reranker | TEI 1.10.1 (image `121-1.10`) on the GPU of an NVIDIA GB10, in float16, 4 CPUs, `--max-batch-tokens 8192`, `--max-concurrent-requests 64`, one model at a time; models at commits `f7481e60` and `953dc6f6` |
+| Search | ExactDocs on 4 Cortex-X925 cores of the same machine, so no network is in the times |
+| Load | one search at a time, all 341 cases, after a warm-up pass over the same cases; other models stayed loaded on the GPU, which was idle (0% use, sampled once a second) until the reranked searches began |
+
+- **The app reproduces the gain through TEI.** On the 133 answerable questions of the table above
+  `gte-reranker-modernbert-base` scores 85.0% and 98.5% here, against 83.5% and 97.0% outside the
+  app. BM25 improved in between, so its lead there is now +6.8 at rank 1 (p 0.076) and +4.5 in the
+  first five (p 0.016).
+- **`gte-reranker-modernbert-base` is better and faster than `bge-reranker-v2-m3`**: +5.4 points at
+  rank 1 (27 gained, 10 lost, p 0.005), +2.2 in the first five (7 gained, none lost, p 0.008).
+- **Every search was reranked**, none timed out, and the slowest took 0.4 s and 0.65 s. The warm-up
+  pass gave every question the same rank, with a p50 of 214 and 323 ms.
+- **No default changes.** 3.2 points of recall@5 is under the 5-point margin
+  ([Recommended defaults](../defaults.md)).
+
+The full tables are under [Through TEI, every table](#through-tei-every-table). Each run is:
+
+```bash
+EXACTDOCS_AI__PROVIDERS__TEI__KIND=tei \
+EXACTDOCS_AI__PROVIDERS__TEI__BASE_URL=http://127.0.0.1:8080 \
+just retrieval-bench --offline --configs bm25,bm25+ce --chunkings default --part held-out \
+  --local-reranker tei:Alibaba-NLP/gte-reranker-modernbert-base
+```
 
 ## How little a search can return (#734)
 
@@ -842,4 +888,67 @@ Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4)
 | `prefix-all+split-beside+content-words+news-0.8` | `default` | 3,461 [3,316, 3,614] | 1,411 [1,290, 1,538] | 42.8% [37.4, 48.2] | 71.9% [66.8, 76.7] | 92.3% [89.1, 95.2] | `prefix-all+split-beside` at `default` | -1.6 [-4.2, +0.6], p 0.21 | -0.3 [-2.9, +1.9], p 0.8 | +1.0 [+0.0, +2.2], p 0.12 |
 | `news-0.8` | `default` | 3,462 [3,321, 3,609] | 1,431 [1,309, 1,557] | 39.6% [34.2, 45.1] | 69.3% [64.2, 74.4] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | **-4.8** [-8.9, -1.0], p 0.02 | -2.9 [-6.4, +0.6], p 0.11 | -1.3 [-4.2, +1.6], p 0.38 |
 | `content-words+news-0.8` | `default` | 3,360 [3,220, 3,506] | 1,374 [1,258, 1,497] | 39.9% [34.5, 45.4] | 71.9% [66.8, 76.7] | 89.5% [85.9, 93.0] | `prefix-all+split-beside` at `default` | **-4.5** [-8.6, -0.3], p 0.036 | -0.3 [-4.5, +3.8], p 0.88 | -1.9 [-4.5, +0.6], p 0.14 |
+<!-- /bench -->
+
+## Through TEI, every table
+
+The two runs of #744 above. `bm25+ce` is BM25 at `default` reranked by
+`gte-reranker-modernbert-base`:
+
+<!-- bench:retrieval-tei-modernbert -->
+#### Every configuration
+
+| configuration | chunking | budget | status | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | wrong version | unanswerable clean / no answer | answerable empty | p50 ms | p95 ms | tokens/q | USD/1000q | index s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.9% [91.0, 96.5] | 94.9% [92.3, 97.1] | 0.845 [0.810, 0.877] | 0.813 [0.780, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 53.0 | 69.5 | 0 | 0.0000 | - |
+| `bm25+ce` | `default` | local | ran | 87.9% [84.0, 91.4] | 97.1% [95.2, 98.7] | 97.1% [95.2, 98.7] | 0.917 [0.890, 0.942] | 0.877 [0.850, 0.902] | 0 | 100.0% / 0.0% | 0.0% | 219.4 | 302.7 | 11408 | 0.0000 | - |
+
+In brackets: the 95% interval, a percentile bootstrap over the cases (10,000 resamples, seed 489).
+
+#### Against the shipped search
+
+Each result against its budget's default, on the answerable cases both answered: the difference (recall@k in points, MRR and nDCG@10 as scores), its paired bootstrap interval in brackets, and the p-value of McNemar's test (mid-p) for recall@k or of a sign-flip permutation test for MRR and nDCG@10. **Bold**: significant at 5%.
+
+| configuration | chunking | budget | against | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 |
+|---|---|---|---|---|---|---|---|---|
+| `bm25+ce` | `default` | local | `bm25` at `default` | **+10.2** [+5.8, +15.0], p < 0.001 | **+3.2** [+1.3, +5.1], p < 0.001 | **+2.2** [+0.6, +3.8], p 0.0078 | **+0.072** [+0.043, +0.102], p < 0.001 | **+0.065** [+0.042, +0.088], p < 0.001 |
+
+#### Within a token budget
+
+Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4) of the text returned, the results read whole and in order: a case counts when the result that first answers it ends within the budget (#575). Context: the estimated tokens of all the text returned per question (each chunk's content); to the first hit: up to and including the first result that answers. In brackets: the 95% interval. Against: the shipped search, the difference in points and the p-value of McNemar's test (mid-p), **bold** when significant.
+
+| configuration | chunking | context tokens / q | tokens to first hit | within 1,000 | within 2,000 | within 4,000 | against | 1,000 | 2,000 | 4,000 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | 3,530 [3,381, 3,685] | 1,406 [1,285, 1,536] | 44.4% [39.0, 49.8] | 72.2% [67.4, 77.3] | 91.4% [88.2, 94.2] | - | - | - | - |
+| `bm25+ce` | `default` | 3,613 [3,436, 3,790] | 1,310 [1,195, 1,428] | 48.6% [43.1, 54.0] | 78.9% [74.4, 83.4] | 94.6% [92.0, 96.8] | `bm25` at `default` | +4.2 [-0.6, +8.9], p 0.092 | **+6.7** [+2.2, +11.2], p 0.0038 | **+3.2** [+0.6, +5.8], p 0.019 |
+<!-- /bench -->
+
+And by `bge-reranker-v2-m3`:
+
+<!-- bench:retrieval-tei-bge -->
+#### Every configuration
+
+| configuration | chunking | budget | status | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | wrong version | unanswerable clean / no answer | answerable empty | p50 ms | p95 ms | tokens/q | USD/1000q | index s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.9% [91.0, 96.5] | 94.9% [92.3, 97.1] | 0.845 [0.810, 0.877] | 0.813 [0.780, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 53.5 | 70.9 | 0 | 0.0000 | - |
+| `bm25+ce` | `default` | local | ran | 82.4% [78.0, 86.6] | 94.9% [92.3, 97.1] | 95.5% [93.0, 97.8] | 0.881 [0.850, 0.910] | 0.841 [0.810, 0.869] | 0 | 100.0% / 0.0% | 0.0% | 322.0 | 453.3 | 11408 | 0.0000 | - |
+
+In brackets: the 95% interval, a percentile bootstrap over the cases (10,000 resamples, seed 489).
+
+#### Against the shipped search
+
+Each result against its budget's default, on the answerable cases both answered: the difference (recall@k in points, MRR and nDCG@10 as scores), its paired bootstrap interval in brackets, and the p-value of McNemar's test (mid-p) for recall@k or of a sign-flip permutation test for MRR and nDCG@10. **Bold**: significant at 5%.
+
+| configuration | chunking | budget | against | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 |
+|---|---|---|---|---|---|---|---|---|
+| `bm25+ce` | `default` | local | `bm25` at `default` | **+4.8** [+0.0, +9.6], p 0.048 | +1.0 [-1.3, +3.2], p 0.42 | +0.6 [-1.3, +2.6], p 0.51 | **+0.036** [+0.007, +0.067], p 0.019 | **+0.028** [+0.005, +0.052], p 0.02 |
+
+#### Within a token budget
+
+Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4) of the text returned, the results read whole and in order: a case counts when the result that first answers it ends within the budget (#575). Context: the estimated tokens of all the text returned per question (each chunk's content); to the first hit: up to and including the first result that answers. In brackets: the 95% interval. Against: the shipped search, the difference in points and the p-value of McNemar's test (mid-p), **bold** when significant.
+
+| configuration | chunking | context tokens / q | tokens to first hit | within 1,000 | within 2,000 | within 4,000 | against | 1,000 | 2,000 | 4,000 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | 3,530 [3,381, 3,685] | 1,406 [1,285, 1,536] | 44.4% [39.0, 49.8] | 72.2% [67.4, 77.3] | 91.4% [88.2, 94.2] | - | - | - | - |
+| `bm25+ce` | `default` | 5,441 [5,241, 5,642] | 1,719 [1,557, 1,887] | 39.9% [34.5, 45.4] | 63.6% [58.1, 68.7] | 87.9% [84.0, 91.4] | `bm25` at `default` | -4.5 [-9.3, +0.3], p 0.063 | **-8.6** [-13.4, -3.8], p < 0.001 | -3.5 [-7.0, +0.0], p 0.058 |
 <!-- /bench -->

@@ -60,6 +60,10 @@ VARIANTS: Final[str] = "retrieval-variants.json"
 """The recorded run of the search variants on the held-out part (#732)."""
 VARIANTS_LEXICAL: Final[str] = "retrieval-variants-lexical.json"
 """The lexical variants on the held-out part grown by #746, against the shipped search."""
+TEI_MODERNBERT: Final[str] = "retrieval-tei-modernbert.json"
+"""BM25 with and without ``gte-reranker-modernbert-base`` behind TEI on a GPU (#744)."""
+TEI_BGE: Final[str] = "retrieval-tei-bge.json"
+"""The same with ``bge-reranker-v2-m3`` (#735)."""
 VARIANT_SECTIONS: Final[tuple[str, ...]] = (
     "## Every configuration",
     "## Against the budget's default",
@@ -414,6 +418,8 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         for name, file in (
             ("retrieval-variants", VARIANTS),
             ("retrieval-variants-lexical", VARIANTS_LEXICAL),
+            ("retrieval-tei-modernbert", TEI_MODERNBERT),
+            ("retrieval-tei-bge", TEI_BGE),
         )
         if (path := results / file).exists()
     }

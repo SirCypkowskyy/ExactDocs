@@ -12,6 +12,7 @@ from typing import Literal
 import pytest
 from pydantic_evals import Case
 
+from exactdocs.bootstrap.settings import AiSettings, ProviderSettings
 from exactdocs.retrieval.models import RerankWith
 from retrieval_bench_stand_ins import HOSTED, stand_in_container, tiny_corpus
 from retrieval_eval.dataset import Answer, CaseInfo, Hit, Question, results_of
@@ -36,7 +37,7 @@ from retrieval_eval.retrieval_bench import (
     sized,
 )
 from retrieval_eval.retrieval_bench_cli import HOSTED as HOSTED_EMBEDDING
-from retrieval_eval.retrieval_bench_cli import bench, main, matrix, picked
+from retrieval_eval.retrieval_bench_cli import Models, ai_for, bench, main, matrix, picked
 from retrieval_eval.stats import StatsMethod
 
 # ---------------------------------------------------------------- nDCG@10
@@ -689,6 +690,21 @@ def test_the_command_runs_the_model_free_part_and_checks_it(
 
     assert main([*args, "--chunkings", "default,h2", "--out", str(out), "--check",
                  str(out / "retrieval.json")]) == 0  # fmt: skip
+
+
+def test_a_reranker_of_a_tei_profile_runs_through_it_and_needs_no_pull(tmp_path: Path) -> None:
+    tei = ProviderSettings(kind="tei", base_url="http://127.0.0.1:8080")
+    models = Models(
+        hosted=AiSettings(providers={"tei": tei}),
+        models_dir=tmp_path,
+        local_reranker="tei:BAAI/bge-reranker-v2-m3",
+    )
+    (config,) = [c for c in matrix([]) if c.name == "bm25+ce"]
+
+    ai = ai_for(config, models)
+
+    assert isinstance(ai, AiSettings)
+    assert (ai.reranker.model, ai.providers) == ("tei:BAAI/bge-reranker-v2-m3", {"tei": tei})
 
 
 # ---------------------------------------------------------------- stand-ins (plumbing only)
