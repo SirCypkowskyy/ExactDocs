@@ -40,6 +40,7 @@ from agent_bench.arms import (
 )
 from agent_bench.cli import load_rows, main, run_bench, selected_cases, setups_of
 from agent_bench.harness import (
+    SERVER_SECONDS,
     AgentRun,
     BenchInfo,
     Recorder,
@@ -47,6 +48,7 @@ from agent_bench.harness import (
     Section,
     asker,
     bench_dataset,
+    exactdocs_toolset,
     failure_of,
     server_environment,
     thinking_tokens_of,
@@ -226,6 +228,20 @@ def test_the_exactdocs_server_gets_its_own_settings_but_not_the_agents_keys(
     assert env["EXACTDOCS_AI__PROVIDERS__EVAL__API_KEY"] == "server-key-123456"
     assert (env["EXACTDOCS_AI__MODE"], env["EXACTDOCS_DATA_DIR"]) == ("bm25", str(tmp_path))
     assert "PATH" in env
+
+
+def test_a_busy_machine_does_not_stop_the_exactdocs_server_from_starting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its MCP session may take as long to start as the other arms', not pydantic-ai's 5 s."""
+    given: dict[str, Any] = {}
+
+    def toolset(_transport: object, **options: object) -> None:
+        given.update(options)
+
+    monkeypatch.setattr("agent_bench.harness.MCPToolset", toolset)
+    exactdocs_toolset(tmp_path, {}, tmp_path / "server.log")
+    assert given["init_timeout"] == SERVER_SECONDS
 
 
 async def test_a_run_s_report_holds_no_secret_from_its_settings(tmp_path: Path) -> None:

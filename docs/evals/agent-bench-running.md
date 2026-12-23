@@ -9,8 +9,8 @@
       `context7` needs `CONTEXT7_API_KEY`. An arm is added to a recorded run with `--resume`: only
       its questions are asked.
     - The manual *Agent benchmark (real providers)* workflow runs the same command.
-    - The judge is checked against people: at least 50 answers labelled by hand, blind like the
-      judge.
+    - The judge has not been checked against people yet. That takes at least 50 answers labelled by
+      hand, blind like the judge. The labels in the repository were written by a Claude model.
 
 ## Running it
 
@@ -127,8 +127,10 @@ indexes in the runner's temporary folder (built on each run, a few minutes for `
 
 ## Judge agreement
 
-The judge is checked against people: at least 50 answers labelled by hand, and the share where the
-judge gave the same grade.
+The check against people takes at least 50 answers labelled by hand, and gives the share where the
+judge gave the same grade. No person has filled in the sheet (`agent-labels-sheet.yaml`) yet. The
+labels in `agent-labels-model.yaml` were written by a Claude model on the rubric used before #749, so
+agreement with them is agreement between two models ([The judge, checked](../benchmark/agent/judge.md)).
 
 ```bash
 just agent-bench sample --report reports/evals/agent-bench.json --size 50   # -> agent-bench-labels.yaml

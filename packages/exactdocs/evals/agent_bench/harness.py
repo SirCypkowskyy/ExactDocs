@@ -54,6 +54,9 @@ EMBEDDING_VARIABLE: Final[str] = "EXACTDOCS_AI__EMBEDDING__MODEL"
 """The setting whose value decides whether a configuration needs its own embedded import."""
 SETTING_PREFIX: Final[str] = "EXACTDOCS_AI__"
 """What a retrieval configuration's ``key=value`` settings are prefixed with."""
+SERVER_SECONDS: Final[float] = 120.0
+"""How long a server may take to start its MCP session, and a tool call to answer: pydantic-ai's
+default of 5 seconds for the first is too short on a busy machine."""
 SHAPE_KEY: Final[str] = "shape"
 """The key of a retrieval configuration that names its shape instead of a server setting."""
 ARGS_SHOWN: Final[int] = 200
@@ -606,7 +609,7 @@ def exactdocs_toolset(
         env=server_environment(env, data_dir),
         log_file=log_file,
     )
-    return MCPToolset(transport, process_tool_call=hook, id=EXACTDOCS)
+    return MCPToolset(transport, process_tool_call=hook, id=EXACTDOCS, init_timeout=SERVER_SECONDS)
 
 
 type ArmTools = Callable[

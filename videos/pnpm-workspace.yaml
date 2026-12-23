@@ -1,0 +1,2 @@
+allowBuilds:
+  esbuild: false # its binary comes as a package of its own
