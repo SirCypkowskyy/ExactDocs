@@ -47,7 +47,7 @@ export const messages = defineMessages(
       checkStatus: (name: string) => `${name} check`,
       allPassed: (name: string) => `${name}: every check passed`,
       someFailed: (name: string, failed: number, total: number) =>
-        `${name}: ${failed} of ${total} checks failed`,
+        `${name}: ${failed} of ${plural.en(total, { one: "# check", other: "# checks" })} failed`,
       model: "Model",
       ok: "OK. ",
       failed: "Failed. ",
@@ -93,7 +93,7 @@ export const messages = defineMessages(
         versionsEmbedded: number,
         versions: number,
       ) =>
-        `${done}%: ${formatNumber(chunksEmbedded, "en")} of ${formatNumber(chunks, "en")} chunks, ${formatNumber(versionsEmbedded, "en")} of ${formatNumber(versions, "en")} versions`,
+        `${done}%: ${formatNumber(chunksEmbedded, "en")} of ${plural.en(chunks, { one: "# chunk", other: "# chunks" })}, ${formatNumber(versionsEmbedded, "en")} of ${plural.en(versions, { one: "# version", other: "# versions" })}`,
     },
     usage: {
       title: "Usage and budgets",
@@ -203,11 +203,8 @@ export const messages = defineMessages(
       cleared: "Your searches follow the library's mode again",
     },
     errors: {
-      offline: "Can't reach the server. Check your connection.",
       sessionEnded: "Your session ended. Sign in again.",
       adminsOnly: "Only admins can see the instance's AI settings.",
-      other: (status: number) =>
-        `Something went wrong on the server (${status}). Try again in a moment.`,
     },
   },
   {
@@ -397,11 +394,8 @@ export const messages = defineMessages(
       cleared: "Twoje wyszukiwania znów używają trybu biblioteki",
     },
     errors: {
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie.",
       sessionEnded: "Twoja sesja wygasła. Zaloguj się ponownie.",
       adminsOnly: "Tylko administratorzy widzą ustawienia AI instancji.",
-      other: (status) =>
-        `Coś poszło nie tak po stronie serwera (${status}). Spróbuj ponownie za chwilę.`,
     },
   },
 );

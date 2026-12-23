@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
@@ -39,11 +39,21 @@ interface Options {
   entries?: Entry[];
   peopleEntries?: Entry[];
   you?: Entry | null;
+  /** Answers a request its own way (a failure, a slow board) when it returns something. */
+  instead?: (url: URL) => Response | Promise<Response> | undefined;
 }
 
-function serve({ peopleOn = false, entries, peopleEntries = people(), you = null }: Options = {}) {
+function serve({
+  peopleOn = false,
+  entries,
+  peopleEntries = people(),
+  you = null,
+  instead,
+}: Options = {}) {
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(String(input), "http://x");
+    const other = instead?.(url);
+    if (other) return other;
     if (url.pathname === "/api/v1/stats/settings") {
       return Response.json({ people_leaderboard: peopleOn, retention_months: 13 });
     }
@@ -94,8 +104,11 @@ function renderPage(start = "/leaderboard") {
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  return history;
+  return Object.assign(history, { queryClient });
 }
+
+const failure = () =>
+  Response.json({ error: "internal_error", detail: "boom", fields: [] }, { status: 500 });
 
 const animate = vi.fn();
 
@@ -271,6 +284,99 @@ describe("the leaderboard page", () => {
     renderPage("/leaderboard?metric=answers&period=day");
     expect(await screen.findByText("No agent answers today yet.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Top ten" })).not.toBeInTheDocument();
+  });
+
+  it("ranks libraries when the settings fail, and offers people once they load", async () => {
+    let down = true;
+    serve({
+      peopleOn: true,
+      instead: (url) => (down && url.pathname.endsWith("/settings") ? failure() : undefined),
+    });
+    renderPage("/leaderboard?subject=people");
+    expect(await screen.findByRole("link", { name: /^1\. \/acme\/lib1/ })).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Couldn't check whether people are ranked here. The server failed to answer (error 500).",
+    );
+    expect(screen.queryByRole("radio", { name: "People" })).not.toBeInTheDocument();
+    down = false;
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/^1\. alice/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "People" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("keeps the old board under its own metric and period until the next one is here", async () => {
+    let give: (() => void) | undefined;
+    serve({
+      instead: (url) => {
+        if (give || url.searchParams.get("metric") !== "searches") return undefined;
+        return new Promise((resolve) => {
+          give = () =>
+            resolve(
+              Response.json({
+                subject: "libraries",
+                metric: "searches",
+                period: "week",
+                start: "2026-11-23",
+                end: "2026-11-29",
+                total: 100,
+                ranked: 1,
+                entries: libraries(1, "searches"),
+                you: null,
+              }),
+            );
+        });
+      },
+    });
+    renderPage();
+    const old = await screen.findByRole("link", { name: /^1\. \/acme\/lib1, 300 reads/ });
+    await userEvent.click(screen.getByRole("radio", { name: "Searches" }));
+    await waitFor(() => expect(old.closest("[aria-busy=true]")).toHaveClass("opacity-60"));
+    expect(old).toHaveAccessibleName(/300 reads/);
+    expect(screen.getByRole("columnheader", { name: /Docs read/ })).toBeInTheDocument();
+    await act(async () => give?.());
+    expect(
+      await screen.findByRole("link", { name: /^1\. \/acme\/lib1, 100 searches/ }),
+    ).toBeInTheDocument();
+    expect(document.querySelector("[aria-busy=true]")).toBeNull();
+  });
+
+  it("keeps the board when a refresh fails", async () => {
+    let down = false;
+    serve({ instead: () => (down ? failure() : undefined) });
+    const { queryClient } = renderPage();
+    await screen.findByRole("list", { name: "Top ten" });
+    down = true;
+    await act(async () => {
+      await queryClient.refetchQueries();
+      // The page hears of the failure a tick later.
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(screen.getByRole("list", { name: "Top ten" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Ranks 11 and up" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says why the board failed and loads it on another try", async () => {
+    let down = true;
+    serve({
+      instead: (url) => (down && url.pathname.endsWith("/leaderboard") ? failure() : undefined),
+    });
+    renderPage();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Couldn't load the leaderboard.The server failed to answer (error 500).",
+    );
+    down = false;
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("list", { name: "Top ten" })).toBeInTheDocument();
+  });
+
+  it("shortens a count too wide for its column, and keeps the exact one", async () => {
+    serve({ entries: [{ ...(libraries(1)[0] as Entry), value: 1_234_567 }] });
+    renderPage();
+    expect(await screen.findByText("1.23M")).toHaveAttribute("title", "1,234,567");
+    expect(screen.getByRole("link", { name: /1,234,567 reads/ })).toBeInTheDocument();
   });
 
   it("speaks Polish", async () => {

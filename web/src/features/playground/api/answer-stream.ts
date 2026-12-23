@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/shared/config/env";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { HttpError } from "@/shared/lib/http";
 import { STREAM_ENDED } from "../constants";
 import type { AnswerProgress, AnswerResult } from "../model/playground";
@@ -7,6 +8,11 @@ interface ProgressEvent {
   tool_calls: number;
   max_tool_calls: number;
 }
+
+/** A dropped connection, before the answer or in the middle of it; an abort stays an abort. */
+const lostConnection = (error: unknown) => {
+  throw error instanceof TypeError ? new NetworkError(error) : error;
+};
 
 /** The pieces of one server-sent event: its name and its data lines joined. */
 function parseEvent(block: string): { name: string; data: string } {
@@ -37,7 +43,7 @@ export async function streamAnswer(
     signal,
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify(body),
-  });
+  }).catch(lostConnection);
   if (!response.ok || !response.body) {
     const error = await response.json().catch(() => undefined);
     throw new HttpError(response.status, path, error);
@@ -45,7 +51,7 @@ export async function streamAnswer(
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch(lostConnection);
     if (done) break;
     buffer += value.replaceAll("\r\n", "\n");
     let end = buffer.indexOf("\n\n");
