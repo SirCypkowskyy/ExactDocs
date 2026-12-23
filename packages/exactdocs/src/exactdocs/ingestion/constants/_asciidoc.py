@@ -3,7 +3,7 @@
 import operator
 import re
 from collections.abc import Callable
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 ASCIIDOC_SUFFIXES: Final[tuple[str, ...]] = (".adoc", ".asciidoc")
 """File suffixes of AsciiDoc articles."""
@@ -24,7 +24,9 @@ text."""
 _MAX_INDENT: Final[int] = 16
 """The most spaces an include's ``indent`` puts before each line."""
 
-_ADMONITIONS: Final[dict[str, str]] = {
+type _Admonition = Literal["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
+"""AsciiDoc's admonition labels."""
+_ADMONITIONS: Final[dict[_Admonition, str]] = {
     "NOTE": "NOTE",
     "TIP": "TIP",
     "IMPORTANT": "IMPORTANT",

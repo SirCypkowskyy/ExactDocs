@@ -4,7 +4,7 @@ from exactdocs.ingestion.adapters.driven.markup.asciidoc._blocks._pending import
 from exactdocs.ingestion.adapters.driven.markup.asciidoc._blocks._render import Render
 from exactdocs.ingestion.adapters.driven.markup.asciidoc._inline import InlineWriter
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import inline_first, prefixed
-from exactdocs.ingestion.constants._asciidoc import _ADMONITIONS, _LANGUAGE_TOKEN
+from exactdocs.ingestion.constants._asciidoc import _ADMONITIONS, _LANGUAGE_TOKEN, _Admonition
 
 
 def code_language(pending: Pending, default: str) -> str:
@@ -27,7 +27,7 @@ def code_language(pending: Pending, default: str) -> str:
     return language if _LANGUAGE_TOKEN.match(language) else ""
 
 
-def alert(kind: str, body: list[str], pending: Pending, inline: InlineWriter) -> list[str]:
+def alert(kind: _Admonition, body: list[str], pending: Pending, inline: InlineWriter) -> list[str]:
     """Write an admonition as a GitHub alert, its title (if any) in bold first.
 
     Args:

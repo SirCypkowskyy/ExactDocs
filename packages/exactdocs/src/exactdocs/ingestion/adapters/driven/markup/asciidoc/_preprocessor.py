@@ -3,6 +3,7 @@
 import posixpath
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
 from exactdocs.ingestion.adapters.driven.markup.asciidoc._attributes import attribute_list
@@ -148,7 +149,7 @@ class Preprocessor:
             out: The output lines (a one-line conditional's text goes there).
         """
         kind, target, content = match[2], match[3], match[4]
-        if kind == "endif":
+        if kind not in {"ifdef", "ifndef", "ifeval"}:  # endif
             if active:
                 active.pop()
             return
@@ -160,7 +161,9 @@ class Preprocessor:
         if len(active) < _MAX_CONDITIONALS:
             active.append(keep)
 
-    def _evaluate(self, kind: str, target: str, content: str) -> bool:
+    def _evaluate(
+        self, kind: Literal["ifdef", "ifndef", "ifeval"], target: str, content: str
+    ) -> bool:
         """Tell whether a conditional keeps what it encloses.
 
         Args:

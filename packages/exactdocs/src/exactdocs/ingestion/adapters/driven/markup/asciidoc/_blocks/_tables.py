@@ -3,6 +3,7 @@
 import csv
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from exactdocs.ingestion.adapters.driven.markup.asciidoc._blocks._grid import (
     cell_rows,
@@ -27,7 +28,9 @@ class TableWriter:
     render: Render
     """Writes the content of an AsciiDoc cell as blocks."""
 
-    def write(self, kind: str, inner: list[str], pending: Pending, depth: int) -> list[str]:
+    def write(
+        self, kind: Literal["|", "!", ",", ":"], inner: list[str], pending: Pending, depth: int
+    ) -> list[str]:
         """Write a table as a pipe table; spanned cells are left empty.
 
         The first row is the header when the table names none (a pipe table needs one).
@@ -69,7 +72,9 @@ class TableWriter:
         lines = [table_row(grid[0]), table_row(["---"] * width), *(table_row(r) for r in grid[1:])]
         return ["\n".join(lines)]
 
-    def _delimited_rows(self, inner: list[str], form: str, separator: str) -> list[list[str]]:
+    def _delimited_rows(
+        self, inner: list[str], form: Literal["csv", "tsv", "dsv"], separator: str
+    ) -> list[list[str]]:
         """Read the rows of a CSV, TSV or DSV table.
 
         Args:
@@ -92,7 +97,8 @@ class TableWriter:
 
         Args:
             text: The table's content.
-            separator: The cell separator (``|``, or ``!`` in a nested table).
+            separator: The cell separator: the table's ``separator`` attribute (any text), or its
+                delimiter's first character.
             depth: How deep in delimited blocks and lists this is.
 
         Returns:

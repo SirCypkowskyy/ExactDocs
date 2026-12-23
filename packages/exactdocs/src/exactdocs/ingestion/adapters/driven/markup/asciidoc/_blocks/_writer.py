@@ -240,12 +240,12 @@ class BlockWriter:
         elif kind == "+":
             math = style in {"stem", "latexmath", "asciimath"}
             blocks = [fence(code, "math" if math else "html")]
-        elif _TABLE.match(line):
+        elif _TABLE.match(line) and kind in {"|", "!", ",", ":"}:  # the only ones it matches
             blocks = self._tables.write(kind, inner, pending, depth)
         elif line == "--" and style in {"source", "listing", "literal"}:
             blocks = [fence(code, code_language(pending, self._language))]
-        elif style.upper() in _ADMONITIONS:
-            return alert(style.upper(), self._blocks(inner, depth + 1), pending, self._inline)
+        elif (label := style.upper()) in _ADMONITIONS:
+            return alert(label, self._blocks(inner, depth + 1), pending, self._inline)
         elif kind == "_" or (style in {"quote", "verse"} and line == "--"):
             blocks = quote(inner, pending, depth, self._inline, self._blocks)
         else:  # example, sidebar, open block; comments say nothing
@@ -272,11 +272,9 @@ class BlockWriter:
             code = dedented(lines) if indented else lines
             language = "html" if style == "pass" else code_language(pending, self._language)
             blocks = [fence("\n".join(code), language)]
-        elif style.upper() in _ADMONITIONS or admonition is not None:
-            kind, text = (
-                (admonition[1], [admonition[2], *lines[1:]]) if admonition else (style, lines)
-            )
-            return alert(kind.upper(), [self._inline.text(text)], pending, self._inline)
+        elif (label := admonition[1] if admonition else style.upper()) in _ADMONITIONS:
+            text = [admonition[2], *lines[1:]] if admonition else lines
+            return alert(label, [self._inline.text(text)], pending, self._inline)
         elif style in {"quote", "verse"}:
             blocks = quote(lines, pending, depth, self._inline, self._blocks)
         else:
