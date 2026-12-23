@@ -92,6 +92,8 @@ function gate() {
 
 /** Whether the default (v1.4.0) is pinned by an owner. */
 let pinned = false;
+/** The versions listed; a test may need more than the three of the fixture. */
+let listed = versions;
 
 /** The browse page reduced to the picker, with the URL's version and path printed under it. */
 function Page() {
@@ -103,7 +105,7 @@ function Page() {
       <VersionPicker
         owner="fixture"
         repo="docs-repo"
-        versions={versions}
+        versions={listed}
         current={versions.find((v) => v.ref === ref) ?? version("v1.3.0", "a")}
         pinned={pinned}
         keep={{ path }}
@@ -123,8 +125,9 @@ function Page() {
   );
 }
 
-function view(start: string, options: { pinned?: boolean } = {}) {
+function view(start: string, options: { pinned?: boolean; listed?: Version[] } = {}) {
   pinned = options.pinned ?? false;
+  listed = options.listed ?? versions;
   // Like the app's client: failed queries are retried, so a lookup that is retried shows up as a wait.
   const client = new QueryClient({ defaultOptions: { queries: { retry: 2 } } });
   render(
@@ -334,6 +337,20 @@ describe("VersionPicker follows renames", () => {
     // Give a late navigation the chance to happen before checking it did not.
     await settle();
     expect(await showing()).toHaveTextContent("v1.2.0 guide/setup.md");
+  });
+
+  it("clears a filter that matches no version and returns to the field", async () => {
+    serve();
+    view("/libraries/fixture/docs-repo?version=v1.3.0", {
+      listed: [...versions, ...Array.from({ length: 20 }, (_, i) => version(`v0.${i}.0`, "c"))],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Change version/ }));
+    const filter = await screen.findByRole("searchbox", { name: "Filter versions" });
+    await userEvent.type(filter, "nope");
+    await userEvent.click(screen.getByRole("button", { name: "Clear filter" }));
+    expect(filter).toHaveValue("");
+    expect(filter).toHaveFocus();
+    expect(screen.getByRole("link", { name: /v1\.2\.0/ })).toBeVisible();
   });
 
   it("does not switch late when the user went elsewhere while waiting", async () => {

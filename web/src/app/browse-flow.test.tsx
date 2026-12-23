@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "./query-client";
@@ -456,6 +456,26 @@ describe("browsing a library version", () => {
     mount("/libraries/acme/payments?version=v1.4.0", { failPrefix: "" });
     expect(await screen.findByText(/Couldn't load the files of v1\.4\.0/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  it("keeps the tree as it is when a refresh of it fails", async () => {
+    const { client } = mount("/libraries/acme/payments?version=v1.4.0");
+    await screen.findByRole("treeitem", { name: "docs" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ error: "internal_error", detail: "boom", fields: [] }, { status: 500 }),
+      ),
+    );
+    await act(async () => {
+      await client.refetchQueries({
+        predicate: (q) => JSON.stringify(q.queryKey).includes("v1.4.0"),
+      });
+      // The page hears of the failure a tick later.
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(screen.getByRole("treeitem", { name: "docs" })).toBeVisible();
+    expect(screen.queryByRole("treeitem", { name: /Couldn't load/ })).toBeNull();
   });
 
   it("offers a retry when the article fails, and does not retry a 404", async () => {

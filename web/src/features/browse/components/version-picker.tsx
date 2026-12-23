@@ -1,17 +1,18 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, FunnelX } from "lucide-react";
 import { Popover } from "radix-ui";
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from "react";
 import { control, controlHeight, trigger } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
-import { Spinner } from "@/shared/ui/spinner";
+import { Button } from "@/shared/ui/button";
 import { pathInVersionQueryOptions } from "../api/browse-queries";
 import { FILTER_VERSIONS_FROM } from "../constants";
 import { messages } from "../messages";
 import { type BrowseSearch, orderVersions, shortSha, type Version } from "../model/browse";
 import { DefaultPin } from "./default-pin";
+import { BusyIcon } from "./states/busy-icon";
 
 interface VersionPickerProps {
   owner: string;
@@ -76,6 +77,7 @@ export function VersionPicker({
   const navigate = useNavigate();
   const router = useRouter();
   const list = useRef<HTMLUListElement>(null);
+  const filterInput = useRef<HTMLInputElement>(null);
   /** The latest click: an older switch that resolves late must not navigate. */
   const latest = useRef(0);
   const ordered = orderVersions(versions);
@@ -154,11 +156,9 @@ export function VersionPicker({
           <span className="font-mono text-small text-muted-foreground max-lg:hidden">
             {shortSha(shownVersion.commit_sha)}
           </span>
-          {waitingFor === null ? (
+          <BusyIcon busy={waitingFor !== null}>
             <ChevronsUpDown aria-hidden="true" className="size-4 text-muted-foreground" />
-          ) : (
-            <Spinner className="text-muted-foreground" />
-          )}
+          </BusyIcon>
         </span>
       </Popover.Trigger>
       <Popover.Portal>
@@ -167,11 +167,12 @@ export function VersionPicker({
           sideOffset={6}
           collisionPadding={12}
           onKeyDown={onKeyDown}
-          className="z-50 w-[min(22rem,calc(100vw-1.5rem))] origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-float outline-none transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) data-[state=closed]:duration-(--dur-exit)"
+          className="z-50 flex max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-1.5rem))] flex-col origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-float outline-none transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) data-[state=closed]:duration-(--dur-exit)"
         >
           {versions.length >= FILTER_VERSIONS_FROM && (
             <div className="border-b border-rule p-2">
               <input
+                ref={filterInput}
                 type="search"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -186,7 +187,7 @@ export function VersionPicker({
           <ul
             ref={list}
             aria-label={t.list}
-            className="max-h-[min(22rem,60dvh)] overflow-y-auto p-1"
+            className="max-h-[min(22rem,60dvh)] min-h-0 overflow-y-auto p-1"
           >
             {shown.map((v, i) => {
               const isCurrent = v.ref === current.ref;
@@ -220,7 +221,9 @@ export function VersionPicker({
                   >
                     <Station current={isCurrent} isDefault={v.is_default} />
                     <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <span className="truncate font-mono text-mono font-medium">{v.ref}</span>
+                      <span title={v.ref} className="truncate font-mono text-mono font-medium">
+                        {v.ref}
+                      </span>
                       {v.is_default && (
                         <span className="text-small text-muted-foreground">{defaultLabel}</span>
                       )}
@@ -228,10 +231,8 @@ export function VersionPicker({
                         <span className="text-small text-muted-foreground">{t.kind[v.kind]}</span>
                       )}
                     </span>
-                    {resolved[i]?.isFetching && (
-                      // The rename lookup for this version is still on its way.
-                      <Spinner className="text-muted-foreground" />
-                    )}
+                    {/* The rename lookup for this version is still on its way. */}
+                    <BusyIcon busy={resolved[i]?.isFetching ?? false} />
                     <span className="font-mono text-small text-muted-foreground tabular-nums">
                       {shortSha(v.commit_sha)}
                     </span>
@@ -240,8 +241,20 @@ export function VersionPicker({
               );
             })}
             {shown.length === 0 && (
-              <li className="px-3 py-4 text-body text-muted-foreground">
-                {t.noMatch(filter.trim())}
+              <li className="px-3 py-4 text-body text-muted-foreground [overflow-wrap:anywhere]">
+                <p>{t.noMatch(filter.trim())}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    setFilter("");
+                    filterInput.current?.focus();
+                  }}
+                >
+                  <FunnelX aria-hidden="true" data-icon-motion="tilt" />
+                  {t.clearFilter}
+                </Button>
               </li>
             )}
           </ul>

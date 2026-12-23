@@ -54,11 +54,11 @@ export const messages = defineMessages(
         `Showing the best ${formatNumber(n, "en")}. More sections match: ${narrowed ? "use a more specific word." : "use a library above or a more specific word."}`,
       omitted: (searched: number, all: number, omitted: number, link: ReactNode) => (
         <>
-          Searched {formatNumber(searched, "en")} of {formatNumber(all, "en")} libraries; the other{" "}
-          {formatNumber(omitted, "en")} are not searched here. {link}.
+          {`Searched ${formatNumber(searched, "en")} of ${plural.en(all, { one: "# library", other: "# libraries" })}. ${plural.en(omitted, { one: "# is not searched here", other: "# are not searched here" })}.`}{" "}
+          {link}.
         </>
       ),
-      browseLink: "Browse them on the Libraries page",
+      browseLink: "Browse all libraries",
       version: "version ",
       commit: "commit ",
     },
@@ -82,6 +82,9 @@ export const messages = defineMessages(
       matches: (n: number) => plural.en(n, { one: "# match", other: "# matches" }),
     },
     empty: {
+      noLibraries: "No libraries to search yet",
+      noLibrariesHint: "Search works once a library you can open has an imported version.",
+      toLibraries: "Go to Libraries",
       noResults: "No results",
       noResultsIn: (where: string) => `No results in ${where}`,
       unavailableTitle: "Library not available",
@@ -117,8 +120,7 @@ export const messages = defineMessages(
     },
     failed: {
       title: "Search failed",
-      all: "Couldn't search. Check your connection or try again.",
-      version: (ref: string) => `Couldn't search ${ref}. Check your connection or try again.`,
+      version: (ref: string) => `Couldn't search ${ref}.`,
     },
     page: {
       title: (q: ReactNode) => <>Search: {q}</>,
@@ -157,11 +159,11 @@ export const messages = defineMessages(
         `Pokazano ${plural.pl(n, { one: "# najlepszy wynik", few: "# najlepsze wyniki", many: "# najlepszych wyników" })}. Pasuje więcej fragmentów: ${narrowed ? "użyj bardziej szczegółowego słowa." : "wybierz bibliotekę powyżej lub użyj bardziej szczegółowego słowa."}`,
       omitted: (searched, all, omitted, link) => (
         <>
-          {`Przeszukano ${formatNumber(searched, "pl")} z ${plural.pl(all, { one: "# biblioteki", few: "# bibliotek", many: "# bibliotek" })}; pozostałych ${formatNumber(omitted, "pl")} tutaj się nie przeszukuje.`}{" "}
+          {`Przeszukano ${formatNumber(searched, "pl")} z ${plural.pl(all, { one: "# biblioteki", few: "# bibliotek", many: "# bibliotek" })}. ${plural.pl(omitted, { one: "# nie jest tu przeszukiwana", few: "# nie są tu przeszukiwane", many: "# nie jest tu przeszukiwanych" })}.`}{" "}
           {link}.
         </>
       ),
-      browseLink: "Przejrzyj je na stronie Biblioteki",
+      browseLink: "Przejrzyj wszystkie biblioteki",
       version: "wersja ",
       commit: "commit ",
     },
@@ -185,6 +187,10 @@ export const messages = defineMessages(
       matches: (n) => plural.pl(n, { one: "# trafienie", few: "# trafienia", many: "# trafień" }),
     },
     empty: {
+      noLibraries: "Nie ma jeszcze czego przeszukiwać",
+      noLibrariesHint:
+        "Wyszukiwanie zadziała, gdy dostępna dla Ciebie biblioteka będzie mieć zaimportowaną wersję.",
+      toLibraries: "Przejdź do bibliotek",
       noResults: "Brak wyników",
       noResultsIn: (where) => `Brak wyników w ${where}`,
       unavailableTitle: "Biblioteka niedostępna",
@@ -227,8 +233,7 @@ export const messages = defineMessages(
     },
     failed: {
       title: "Wyszukiwanie nie powiodło się",
-      all: "Nie udało się wyszukać. Sprawdź połączenie lub spróbuj ponownie.",
-      version: (ref) => `Nie udało się przeszukać ${ref}. Sprawdź połączenie lub spróbuj ponownie.`,
+      version: (ref) => `Nie udało się przeszukać ${ref}.`,
     },
     page: {
       title: (q) => <>Wyszukiwanie: {q}</>,

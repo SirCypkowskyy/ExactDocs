@@ -12,11 +12,13 @@ import {
 import { Component, Fragment, lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { trigger } from "@/shared/config/recipes";
 import { HttpError } from "@/shared/lib/http";
-import { common, useMessages } from "@/shared/lib/i18n";
+import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { VersionStation } from "@/shared/ui/route";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
+import { failureReason } from "@/shared/ui/states/failure";
+import { RetryButton } from "@/shared/ui/states/retry-button";
 import {
   accessQueryOptions,
   articleQueryOptions,
@@ -113,7 +115,7 @@ export function CommitLinks({
 // Same blocks as the loaded article, so the content lands where the placeholder was.
 function ArticleSkeleton() {
   return (
-    <div aria-hidden="true" className="max-w-[72ch] space-y-3">
+    <div aria-hidden="true" className="pending-in max-w-[72ch] space-y-3">
       <Bar className="h-5 w-72 max-w-full" />
       <Bar className="h-9 w-1/2" />
       <Bar className="h-6 w-80 max-w-full" />
@@ -144,7 +146,7 @@ function NotInVersion({
   return (
     <div className="fade-in max-w-[72ch]">
       <h2 className="text-title font-semibold">
-        {t.notIn(<span className="font-mono">{version.ref}</span>)}
+        {t.notIn(<span className="font-mono [overflow-wrap:anywhere]">{version.ref}</span>)}
       </h2>
       <p className="mt-2 text-body text-pretty text-muted-foreground">
         {t.hasNo(
@@ -248,7 +250,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (view: View) => 
 /** Placeholder lines for the renderer's chunk; the article shell is already on screen. */
 function TextSkeleton() {
   return (
-    <div aria-hidden="true" className="space-y-3">
+    <div aria-hidden="true" className="pending-in space-y-3">
       {["w-11/12", "w-full", "w-4/5", "w-2/3"].map((w) => (
         <Bar key={w} className={`h-4 ${w}`} />
       ))}
@@ -503,10 +505,12 @@ function Body({
 export function ArticleView(props: ArticleViewProps) {
   const { owner, repo, library, version, path, tags } = props;
   const t = useMessages(messages).article;
-  const c = useMessages(common);
+  const language = useLanguage();
   const at = { owner, repo, ref: version.ref, sha: version.commit_sha };
   const query = useQuery(articleQueryOptions(at, path));
-  const missing = query.error instanceof HttpError && query.error.status === 404;
+  // An article that has loaded stays on screen when a refresh fails, a 404 included.
+  const failure = query.isLoadingError ? query.error : undefined;
+  const missing = failure instanceof HttpError && failure.status === 404;
   const renamed = useQuery({ ...renamedInVersionQueryOptions(at, path), enabled: missing });
   // Set by the redirect below; any other navigation drops it.
   const movedFrom = useRouterState({
@@ -535,21 +539,15 @@ export function ArticleView(props: ArticleViewProps) {
       </div>
     );
   }
-  if (query.isError) {
-    const error = query.error;
-    if (error instanceof HttpError && error.status === 404) {
-      return <NotInVersion {...props} suggestions={error.closeMatches} />;
-    }
+  if (missing) return <NotInVersion {...props} suggestions={failure.closeMatches} />;
+  if (query.isLoadingError) {
     return (
       <div role="alert" className="max-w-[72ch]">
         <h2 className="text-title font-semibold">{t.loadFailed}</h2>
-        <p className="mt-2 text-body text-muted-foreground">
-          {error instanceof HttpError && error.code ? error.message : t.noAnswer}
+        <p className="mt-2 mb-4 text-body text-muted-foreground [overflow-wrap:anywhere]">
+          {failureReason(query.error, language)}
         </p>
-        <Button className="mt-4" onClick={() => query.refetch()}>
-          <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-          {c.retry}
-        </Button>
+        <RetryButton onRetry={query.refetch} />
       </div>
     );
   }

@@ -111,10 +111,10 @@ describe("search in Polish", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Przeszukano 2 z 5 bibliotek; pozostałych 3 tutaj się nie przeszukuje\./),
+      screen.getByText(/Przeszukano 2 z 5 bibliotek\. 3 nie są tu przeszukiwane\./),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Przejrzyj je na stronie Biblioteki" }),
+      screen.getByRole("link", { name: "Przejrzyj wszystkie biblioteki" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "2 najlepsze wyniki dla „token” we wszystkich bibliotekach",
@@ -150,7 +150,10 @@ describe("search in Polish", () => {
     expect(screen.getByRole("link", { name: /^Zamiast tego szukaj w\sv2$/ })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Szukaj w v1" })).toBeInTheDocument();
     // An icon-only control: its tooltip repeats its name.
-    const clear = screen.getByRole("button", { name: "Wyczyść wyszukiwanie" });
+    // The empty state offers the same way out.
+    const [clear, outOfEmpty] = screen.getAllByRole("button", { name: "Wyczyść wyszukiwanie" });
+    if (!clear) throw new Error("no clear button in the box");
+    expect(outOfEmpty).toBeVisible();
     act(() => clear.focus());
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Wyczyść wyszukiwanie");
     expect(screen.getByRole("button", { name: "Dowolny tag" })).toHaveAttribute(

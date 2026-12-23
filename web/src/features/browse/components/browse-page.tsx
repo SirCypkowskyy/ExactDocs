@@ -32,6 +32,7 @@ import {
 import { ArticleView, CommitLinks } from "./article-view";
 import { ArticlesTable } from "./articles-table";
 import { FilesAside } from "./files-aside";
+import { JobsLink } from "./states/jobs-link";
 
 interface BrowsePageProps {
   owner: string;
@@ -54,7 +55,7 @@ function Overview({
   return (
     <div className="fade-in max-w-[72ch]">
       <h2 className="text-section font-semibold">
-        {t.browsing(<span className="font-mono">{version.ref}</span>)}
+        {t.browsing(<span className="font-mono [overflow-wrap:anywhere]">{version.ref}</span>)}
       </h2>
       {library.description && (
         <p className="mt-2 text-section text-pretty text-foreground [overflow-wrap:anywhere]">
@@ -70,7 +71,7 @@ function Overview({
         </li>
         {searchable && (
           <li>
-            <span className="block font-medium text-foreground">
+            <span className="block font-medium text-foreground [overflow-wrap:anywhere]">
               {t.searchVersion(version.ref)}
             </span>
             {t.searchHint}
@@ -160,7 +161,7 @@ function UnknownVersion({ missing, shown }: { missing: string; shown: string }) 
         className="flex items-start gap-2 rounded-md bg-route-soft px-3 py-2.5 text-body"
       >
         <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-route" />
-        <span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
           {t.unknownVersion(
             <span className="font-mono">{missing}</span>,
             <span className="font-mono">{shown}</span>,
@@ -284,6 +285,7 @@ export function BrowsePage({ owner, repo, search, slots }: BrowsePageProps) {
         <EmptyState
           icon={<GitBranch aria-hidden="true" />}
           title={t.nothingImported}
+          action={<JobsLink library={library.id} />}
           className="max-w-xl"
         >
           {t.noVersions}
