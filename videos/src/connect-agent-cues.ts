@@ -58,7 +58,7 @@ export const SESSION: Step[] = [
   { at: second + 50, rows: 10, over: 8 },
   { at: answer - 24, rows: 411, over: 24 },
   { at: answer, rows: 20, over: 50 },
-  { at: scene(9), rows: 10 },
+  { at: scene(9), rows: 9 },
   { at: again, rows: 1, typed: 84 },
   { at: queued, rows: 6, over: 6 },
   { at: at(9, "server"), rows: 5, over: 5 },
@@ -83,9 +83,9 @@ export const MARKS: Mark[] = [
   { at: at(7, "commit"), to: hub, row: 779, text: "4c950dc86f0e80ed3d214a8aa73ff650339ff961" },
   { at: at(8, "Docker"), to: article, row: 774, text: now },
   { at: at(8, "different") - 6, to: article, row: 783, text: then },
-  { at: queued + 14, to: jobs, row: 804, text: "queued" },
-  { at: at(9, "import") + 8, to: jobs, row: 814, text: "succeeded" },
-  { at: at(10, "new"), to: end, row: 817, text: "/acme/store/v2.2.0" },
+  { at: queued + 14, to: jobs, row: 803, text: "queued" },
+  { at: at(9, "import") + 8, to: jobs, row: 813, text: "succeeded" },
+  { at: at(10, "new"), to: end, row: 816, text: "/acme/store/v2.2.0" },
 ];
 
 // 7: the commit on GitHub

@@ -388,6 +388,10 @@ toggle.name = "Switch to system preference"
 [project.extra]
 release = ""
 
+# YouTube players: `![type:video](<embed URL>)`, written by videos/links.ts.
+[project.plugins.mkdocs-video]
+css_style = { width = "100%", aspect-ratio = "16 / 9", border-radius = "0.6rem" }
+
 [project.markdown_extensions]
 abbr = {}
 admonition = {}

@@ -92,6 +92,7 @@ from retrieval_eval.golden import (
     load_corpus,
 )
 from retrieval_eval.golden_review import draw_sample
+from retrieval_eval.golden_split import PARTS, SPLIT_FILE, load_split
 from retrieval_eval.grounded_docs_cli import home_dir
 from retrieval_eval.stats import DEFAULT as DEFAULT_STATS
 
@@ -215,7 +216,7 @@ def selection_of(args: argparse.Namespace) -> str:
     Returns:
         E.g. ``3 per kind and project, seed 495``, or ``all``.
     """
-    parts = []
+    parts = [f"{args.part} part"] if args.part else []
     if args.per_stratum is not None:
         parts.append(f"{args.per_stratum} per kind and project, seed {args.seed}")
     if args.projects:
@@ -745,6 +746,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--kinds", default="", help="comma-separated kinds (default: all)")
     run.add_argument("--limit", type=int, help="at most this many cases per project")
     run.add_argument(
+        "--part",
+        choices=PARTS,
+        help="ask only one part of the golden set: `tuning` to choose settings, `held-out` to "
+        "publish a result (evals/golden/split.yaml; default: the whole set)",
+    )
+    run.add_argument(
         "--per-stratum", type=int, help="a stratified sample: this many cases per kind and project"
     )
     run.add_argument("--seed", type=int, default=DEFAULT_SEED, help="the stratified sample's seed")
@@ -858,6 +865,9 @@ def _asked(args: argparse.Namespace) -> _Asked | str:
     loaded, problems = load_cases(args.cases)
     if problems:
         return "\n".join(problems)
+    if args.part is not None:
+        held = load_split(args.cases.parent / SPLIT_FILE.name).held
+        loaded = [(p, c) for p, c in loaded if (c.name in held) == (args.part == "held-out")]
     cases = selected_cases(
         loaded,
         projects=[p for p in args.projects.split(",") if p],

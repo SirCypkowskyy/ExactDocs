@@ -38,7 +38,7 @@ from exactdocs.bootstrap.settings import (
     Settings,
 )
 from exactdocs.retrieval.dtos import GetLibraryRetrievalQuery
-from exactdocs.retrieval.models import RerankWith, ResultGrouping, RetrievalMode
+from exactdocs.retrieval.models import ProviderKind, RerankWith, ResultGrouping, RetrievalMode
 from exactdocs.retrieval.ports.driven import AgentReads
 from fixture_import import embed_fixture
 from fixture_repo import git
@@ -185,7 +185,7 @@ class Models:
     models_dir: Path
     """Where ``exactdocs models pull`` put the local models."""
     local_reranker: str
-    """The local cross-encoder."""
+    """The local cross-encoder: a pulled model, or ``<profile>:<model>`` of a ``tei`` profile."""
 
 
 def _local(model: str, models: Models) -> str | None:
@@ -230,10 +230,14 @@ def ai_for(config: BenchConfig, models: Models) -> AiSettings | str:
         llm = hosted.llm
         needs += [] if llm.model else ["EXACTDOCS_AI__LLM__MODEL"]
     if config.rerank is RerankWith.CROSS_ENCODER:
-        local.append(models.local_reranker)
-        reranker = RerankerSettings(
-            model=f"{LOCAL_PROFILE}:{models.local_reranker}", timeout=RERANKER_TIMEOUT
-        )
+        served = hosted.providers.get(models.local_reranker.partition(":")[0])
+        if served is not None and served.kind == ProviderKind.TEI:
+            reranker = RerankerSettings(model=models.local_reranker, timeout=RERANKER_TIMEOUT)
+        else:
+            local.append(models.local_reranker)
+            reranker = RerankerSettings(
+                model=f"{LOCAL_PROFILE}:{models.local_reranker}", timeout=RERANKER_TIMEOUT
+            )
     elif config.rerank is RerankWith.JUDGE:
         judge, llm = hosted.judge, hosted.llm if llm.model is None else llm
         needs += [] if judge.model or llm.model else ["EXACTDOCS_AI__JUDGE__MODEL"]
@@ -643,7 +647,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--local-reranker",
         default=DEFAULT_LOCAL_RERANKER,
-        help="the local cross-encoder (default: %(default)s)",
+        help="the local cross-encoder: a pulled model, or `<profile>:<model>` of a `tei` profile "
+        "configured with EXACTDOCS_AI__PROVIDERS__... (default: %(default)s)",
     )
     parser.add_argument(
         "--models-dir",

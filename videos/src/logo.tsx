@@ -148,7 +148,7 @@ export function Lockup(props: { place: Place; pose?: Pose; lit?: Lit; opacity?: 
 }
 
 /** A round fall of light without an edge: `strength` in the middle, nothing at the rim. */
-const falloff = (strength: number) =>
+export const falloff = (strength: number) =>
   `radial-gradient(closest-side, ${Array.from({ length: 13 }, (_, i) => {
     const alpha = strength * Math.cos((Math.PI / 2) * (i / 12)) ** 2;
     return `rgb(255 236 196 / ${alpha.toFixed(4)}) ${((i / 12) * 100).toFixed(1)}%`;

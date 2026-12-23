@@ -1,6 +1,7 @@
 // The compositions. Each scene has its own, to work on it in Studio.
-import { Composition, Folder, registerRoot } from "remotion";
+import { Composition, Folder, registerRoot, Still } from "remotion";
 import { AddLibrary } from "./add-library.tsx";
+import { Avatar, Banner, Thumbnail } from "./art.tsx";
 import { Intro, Outro } from "./bookends.tsx";
 import { ConnectAgent } from "./connect-agent.tsx";
 import { ReadSearch } from "./read-search.tsx";
@@ -56,6 +57,11 @@ registerRoot(() => (
         {...frame}
         defaultProps={{ station: 0, x: 1690, y: 600 }}
       />
+    </Folder>
+    <Folder name="channel">
+      <Still id="thumbnail" component={Thumbnail} width={1280} height={720} defaultProps={{ station: 0 }} />
+      <Still id="banner" component={Banner} width={2560} height={1440} />
+      <Still id="avatar" component={Avatar} width={800} height={800} />
     </Folder>
   </>
 ));

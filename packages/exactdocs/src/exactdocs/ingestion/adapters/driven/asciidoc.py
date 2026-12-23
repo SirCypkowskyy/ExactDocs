@@ -37,6 +37,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 from exactdocs.ingestion.adapters.driven._markup import (
+    Repeats,
     include_path,
     markup_problem,
     repository_path,
@@ -97,7 +98,6 @@ from exactdocs.ingestion.constants._asciidoc import (
     _MAX_HEADING_LEVEL,
     _MAX_INDENT,
     _MAX_NESTING,
-    _MAX_SUBSTITUTED,
     _MONOSPACE,
     _PASSTHROUGH,
     _PLACEHOLDER,
@@ -122,7 +122,7 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- grows while parsing
-class _Context:
+class _Context(Repeats):
     """What one conversion knows and collects."""
 
     path: str
@@ -131,10 +131,6 @@ class _Context:
     """Reads the files ``include::`` names."""
     attributes: dict[str, str] = field(default_factory=dict)
     """The attributes defined so far, by name."""
-    notes: list[str] = field(default_factory=list)
-    """What was not converted (an include that could not be read), in order."""
-    budget: int = _MAX_SUBSTITUTED
-    """How many more characters attribute references may put in."""
 
     @property
     def folder(self) -> str:
@@ -165,11 +161,7 @@ class _Context:
             found = self.attributes.get(match[2].lower(), _BUILTIN_ATTRIBUTES.get(match[2]))
             if found is None:
                 return match[0]
-            if len(found) > self.budget:
-                self.notes.append(f"attribute references past {_MAX_SUBSTITUTED} characters")
-                return match[0]
-            self.budget -= len(found)
-            return found
+            return found if self.spend(len(found), "attribute references") else match[0]
 
         for _ in range(_MAX_ATTRIBUTE_PASSES):
             if "{" not in text:
@@ -1249,7 +1241,11 @@ class _Writer:
         if not name:
             shown = self._inline(text) if text else escape(self._titles.get(fragment, fragment))
             anchor = self._anchors.get(fragment)
-            return f"[{shown}](#{anchor})" if anchor else shown
+            if not anchor:
+                return shown
+            link = f"[{shown}](#{anchor})"
+            fits = self._context.spend(len(link), "cross references")
+            return link if fits else escape(text or fragment)
         if not name.lower().endswith(ASCIIDOC_SUFFIXES):
             name += ASCIIDOC_SUFFIXES[0]
         path = repository_path(name, folder=self._context.folder)
@@ -1321,6 +1317,8 @@ class _Writer:
         uri = target
         if "://" not in target and not target.startswith(("data:", "/")):
             base = self._context.substitute(self._imagesdir)
+            if not self._context.spend(len(base), "image folders"):
+                base = ""
             if "://" in base:
                 uri = f"{base.rstrip('/')}/{target}"
             else:
