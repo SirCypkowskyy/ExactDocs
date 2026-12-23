@@ -18,6 +18,7 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { VersionStation } from "@/shared/ui/route";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
 import { failureReason } from "@/shared/ui/states/failure";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import {
   accessQueryOptions,
@@ -503,7 +504,7 @@ function Body({
  * article git saw moved opens its new path instead, in the same version and at the same anchor.
  */
 export function ArticleView(props: ArticleViewProps) {
-  const { owner, repo, library, version, path, tags } = props;
+  const { owner, repo, version, path, tags } = props;
   const t = useMessages(messages).article;
   const language = useLanguage();
   const at = { owner, repo, ref: version.ref, sha: version.commit_sha };
@@ -552,14 +553,9 @@ export function ArticleView(props: ArticleViewProps) {
     );
   }
   return (
-    <Body
-      article={query.data}
-      owner={owner}
-      repo={repo}
-      library={library}
-      version={version}
-      tags={props.tags}
-      movedFrom={movedFrom}
-    />
+    <>
+      <OutOfDate query={query} />
+      <Body {...props} article={query.data} movedFrom={movedFrom} />
+    </>
   );
 }

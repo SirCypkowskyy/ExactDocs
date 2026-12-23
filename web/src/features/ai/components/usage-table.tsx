@@ -13,6 +13,7 @@ import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-table";
 import { Meter } from "@/shared/ui/meter";
 import { Section } from "@/shared/ui/page";
+import { Skeleton } from "@/shared/ui/skeleton";
 import { aiUsageQueryOptions } from "../api/ai";
 import {
   BUDGET_STATES,
@@ -32,6 +33,7 @@ import {
   scopeName,
 } from "../model/ai";
 import { budgetState, mostUsed, parseUsageView, type ScopeKind } from "../model/usage-view";
+import { stateMessages } from "./states/messages";
 
 /*
  * What AI calls spent per scope, and the budgets left (blocks-map §2.3, "AI usage"): DataTable v2
@@ -185,6 +187,7 @@ const filtersOf = (t: Messages): TableFilter[] => [
 
 export function UsageSection() {
   const t = useMessages(messages);
+  const { load } = useMessages(stateMessages);
   const language = useLanguage();
   const view = parseUsageView(useSearch({ strict: false }) as Record<string, unknown>);
   const usage = useQuery(aiUsageQueryOptions());
@@ -203,10 +206,14 @@ export function UsageSection() {
   });
   return (
     <Section id="usage" icon={<Gauge />} title={t.usage.title} description={t.usage.description}>
-      {usage.data && (
+      {!usage.isLoadingError && (
         <p className="mb-3 text-body text-muted-foreground">
           {t.usage.searchesPerMinute}
-          {usage.data.llm_searches_per_minute ?? t.usage.notLimited}
+          {usage.data ? (
+            (usage.data.llm_searches_per_minute ?? t.usage.notLimited)
+          ) : (
+            <Skeleton className="pending-in inline-block h-4 w-12 align-middle" />
+          )}
         </p>
       )}
       <DataTableToolbar
@@ -219,7 +226,7 @@ export function UsageSection() {
         rowLabel={(s) => scopeName(s, language)}
         empty={{ icon: Gauge, title: t.usage.empty }}
         noMatch={{ title: t.usage.noMatch }}
-        errorMessage={usage.isError ? explainAiError(usage.error, language) : undefined}
+        errorMessage={`${load.usage} ${explainAiError(usage.error, language)}`}
       />
       <DataTablePagination model={model} />
     </Section>

@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRole } from "@/shared/lib/ai-queries";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
@@ -487,7 +488,9 @@ describe("ai model", () => {
     serve({ "/ai/usage": { status: 500, body: {} } });
     renderPage();
     const usage = await region("Usage and budgets");
-    expect(await usage.findByRole("alert")).toHaveTextContent(/went wrong/);
+    expect(await usage.findByRole("alert")).toHaveTextContent(
+      "Couldn't load the usage. The server failed to answer (error 500).",
+    );
     expect(usage.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
@@ -537,7 +540,7 @@ describe("ai model", () => {
       "The call failed.",
     );
     expect(explainAiError(new HttpError(403, "/v1/ai/usage", {}))).toMatch(/Only admins/);
-    expect(explainAiError(new TypeError("down"))).toMatch(/Can't reach/);
+    expect(explainAiError(new NetworkError(new TypeError("down")))).toMatch(/didn't answer/);
   });
 });
 

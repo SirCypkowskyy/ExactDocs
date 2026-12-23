@@ -6,6 +6,12 @@ export const STAGGER_MS = 30;
 
 export const podiumColumns = "grid min-w-[36rem] grid-cols-10 items-end gap-2 sm:gap-3";
 
+/** A column is 50 px wide on a phone: from here on its count is shortened ("772K", "772 tys."). */
+export const COMPACT_FROM = 100_000;
+
+/** Never longer than eight characters, in either language: that is what a column holds. */
+export const compact = { notation: "compact", maximumSignificantDigits: 3 } as const;
+
 export const SUBJECTS = ["libraries", "people"] as const;
 
 export const METRICS = ["reads", "searches", "answers"] as const;

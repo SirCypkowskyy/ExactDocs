@@ -137,5 +137,6 @@ it.each([500, 404])(
     ).toBe(true);
     expect(screen.getByRole("heading", { name: "Title" })).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load this article")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("it may be out of date");
   },
 );

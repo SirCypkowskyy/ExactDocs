@@ -362,6 +362,9 @@ describe("searching all libraries", () => {
     });
     expect(screen.getAllByRole("link", { name: /Tokens/ })).toHaveLength(2);
     expect(screen.queryByRole("heading", { name: "Search failed" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /may be out of date.*server failed to answer/,
+    );
   });
 
   it("says why a search failed, and calls a library unavailable only for a 404", async () => {

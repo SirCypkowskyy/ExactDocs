@@ -13,6 +13,7 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { EmptyState, Page, PageHeader } from "@/shared/ui/page";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { Commit } from "@/shared/ui/route";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { globalSearchQueryOptions } from "../api/global-search-queries";
 import { facetChip, GLOBAL_RESULTS_ID, VISIBLE_FACETS } from "../constants";
 import { searchHelp } from "../help";
@@ -357,7 +358,7 @@ function Results({
       <ol
         className={cn(
           "space-y-8 transition-opacity duration-(--dur)",
-          stale && "opacity-60 delay-150",
+          stale && "refreshing delay-150",
         )}
       >
         {groups.map((group) => (
@@ -376,16 +377,14 @@ function Unanswered({ q, library, result }: { q: string; library?: string; resul
   return <Failed error={result.error} onRetry={result.refetch} />;
 }
 
-/** What sits under the box: the prompt, the skeleton, the error, the empty state or the hits. */
-function Body({
-  q,
-  library,
-  result,
-}: {
+interface BodyProps {
   q: string | undefined;
   library: string | undefined;
   result: GlobalQuery;
-}) {
+}
+
+/** What sits under the box: the prompt, the skeleton, the error, the empty state or the hits. */
+function Body({ q, library, result }: BodyProps) {
   const data = result.data;
   const stale = result.isPlaceholderData;
 
@@ -459,6 +458,7 @@ export function GlobalSearchPage({ q: raw, library }: { q: string | undefined; l
             ? statusLine(data.results.length, q, library, data.coverage.complete, language)
             : ""}
         </p>
+        <OutOfDate query={result} />
         <Body q={q} library={library} result={result} />
       </section>
     </Page>

@@ -195,7 +195,7 @@ describe("DataTable v2 in client mode", () => {
     renderAt("/things", () => <ClientThings query={failed} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't refresh this list, so it may be out of date. ExactDocs didn't answer.",
+      "Couldn't refresh this, so it may be out of date. ExactDocs didn't answer.",
     );
     expect(rowNames()).toHaveLength(20);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));

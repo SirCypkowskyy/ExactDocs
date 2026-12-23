@@ -1,14 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CircleAlert,
-  CircleCheck,
-  Cpu,
-  KeyRound,
-  Layers,
-  RefreshCw,
-  Server,
-  Sparkles,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, Cpu, KeyRound, Layers, Server, Sparkles } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { THINKING_LEVELS } from "@/shared/config/ai-queries";
 import { card } from "@/shared/config/recipes";
@@ -19,7 +11,7 @@ import {
   aiRolesQueryOptions,
   type ThinkingLevel,
 } from "@/shared/lib/ai-queries";
-import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
+import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTime } from "@/shared/lib/time";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { cn } from "@/shared/lib/utils";
@@ -29,19 +21,22 @@ import { StateBadge } from "@/shared/ui/data-table/cells";
 import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
-import { Skeleton } from "@/shared/ui/skeleton";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { checkProvider, embeddingProgressQueryOptions, setRoleThinking } from "../api/ai";
-import { SKELETON_ROWS } from "../constants";
 import { messages } from "../messages";
 import {
   checkWords,
   explainAiError,
   keyWords,
+  type ModelChecks,
   originWords,
   percent,
   type SpaceProgress,
 } from "../model/ai";
 import { ModesSection } from "./mode-settings";
+import { stateMessages } from "./states/messages";
+import { ErrorLine, Problem } from "./states/problems";
+import { CardSkeleton, RolesSkeleton } from "./states/skeletons";
 import { UsageSection } from "./usage-table";
 
 /** The instance's AI: providers and roles, embedding progress and spend (admins). */
@@ -68,42 +63,10 @@ export function AiPage() {
   );
 }
 
-/** A block that failed to load: one sentence, inside the block, with a way to retry. */
-function Problem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const c = useMessages(common);
-  const language = useLanguage();
-  return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-destructive-soft py-1.5 pr-1.5 pl-4"
-    >
-      <p className="text-body font-medium text-destructive-ink">
-        {explainAiError(error, language)}
-      </p>
-      <Button variant="ghost" onClick={onRetry}>
-        <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-        {c.retry}
-      </Button>
-    </div>
-  );
-}
-
-function CardSkeleton({ label, rows = 2 }: { label: string; rows?: number }) {
-  return (
-    <div aria-busy="true" className="flex flex-col gap-3">
-      <span className="sr-only">{label}</span>
-      {SKELETON_ROWS.slice(0, rows).map((i) => (
-        <div key={i} className={cn(card, "flex flex-col gap-2.5 p-4")}>
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-64 max-w-full" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function ProvidersSection() {
   const t = useMessages(messages);
+  const { load } = useMessages(stateMessages);
+  const language = useLanguage();
   const providers = useQuery(aiProvidersQueryOptions());
   const roles = useQuery(aiRolesQueryOptions());
   return (
@@ -113,23 +76,23 @@ function ProvidersSection() {
       title={t.providers.title}
       description={t.providers.description}
     >
+      <OutOfDate query={roles.isRefetchError ? roles : providers} />
       <div className="flex flex-col gap-4">
-        {roles.isError ? (
-          <Problem error={roles.error} onRetry={() => roles.refetch()} />
-        ) : roles.data ? (
+        {roles.data ? (
           <RoleList roles={roles.data} />
+        ) : roles.isError ? (
+          <Problem onRetry={roles.refetch}>
+            {load.roles} {explainAiError(roles.error, language)}
+          </Problem>
         ) : (
-          <div aria-busy="true" className={cn(card, "flex flex-col gap-3 p-4")}>
-            <span className="sr-only">{t.providers.loadingRoles}</span>
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-5 w-full" />
-            ))}
-          </div>
+          <RolesSkeleton />
         )}
         {providers.isPending ? (
           <CardSkeleton label={t.providers.loading} />
-        ) : providers.isError ? (
-          <Problem error={providers.error} onRetry={() => providers.refetch()} />
+        ) : providers.isLoadingError ? (
+          <Problem onRetry={providers.refetch}>
+            {load.providers} {explainAiError(providers.error, language)}
+          </Problem>
         ) : providers.data.length === 0 ? (
           <EmptyState icon={<Sparkles aria-hidden="true" />} title={t.providers.noneTitle}>
             {t.providers.none}
@@ -188,17 +151,24 @@ function RoleList({ roles }: { roles: readonly AiRole[] }) {
 function RoleThinking({ role, name }: { role: AiRole; name: "llm" | "judge" }) {
   const t = useMessages(messages);
   const language = useLanguage();
+  const { save: failed } = useMessages(stateMessages);
   const queryClient = useQueryClient();
   const save = useMutation({
+    // One at a time: a second choice waits for the first, so the last one stands.
+    scope: { id: `thinking-${name}` },
     mutationFn: (thinking: ThinkingLevel | null) => setRoleThinking(name, thinking),
-    onSuccess: (_, thinking) => {
+    onSuccess: (saved, thinking) => {
+      queryClient.setQueryData(aiRolesQueryOptions().queryKey, (roles) =>
+        roles?.map((r) => (r.role === saved.role ? saved : r)),
+      );
       toast.success(
         thinking ? t.thinking.set(name, t.thinkingLevels[thinking]) : t.thinking.reset(name),
       );
       return queryClient.invalidateQueries({ queryKey: aiRolesQueryOptions().queryKey });
     },
   });
-  const own = role.own_thinking ?? "";
+  // The choice shows at once; a refusal puts the saved level back, with the reason under it.
+  const chosen = save.isPending ? save.variables : role.own_thinking;
   const inherited = role.thinking && !role.own_thinking ? t.thinkingLevels[role.thinking] : null;
   const hint = role.thinking_configured ? t.thinking.configured(name) : t.thinking.hint;
   const warning = role.thinking_unsupported
@@ -209,10 +179,12 @@ function RoleThinking({ role, name }: { role: AiRole; name: "llm" | "judge" }) {
       <SelectField
         id={`thinking-${name}`}
         label={t.thinking.label[name]}
-        value={own}
-        disabled={role.thinking_configured || save.isPending}
+        value={chosen ?? ""}
+        disabled={role.thinking_configured}
         hint={hint}
-        error={save.isError ? explainAiError(save.error, language) : warning}
+        error={
+          save.isError ? `${failed.thinking} ${explainAiError(save.error, language)}` : warning
+        }
         onChange={(e) => save.mutate((e.target.value || null) as ThinkingLevel | null)}
       >
         <option value="">
@@ -230,16 +202,23 @@ function RoleThinking({ role, name }: { role: AiRole; name: "llm" | "judge" }) {
 
 function ProviderCard({ provider: p }: { provider: AiProvider }) {
   const t = useMessages(messages);
+  const words = useMessages(stateMessages).check;
   const language = useLanguage();
   const queryClient = useQueryClient();
+  // Kept apart from the mutation: the last results stay on screen while a new check runs.
+  const [results, setResults] = useState<ModelChecks>();
   const check = useMutation({
     mutationFn: () => checkProvider(p.name),
     onSuccess: (result) => {
+      setResults(result);
       const failed = result.checks.filter((c) => c.status !== "ok").length;
       if (failed === 0) toast.success(t.providers.allPassed(p.name));
       else toast.error(t.providers.someFailed(p.name, failed, result.checks.length));
     },
-    onError: (error) => toast.error(`${p.name}: ${explainAiError(error, language)}`),
+    onError: (error) => {
+      setResults(undefined);
+      toast.error(`${words.failed(p.name)} ${explainAiError(error, language)}`);
+    },
     // A check calls the profile as it is now: show the profiles as they are now too.
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: aiProvidersQueryOptions().queryKey }),
@@ -265,9 +244,7 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
               ? t.providers.usedFor(p.roles.map((r) => t.roles[r]).join(", "))
               : t.providers.unused}
           </p>
-          {p.unsupported && (
-            <p className="mt-1.5 text-body font-medium text-destructive">{p.unsupported}</p>
-          )}
+          {p.unsupported && <ErrorLine className="mt-1.5">{p.unsupported}</ErrorLine>}
         </div>
         <Button
           variant="outline"
@@ -285,12 +262,22 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
         className="mt-3 text-body empty:hidden"
       >
         {/* The status region announces it already: no second live region inside. */}
-        {check.isError && (
-          <p className="font-medium text-destructive">{explainAiError(check.error, language)}</p>
+        {check.isPending && (
+          <p className="pending-in mb-2 text-muted-foreground">{words.running(p.name)}</p>
         )}
-        {check.data && (
-          <ul className="row-in flex flex-col gap-1.5 border-t border-rule pt-3">
-            {check.data.checks.map((c) => (
+        {check.isError && (
+          <ErrorLine>
+            {words.failed(p.name)} {explainAiError(check.error, language)}
+          </ErrorLine>
+        )}
+        {results && (
+          <ul
+            className={cn(
+              "row-in flex flex-col gap-1.5 border-t border-rule pt-3",
+              check.isPending && "refreshing",
+            )}
+          >
+            {results.checks.map((c) => (
               <li key={`${c.role}-${c.model}`} className="flex items-start gap-2">
                 {c.status === "ok" ? (
                   <CircleCheck
@@ -323,6 +310,8 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
 
 function EmbeddingSection() {
   const t = useMessages(messages);
+  const { load } = useMessages(stateMessages);
+  const language = useLanguage();
   const progress = useQuery(embeddingProgressQueryOptions());
   return (
     <Section
@@ -331,10 +320,13 @@ function EmbeddingSection() {
       title={t.embedding.title}
       description={t.embedding.description}
     >
+      <OutOfDate query={progress} />
       {progress.isPending ? (
         <CardSkeleton label={t.embedding.loading} />
-      ) : progress.isError ? (
-        <Problem error={progress.error} onRetry={() => progress.refetch()} />
+      ) : progress.isLoadingError ? (
+        <Problem onRetry={progress.refetch}>
+          {load.embedding} {explainAiError(progress.error, language)}
+        </Problem>
       ) : (
         <div className="flex flex-col gap-4">
           <p className="text-body">

@@ -168,21 +168,31 @@ describe("role rules page", () => {
     expect(await screen.findByRole("dialog")).toBeVisible();
   });
 
-  it("says why the list did not load, tries again, and keeps it when a refresh fails", async () => {
-    const down = () => vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    down();
-    const client = renderAt("/users/rules");
+  it("says why the list did not load, and tries again", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    renderAt("/users/rules");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't load the role rules. ExactDocs didn't answer.",
     );
     stubApi();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/group ops/)).toBeVisible();
-    down();
-    await act(() => client.invalidateQueries());
-    expect(fetch).toHaveBeenCalled();
-    expect(screen.getByText(/group ops/)).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the rules when a refresh fails, and says that they may be out of date", async () => {
+    stubApi();
+    const client = renderAt("/users/rules");
+    expect(await screen.findByText(/group ops/)).toBeVisible();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't refresh this, so it may be out of date. ExactDocs didn't answer.",
+    );
+    expect(screen.getByText(/group ops/)).toBeVisible();
+    stubApi();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("adds a rule for a provider that takes stored rules", async () => {

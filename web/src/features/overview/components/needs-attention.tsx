@@ -14,6 +14,7 @@ import { attentionLink, attentionRow, FAILING_SHOWN } from "../constants";
 import { overviewMessages } from "../messages";
 import { type BudgetAlert, budgetAlerts, type LibrarySummary } from "../model/overview";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 type M = (typeof overviewMessages)["en"]["attention"];
 
@@ -187,6 +188,7 @@ export function NeedsAttention() {
     >
       <div className="flex flex-col gap-3">
         {problem}
+        <BlockOutOfDate query={failing.isRefetchError ? failing : ai} />
         {body}
       </div>
     </Section>

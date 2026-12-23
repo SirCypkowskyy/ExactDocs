@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messagesFor } from "@/shared/lib/i18n";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { PlaygroundPage } from "./index";
+import { messages } from "./messages";
 import {
   fallbackSentence,
   librariesRanked,
@@ -71,6 +73,14 @@ interface Agent {
   stream: () => Response;
 }
 
+const failure = () =>
+  Response.json({ error: "internal_error", detail: "boom", fields: [] }, { status: 500 });
+
+/** The browser's own words for a request that got no answer. */
+const offline = (): never => {
+  throw new TypeError("Failed to fetch");
+};
+
 function serve(answer: (url: URL) => Response, agent?: Agent) {
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");
@@ -91,7 +101,7 @@ function serve(answer: (url: URL) => Response, agent?: Agent) {
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <Suspense fallback="loading">
         <TestRouter
@@ -100,6 +110,13 @@ function renderPage() {
       </Suspense>
     </QueryClientProvider>,
   );
+  return queryClient;
+}
+
+/** Types a query and runs it in the mode the page opens with. */
+async function search(user: ReturnType<typeof userEvent.setup>, q: string) {
+  await user.type(await screen.findByLabelText("Query"), q);
+  await user.click(screen.getByRole("button", { name: "Search" }));
 }
 
 /** Picks libraries in the Libraries combobox, then closes it. */
@@ -290,6 +307,89 @@ describe("search playground", () => {
   });
 });
 
+describe("a search that brings nothing back", () => {
+  afterEach(() => {
+    resetPreferences();
+    vi.unstubAllGlobals();
+  });
+
+  it("says why it failed and runs again on another try", async () => {
+    let down = true;
+    serve(() => (down ? failure() : Response.json(result("hybrid", [hit("/acme/payments")]))));
+    const user = userEvent.setup();
+    renderPage();
+    await search(user, "retry");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The search failed. The server failed to answer (error 500).");
+    down = false;
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("list", { name: /^Hybrid .* results$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says in Polish that the server did not answer", async () => {
+    setPreferences({ language: "pl" });
+    serve(offline);
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(await screen.findByLabelText("Zapytanie"), "retry");
+    await user.click(screen.getByRole("button", { name: "Szukaj" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Wyszukiwanie nie powiodło się. ExactDocs nie odpowiada.",
+    );
+  });
+
+  it("keeps the results when a refresh fails", async () => {
+    let down = false;
+    serve(() => (down ? failure() : Response.json(result("hybrid", [hit("/acme/payments")]))));
+    const user = userEvent.setup();
+    const client = renderPage();
+    await search(user, "retry");
+    await screen.findByRole("list", { name: /^Hybrid .* results$/ });
+    down = true;
+    await act(async () => {
+      await client.refetchQueries();
+      // The page hears of the failure a tick later.
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(screen.getByRole("list", { name: /^Hybrid .* results$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("names the query and the library searched, and searches every library from there", async () => {
+    const fetchMock = serve(() => Response.json(result("hybrid", [])));
+    const user = userEvent.setup();
+    renderPage();
+    await choose(user, "/acme/payments");
+    await search(user, "retry");
+    expect(await screen.findByText("No results for “retry”")).toBeInTheDocument();
+    expect(screen.getByText(/^Searched only \/acme\/payments\./)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Search every library" }));
+    expect(await screen.findByText("Searched all 2 libraries. Try other words.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Search every library" })).toBeNull();
+    expect(searches(fetchMock).at(-1)?.searchParams.has("library")).toBe(false);
+  });
+
+  it("counts the libraries searched in Polish", () => {
+    const t = messagesFor(messages, "pl").results;
+    expect([1, 3, 5, 22].map(t.noneInAll)).toEqual([
+      "Przeszukano jedyną bibliotekę. Spróbuj innych słów.",
+      "Przeszukano wszystkie 3 biblioteki. Spróbuj innych słów.",
+      "Przeszukano wszystkie 5 bibliotek. Spróbuj innych słów.",
+      "Przeszukano wszystkie 22 biblioteki. Spróbuj innych słów.",
+    ]);
+  });
+
+  it("says there is nothing to search yet when there is no library", async () => {
+    serve(() => Response.json({ ...result("bm25", []), libraries_searched: 0 }));
+    const user = userEvent.setup();
+    renderPage();
+    await search(user, "retry");
+    expect(await screen.findByText("No libraries to search yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Libraries" })).toHaveAttribute("href", "/");
+  });
+});
+
 const events = (...parts: [string, unknown][]) =>
   new Response(
     new ReadableStream({
@@ -435,6 +535,52 @@ describe("agent answer in the playground", () => {
     await user.click(screen.getByRole("button", { name: "Ask the agent" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("no such library");
+  });
+
+  /** Asks the agent "retry" over every library. */
+  async function ask(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText("Query"), "retry");
+    const option = await screen.findByRole("option", { name: /^Agent answer \(an LLM/ });
+    await user.selectOptions(screen.getByLabelText("Mode"), option);
+    await user.click(screen.getByRole("button", { name: "Ask the agent" }));
+  }
+
+  it.each([
+    ["before it answers", offline],
+    [
+      "in the middle of the answer",
+      () =>
+        new Response(
+          new ReadableStream({ start: (c) => c.error(new TypeError("network error")) }),
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+    ],
+  ])("says the server went away %s, and asks again on another try", async (_, drop) => {
+    let down = true;
+    serve(() => Response.json(result("bm25", [])), {
+      availability: { available: true, reason: null, max_tool_calls: 20 },
+      stream: () => (down ? drop() : events(["answer", answered()])),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await ask(user);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The agent failed. ExactDocs didn't answer.");
+    down = false;
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Use RetryPolicy.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says why the agent is not offered when that could not be checked", async () => {
+    serve(() => Response.json(result("bm25", [])));
+    renderPage();
+    expect(
+      await screen.findByRole("option", { name: "Agent answer (unavailable)" }),
+    ).toBeDisabled();
+    expect(screen.getByLabelText("Mode")).toHaveAccessibleDescription(
+      /Agent answer is unavailable: couldn't check whether it can run\. The server failed/,
+    );
   });
 });
 

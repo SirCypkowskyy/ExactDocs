@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { CircleAlert, ListOrdered, RefreshCw, Trophy, UsersRound } from "lucide-react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ListOrdered, Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { HttpError } from "@/shared/lib/http";
-import { common, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
+import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
-import { Button } from "@/shared/ui/button";
 import { Count, LibraryCell, Person } from "@/shared/ui/data-table/cells";
 import { DataTable } from "@/shared/ui/data-table/data-table";
 import type { ColumnDef } from "@/shared/ui/data-table/features";
@@ -15,6 +14,8 @@ import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { useDataTable } from "@/shared/ui/data-table/use-data-table";
 import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { leaderboardQueryOptions, statsSettingsQueryOptions } from "../api/leaderboard";
 import { DEFAULTS, LEADERBOARD_TABLE, METRICS, PERIODS, SUBJECTS, TOP } from "../constants";
@@ -33,6 +34,7 @@ import {
   type Subject,
   shareOf,
 } from "../model/leaderboard";
+import { BoardProblem, PeopleNotes, PeopleUnknown } from "./board-states";
 import { MovementMark } from "./movement";
 import { Podium, PodiumSkeleton } from "./podium";
 
@@ -90,50 +92,6 @@ function Choice<T extends string>({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-    </div>
-  );
-}
-
-function InterfaceLink({ t }: { t: M }) {
-  return (
-    <Link
-      to="/account"
-      search={{ tab: "interface" }}
-      className="font-medium text-foreground underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {t.people.interfaceLink}
-    </Link>
-  );
-}
-
-/** A short note under the controls: how the people board works, and how to be on it. */
-function PeopleNote({
-  t,
-  tone,
-  title,
-  body,
-}: {
-  t: M;
-  tone: "muted" | "notice";
-  title: string;
-  body: string;
-}) {
-  return (
-    <div
-      role="note"
-      className={
-        tone === "notice"
-          ? "flex items-start gap-3 rounded-lg bg-route-soft px-4 py-3"
-          : "flex items-start gap-3 rounded-lg border border-border px-4 py-3"
-      }
-    >
-      <UsersRound aria-hidden="true" className="mt-0.5 size-4 flex-none text-muted-foreground" />
-      <p className="text-body">
-        <span className="font-medium">{title}</span>{" "}
-        <span className="text-muted-foreground">
-          {body} <InterfaceLink t={t} />.
-        </span>
-      </p>
     </div>
   );
 }
@@ -262,56 +220,30 @@ function BoardControls({ board, peopleOn }: { board: Board; peopleOn: boolean })
   );
 }
 
-/** The board failed: say so, and offer the way on (the libraries board, or another try). */
-function BoardProblem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const t = useMessages(leaderboardMessages);
-  const c = useMessages(common);
-  const choose = useChoose();
-  const off = error instanceof HttpError && error.code === "people_leaderboard_off";
-  return (
-    <EmptyState
-      role="alert"
-      icon={<CircleAlert aria-hidden="true" />}
-      title={off ? t.people.gone : t.failed}
-      action={
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => (off ? choose({ subject: "libraries" }) : onRetry())}
-        >
-          <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-          {off ? t.subjects.libraries : c.retry}
-        </Button>
-      }
-    />
-  );
-}
-
 /** Ranks 11 and up: a client DataTable whose view (search, sort, page, size) is in the URL. */
 function RestTable({
   view,
-  board,
-  board: { subject, metric },
   shown,
+  busy,
   refetch,
 }: {
   view: LeaderboardView;
-  board: Board;
-  shown: Leaderboard | undefined;
-  refetch: () => void;
+  shown: Leaderboard;
+  busy: boolean;
+  refetch: () => unknown;
 }) {
   const t = useMessages(leaderboardMessages);
-  const rest = useMemo(() => shown?.entries.slice(TOP) ?? [], [shown]);
-  const total = shown?.total ?? 0;
+  const { subject, metric, period, total } = shown;
+  const rest = useMemo(() => shown.entries.slice(TOP), [shown]);
   const columns = useMemo(() => columnsOf(t, subject, metric, total), [t, subject, metric, total]);
   const model = useDataTable({
     config: LEADERBOARD_TABLE,
     search: view,
     columns,
     getRowId: keyOf,
-    query: { data: rest, isPending: !shown, isError: false, refetch },
+    query: { data: rest, isPending: false, isError: false, isPlaceholderData: busy, refetch },
   });
-  if (shown && rest.length === 0) return null;
+  if (rest.length === 0) return null;
   return (
     <Section id="rest" title={t.rest} icon={<ListOrdered />}>
       <DataTableToolbar
@@ -326,9 +258,8 @@ function RestTable({
         model={model}
         label={t.rest}
         rowLabel={nameOf}
-        empty={{ icon: ListOrdered, title: t.empty[board.metric][board.period] }}
-        noMatch={{ title: t.noMatch }}
-        errorMessage={t.failed}
+        empty={{ icon: ListOrdered, title: t.empty[metric][period] }}
+        noMatch={{ title: t.noMatch[subject] }}
       />
       <DataTablePagination model={model} />
     </Section>
@@ -336,65 +267,67 @@ function RestTable({
 }
 
 /** The board's dates under the page title: "Week: Nov 23, 2026 – Nov 29, 2026". */
-function PeriodLine({ board, shown }: { board: Board; shown: Leaderboard | undefined }) {
+function PeriodLine({ shown, failed }: { shown: Leaderboard | undefined; failed: boolean }) {
   const t = useMessages(leaderboardMessages);
   const language = useLanguage();
-  if (!shown) return null;
+  if (failed) return null;
   return (
     <p role="status" className="mt-1 text-small">
-      {t.periods[board.period]}:{" "}
-      {t.range(formatDate(shown.start, language), formatDate(shown.end, language))}
+      {shown ? (
+        <>
+          {t.periods[shown.period]}:{" "}
+          {t.range(formatDate(shown.start, language), formatDate(shown.end, language))}
+        </>
+      ) : (
+        <Skeleton className="pending-in inline-block h-4 w-48 align-middle" />
+      )}
     </p>
   );
 }
 
-/** How the people board works, and how to be on it: under the controls when it matters. */
-function PeopleNotes({
-  peopleOn,
-  board,
-  shown,
-}: {
-  peopleOn: boolean;
-  board: Board;
-  shown: Leaderboard | undefined;
-}) {
-  const t = useMessages(leaderboardMessages);
-  if (!peopleOn) {
-    return <PeopleNote t={t} tone="muted" title={t.people.off} body={t.people.offBody} />;
-  }
-  const onBoard = shown?.entries.some((e) => e.you) || Boolean(shown?.you);
-  if (board.subject !== "people" || !shown || onBoard) return null;
-  return <PeopleNote t={t} tone="notice" title={t.people.notOn} body={t.people.notOnBody} />;
-}
-
 /** The top ten: the columns, or the board's skeleton, its failure or "nothing yet". */
 function TopTen({
-  board,
   shown,
   busy,
   failed,
   error,
   onRetry,
 }: {
-  board: Board;
   shown: Leaderboard | undefined;
   busy: boolean;
   failed: boolean;
   error: unknown;
-  onRetry: () => void;
+  onRetry: () => unknown;
 }) {
   const t = useMessages(leaderboardMessages);
+  const choose = useChoose();
   const body = failed ? (
-    <BoardProblem error={error} onRetry={onRetry} />
+    <BoardProblem
+      error={error}
+      onRetry={onRetry}
+      onLibraries={() => choose({ subject: "libraries" })}
+    />
   ) : !shown ? (
-    <PodiumSkeleton />
-  ) : shown.entries.length === 0 ? (
-    <EmptyState icon={<Trophy aria-hidden="true" />} title={t.empty[board.metric][board.period]}>
-      {t.emptyBody}
-    </EmptyState>
+    <div aria-busy="true" className="pending-in">
+      <span className="sr-only">{t.loading}</span>
+      <PodiumSkeleton />
+    </div>
   ) : (
-    <div aria-busy={busy || undefined}>
-      <Podium entries={shown.entries} subject={board.subject} metric={board.metric} />
+    // While the next board loads the last one stays, dimmed, under its own metric and period.
+    <div
+      aria-busy={busy || undefined}
+      className={cn("transition-opacity duration-(--dur-fast)", busy && "refreshing delay-150")}
+    >
+      {shown.entries.length === 0 ? (
+        <EmptyState
+          icon={<Trophy aria-hidden="true" />}
+          title={t.empty[shown.metric][shown.period]}
+        >
+          {t.emptyBody}
+        </EmptyState>
+      ) : (
+        <Podium entries={shown.entries} subject={shown.subject} metric={shown.metric} />
+      )}
     </div>
   );
   return (
@@ -412,11 +345,11 @@ export function LeaderboardPage() {
   const settings = useQuery(statsSettingsQueryOptions());
   const peopleOn = settings.data?.people_leaderboard ?? false;
   const board = boardOf(view, peopleOn);
-  const query = useQuery({ ...leaderboardQueryOptions(board), enabled: settings.isSuccess });
+  // Settings that failed only hide the choice of people: libraries are ranked either way.
+  const query = useQuery({ ...leaderboardQueryOptions(board), enabled: !settings.isPending });
   // A board of the other subject (kept while the next loads) is never shown under this one.
   const shown = query.data?.subject === board.subject ? query.data : undefined;
-  const failed = settings.isError || (query.isError && !shown);
-  const retry = () => void (settings.isError ? settings.refetch() : query.refetch());
+  const failed = query.isError && !shown;
 
   return (
     <Page>
@@ -427,25 +360,35 @@ export function LeaderboardPage() {
         description={
           <>
             <p>{t.description}</p>
-            <PeriodLine board={board} shown={shown} />
+            <PeriodLine shown={shown} failed={failed} />
           </>
         }
       />
       <div className="flex flex-col gap-8">
         <BoardControls board={board} peopleOn={peopleOn} />
-        {settings.isSuccess && <PeopleNotes peopleOn={peopleOn} board={board} shown={shown} />}
+        {settings.isLoadingError && (
+          <PeopleUnknown error={settings.error} onRetry={settings.refetch} />
+        )}
+        {settings.data && <PeopleNotes peopleOn={peopleOn} board={board} shown={shown} />}
+        {shown && <OutOfDate query={query} />}
         <TopTen
-          board={board}
           shown={shown}
           busy={query.isPlaceholderData}
           failed={failed}
           error={query.error}
-          onRetry={retry}
+          onRetry={query.refetch}
         />
-        {!failed && <RestTable view={view} board={board} shown={shown} refetch={retry} />}
+        {shown && (
+          <RestTable
+            view={view}
+            shown={shown}
+            busy={query.isPlaceholderData}
+            refetch={query.refetch}
+          />
+        )}
         {shown?.you && (
           <p className="num rounded-lg bg-route-soft px-4 py-3 text-body font-medium">
-            {t.yourRank(shown.you.rank, t.value[board.metric](shown.you.value))}
+            {t.yourRank(shown.you.rank, t.value[shown.metric](shown.you.value))}
           </p>
         )}
       </div>

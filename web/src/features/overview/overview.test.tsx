@@ -387,16 +387,37 @@ describe("the overview page", () => {
     expect(await screen.findByText("5 versions · 120 articles")).toBeInTheDocument();
   });
 
-  it("keeps the numbers on screen when a refresh fails", async () => {
-    serve();
+  it("keeps the numbers when every refresh fails, says so once, and tries all again", async () => {
+    const fetchMock = serve();
     renderPage();
     expect(await screen.findByText("5 versions · 120 articles")).toBeInTheDocument();
     expect(await screen.findByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
     vi.stubGlobal("fetch", async () => Response.json({ error: "unexpected" }, { status: 500 }));
     await act(() => queryClient.refetchQueries());
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /may be out of date.*server failed to answer/,
+    );
     expect(screen.getByText("5 versions · 120 articles")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
+    vi.stubGlobal("fetch", fetchMock);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("says it in the blocks when only some of them could not be refreshed", async () => {
+    const fetchMock = serve();
+    renderPage();
+    expect(await screen.findByText("5 versions · 120 articles")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
+    vi.stubGlobal("fetch", async (input: string) =>
+      input.includes("/stats/jobs") ? Response.json({}, { status: 500 }) : fetchMock(input),
+    );
+    await act(() => queryClient.refetchQueries());
+    // The tile and the chart read the same answer.
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    const jobs = screen.getByRole("heading", { name: "Jobs per day" }).closest("section");
+    expect(within(jobs as HTMLElement).getByRole("alert")).toHaveTextContent("may be out of date");
   });
 
   it("keeps the shown range, dimmed, until another one arrives", async () => {

@@ -18,6 +18,7 @@ import { tilesGrid } from "../constants";
 import { overviewMessages } from "../messages";
 import { monthSpendOf, todayOf } from "../model/overview";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 /**
  * One stat tile: a label, the figure (`text-figure`, no colour unless something is wrong), a line.
@@ -31,7 +32,7 @@ function Tile({
 }: {
   label: string;
   /** The figure's query; none in the page's skeleton. */
-  query?: Pick<UseQueryResult, "data" | "isError" | "error" | "refetch">;
+  query?: Pick<UseQueryResult, "data" | "isError" | "isRefetchError" | "error" | "refetch">;
   figure?: ReactNode;
   children?: ReactNode;
 }) {
@@ -52,6 +53,7 @@ function Tile({
         <>
           <p className="text-figure">{figure}</p>
           <div className="text-small text-muted-foreground">{children}</div>
+          <BlockOutOfDate query={query} />
         </>
       )}
     </li>
