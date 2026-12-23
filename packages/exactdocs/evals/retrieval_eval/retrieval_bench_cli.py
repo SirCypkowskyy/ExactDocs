@@ -198,6 +198,9 @@ def _local(model: str, models: Models) -> str | None:
     Returns:
         The reason, or None when it is pulled.
     """
+    taken = models.hosted.providers.get(LOCAL_PROFILE)
+    if taken is not None and taken.kind != ProviderKind.LOCAL:
+        return f"rename the {taken.kind} profile `{LOCAL_PROFILE}`: pulled models use that name"
     marker = read_marker(model_folder(models.models_dir, model))
     if marker is None or marker.model != model:
         return f"{model} is not in {models.models_dir}: run `exactdocs models pull {model}`"
@@ -289,11 +292,12 @@ def model_infos(ai: AiSettings, models: Models) -> list[ModelInfo]:
             base_url=settings.base_url if settings else None,
             dimensions=dimensions,
         )
-        marker = read_marker(model_folder(models.models_dir, model))
-        if profile == LOCAL_PROFILE and marker is not None:
-            info = info.model_copy(
-                update={"revision": marker.revision, "dimensions": marker.dimensions}
-            )
+        if profile == LOCAL_PROFILE:
+            marker = read_marker(model_folder(models.models_dir, model))
+            if marker is not None:
+                info = info.model_copy(
+                    update={"revision": marker.revision, "dimensions": marker.dimensions}
+                )
         infos.append(info)
     return infos
 

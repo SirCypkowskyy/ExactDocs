@@ -40,19 +40,40 @@ class LimitSubstitutions(Transform):
         Returns:
             The length in characters (docutils itself refuses a definition that names itself).
         """
-        definitions = self.document.substitution_defs
-        key = name if name in definitions else self.document.substitution_names.get(name.lower())
+        key = self._key(name)
         if key is None:
             return 0
-        if key not in lengths:
-            lengths[key] = 0  # a circle ends here
-            definition = definitions[key]
-            lengths[key] = (
-                _SUBSTITUTION_COST
-                + len(definition.rawsource)
-                + sum(
-                    self._length(inner["refname"], lengths)
-                    for inner in definition.findall(nodes.substitution_reference)
+        pending = [] if key in lengths else [key]
+        while pending:  # no recursion: a chain of definitions may be longer than the call stack
+            current = pending[-1]
+            definition = self.document.substitution_defs[current]
+            inner = [
+                found
+                for node in definition.findall(nodes.substitution_reference)
+                if (found := self._key(node["refname"])) is not None
+            ]
+            if current not in lengths:
+                lengths[current] = 0  # a circle ends here
+                pending += [found for found in inner if found not in lengths]
+                continue
+            pending.pop()
+            if not lengths[current]:
+                lengths[current] = (
+                    _SUBSTITUTION_COST
+                    + len(definition.rawsource)
+                    + sum(lengths[found] for found in inner)
                 )
-            )
         return lengths[key]
+
+    def _key(self, name: str) -> str | None:
+        """Find the definition a reference names, as docutils does.
+
+        Args:
+            name: The substitution's name, as referenced.
+
+        Returns:
+            The definition's name, or None when there is none.
+        """
+        if name in self.document.substitution_defs:
+            return name
+        return self.document.substitution_names.get(name.lower())

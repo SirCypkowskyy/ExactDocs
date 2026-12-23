@@ -1318,7 +1318,7 @@ class _Writer:
         if "://" not in target and not target.startswith(("data:", "/")):
             base = self._context.substitute(self._imagesdir)
             if not self._context.spend(len(base), "image folders"):
-                base = ""
+                return escape(alt)  # without its folder the path would name another image
             if "://" in base:
                 uri = f"{base.rstrip('/')}/{target}"
             else:
