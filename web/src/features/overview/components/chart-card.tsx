@@ -1,7 +1,9 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { BarChart3, Table2 } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useId, useState } from "react";
 import { card } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
@@ -26,7 +28,11 @@ export function ChartSkeleton() {
   return <Skeleton className="h-48 w-full" />;
 }
 
-type Status = "pending" | "error" | "success";
+/** What the card needs of its query. Loaded numbers stay when a refresh fails. */
+type ChartQuery = Pick<
+  UseQueryResult,
+  "data" | "isError" | "error" | "isPlaceholderData" | "refetch"
+>;
 
 interface ChartData {
   rows: readonly ChartRow[];
@@ -73,6 +79,20 @@ function ChartTable({
   );
 }
 
+/** What each colour of a stacked chart stands for. */
+function Legend({ series }: { series: readonly ChartSeries[] }) {
+  return (
+    <ul aria-hidden="true" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-small">
+      {series.map((s) => (
+        <li key={s.key} className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="size-2.5 flex-none rounded-[2px]" style={{ background: s.color }} />
+          {s.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The chart as a picture named by the card's title and described by its summary, and a legend. */
 function ChartPicture({
   titleId,
@@ -80,7 +100,6 @@ function ChartPicture({
   stacked,
   ...data
 }: ChartData & { titleId: string; summaryId: string; stacked: boolean }) {
-  const legend = stacked || data.series.length > 1;
   return (
     <div className="fade-in">
       <div role="img" aria-labelledby={titleId} aria-describedby={summaryId}>
@@ -88,41 +107,36 @@ function ChartPicture({
           <OverviewBarChart {...data} stacked={stacked} />
         </Suspense>
       </div>
-      {legend && (
-        <ul aria-hidden="true" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-small">
-          {data.series.map((s) => (
-            <li key={s.key} className="flex items-center gap-1.5 text-muted-foreground">
-              <span className="size-2.5 flex-none rounded-[2px]" style={{ background: s.color }} />
-              {s.label}
-            </li>
-          ))}
-        </ul>
-      )}
+      {stacked && <Legend series={data.series} />}
     </div>
   );
 }
 
-/** The card's body for its status: a skeleton, the failure, nothing counted, the chart or table. */
+/** The card's body: a skeleton, the failure, nothing counted, the chart or table. */
 function ChartBody({
-  status,
+  query,
   rows,
   asTable,
-  onRetry,
   ...rest
 }: Omit<ChartData, "rows"> & {
-  status: Status;
+  query: ChartQuery;
   rows: readonly ChartRow[] | undefined;
   asTable: boolean;
-  onRetry: () => void;
   titleId: string;
   summaryId: string;
   stacked: boolean;
 }) {
   const t = useMessages(overviewMessages).charts;
-  if (status === "pending") return <ChartSkeleton />;
-  if (status === "error") return <BlockProblem message={t.failed} onRetry={onRetry} />;
-  if (!rows || rows.length === 0)
-    return <p className="text-body text-muted-foreground">{t.empty}</p>;
+  if (!rows && query.isError)
+    return <BlockProblem message={t.failed} error={query.error} onRetry={query.refetch} />;
+  if (!rows)
+    return (
+      <>
+        <ChartSkeleton />
+        {rest.stacked && <Legend series={rest.series} />}
+      </>
+    );
+  if (rows.length === 0) return <p className="text-body text-muted-foreground">{t.empty}</p>;
   return asTable ? <ChartTable rows={rows} {...rest} /> : <ChartPicture rows={rows} {...rest} />;
 }
 
@@ -131,20 +145,23 @@ function ChartHeading({
   titleId,
   title,
   figure,
-  status,
+  query,
 }: {
   titleId: string;
   title: string;
   figure: ReactNode;
-  status: Status;
+  query: ChartQuery;
 }) {
   return (
     <div className="min-w-0">
       <h3 id={titleId} className="text-section font-semibold">
         {title}
       </h3>
-      {status === "pending" && <Skeleton className="mt-1 h-[2.125rem] w-28" />}
-      {status === "success" && <p className="mt-1 text-figure">{figure}</p>}
+      {query.data !== undefined ? (
+        <p className="mt-1 text-figure">{figure}</p>
+      ) : (
+        !query.isError && <Skeleton className="mt-1 h-[2.125rem] w-28" />
+      )}
     </div>
   );
 }
@@ -160,8 +177,7 @@ export function ChartCard({
   summary,
   rows,
   stacked = false,
-  status,
-  onRetry,
+  query,
   ...data
 }: Omit<ChartData, "rows"> & {
   title: string;
@@ -169,19 +185,28 @@ export function ChartCard({
   summary: string;
   rows: readonly ChartRow[] | undefined;
   stacked?: boolean;
-  status: Status;
-  onRetry: () => void;
+  query: ChartQuery;
 }) {
   const t = useMessages(overviewMessages).charts;
   const [asTable, setAsTable] = useState(false);
   const id = useId();
   const titleId = `${id}-title`;
   const summaryId = `${id}-summary`;
-  const ready = status === "success" && rows !== undefined && rows.length > 0;
+  const ready = rows !== undefined && rows.length > 0;
+  const busy = query.isPlaceholderData;
   return (
-    <section aria-labelledby={titleId} className={`${card} flex min-w-0 flex-col p-4`}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <ChartHeading titleId={titleId} title={title} figure={figure} status={status} />
+    <section
+      aria-labelledby={titleId}
+      aria-busy={busy || undefined}
+      className={cn(card, "flex min-w-0 flex-col p-4")}
+    >
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-x-4 gap-y-2",
+          busy && "opacity-60",
+        )}
+      >
+        <ChartHeading titleId={titleId} title={title} figure={figure} query={query} />
         {ready && (
           <Button
             variant="ghost"
@@ -198,21 +223,23 @@ export function ChartCard({
           </Button>
         )}
       </div>
-      <div className="mt-4 min-w-0">
+      <div className={cn("mt-4 min-w-0", busy && "opacity-60")}>
         <ChartBody
           {...data}
-          status={status}
+          query={query}
           rows={rows}
           asTable={asTable}
-          onRetry={onRetry}
           titleId={titleId}
           summaryId={summaryId}
           stacked={stacked}
         />
-        {status === "success" && (
+        {/* The sentence names the range, so it waits for the range's own numbers. */}
+        {rows && !busy ? (
           <p id={summaryId} className="mt-2 text-small text-muted-foreground">
             {summary}
           </p>
+        ) : (
+          (rows || !query.isError) && <Skeleton className="mt-2 h-4.5 w-3/4" />
         )}
       </div>
     </section>

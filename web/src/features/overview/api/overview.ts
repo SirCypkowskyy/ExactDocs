@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { MAX_LIMIT } from "@/shared/config/data-table";
 import { AI_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { getJson } from "@/shared/lib/http";
@@ -24,6 +24,8 @@ export const jobStatsQueryOptions = (from: string) =>
     queryKey: [...OVERVIEW_KEY, "jobs", from] as const,
     queryFn: ({ signal }) =>
       getJson<JobStats>("/v1/stats/jobs", { signal, query: { bucket: "day", from } }),
+    // Another range keeps the shown one on screen, dimmed, until it arrives.
+    placeholderData: keepPreviousData,
   });
 
 /** What the whole instance spent on AI per UTC day from `from` to today (#511). */
@@ -35,6 +37,8 @@ export const spendHistoryQueryOptions = (from: string) =>
         signal,
         query: { scope: "instance", window: "day", from },
       }),
+    // Another range keeps the shown one on screen, dimmed, until it arrives.
+    placeholderData: keepPreviousData,
   });
 
 /** Reads, searches and answers per UTC day over the last `days` days, by library (#510). */
@@ -46,6 +50,8 @@ export const usageQueryOptions = (days: number) =>
         signal,
         query: { period: "day", periods: days, by: "library", limit: 5 },
       }),
+    // Another range keeps the shown one on screen, dimmed, until it arrives.
+    placeholderData: keepPreviousData,
   });
 
 /** This ISO week's reads, searches and answers so far (#510). */

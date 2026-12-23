@@ -1,5 +1,5 @@
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { LayoutDashboard } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { card } from "@/shared/config/recipes";
@@ -11,16 +11,14 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { Meter } from "@/shared/ui/meter";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { jobStatsQueryOptions, spendHistoryQueryOptions, usageQueryOptions } from "../api/overview";
-import { JOB_STATES, OVERVIEW_DAYS, STATE_COLOURS } from "../constants";
+import { JOB_STATES, STATE_COLOURS } from "../constants";
 import { overviewMessages } from "../messages";
 import {
   type ChartRow,
   daysOf,
   firstDayOf,
   jobRows,
-  type OverviewDays,
   parseOverviewView,
   peakOf,
   spendRows,
@@ -32,6 +30,7 @@ import type { ChartSeries } from "./bar-chart";
 import { BlockProblem } from "./block-problem";
 import { ChartCard } from "./chart-card";
 import { NeedsAttention } from "./needs-attention";
+import { RangeSwitch } from "./range-switch";
 import { StatTiles } from "./stat-tiles";
 
 const dayFormats = new Map<Language, Intl.DateTimeFormat>();
@@ -45,65 +44,39 @@ function formatDay(day: string, language: Language): string {
   return format.format(new Date(`${day}T00:00:00Z`));
 }
 
-/** The range switch in the page header: 7, 30 or 90 days, kept in the URL. */
-function RangeSwitch({ days }: { days: OverviewDays }) {
-  const t = useMessages(overviewMessages);
-  const navigate = useNavigate();
-  return (
-    <ToggleGroup
-      type="single"
-      aria-label={t.range}
-      value={String(days)}
-      onValueChange={(value) => {
-        if (!value) return;
-        const next = Number(value) as OverviewDays;
-        void navigate({
-          to: ".",
-          search: (prev: Record<string, unknown>) => ({
-            ...prev,
-            days: next === 30 ? undefined : next,
-          }),
-          replace: true,
-          resetScroll: false,
-        } as never);
-      }}
-    >
-      {OVERVIEW_DAYS.map((d) => (
-        <ToggleGroupItem key={d} value={String(d)}>
-          {t.days(d)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
 /** The libraries read most in the range, as horizontal bars (after the free leaderboard1). */
 function TopLibraries({ usage }: { usage: UseQueryResult<UsageStats> }) {
   const m = useMessages(overviewMessages);
   const t = m.top;
-  const groups = (usage.data?.groups ?? []).filter((g) => g.reads > 0);
-  const most = Math.max(1, ...groups.map((g) => g.reads));
+  // Undefined until loaded: an empty list means nobody read anything.
+  const groups = usage.data?.groups.filter((g) => g.reads > 0);
+  const most = Math.max(1, ...(groups ?? []).map((g) => g.reads));
   return (
     <section aria-labelledby="top-libraries" className={cn(card, "flex min-w-0 flex-col p-4")}>
       <h3 id="top-libraries" className="text-section font-semibold">
         {t.title}
       </h3>
       <div className="mt-4">
-        {usage.isPending ? (
-          <ul className="grid gap-3">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <li key={i} className="grid gap-1.5">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-1.5 w-full" />
-              </li>
-            ))}
-          </ul>
-        ) : usage.isError ? (
-          <BlockProblem message={m.charts.failed} onRetry={() => void usage.refetch()} />
+        {!groups ? (
+          usage.isError ? (
+            <BlockProblem message={m.charts.failed} error={usage.error} onRetry={usage.refetch} />
+          ) : (
+            <ul className="grid gap-3">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <li key={i} className="grid gap-1.5">
+                  <Skeleton className="h-6 w-40" />
+                  <Skeleton className="h-1.5 w-full" />
+                </li>
+              ))}
+            </ul>
+          )
         ) : groups.length === 0 ? (
           <p className="text-body text-muted-foreground">{t.empty}</p>
         ) : (
-          <ol className="grid gap-3">
+          <ol
+            aria-busy={usage.isPlaceholderData || undefined}
+            className={cn("grid gap-3", usage.isPlaceholderData && "opacity-60")}
+          >
             {groups.map((g) => {
               const id = g.library ?? "";
               const [, owner = "", repo = ""] = id.split("/");
@@ -206,7 +179,7 @@ export function OverviewPage({ children }: { children?: ReactNode }) {
         icon={<LayoutDashboard />}
         headingRef={heading}
         description={t.description}
-        actions={<RangeSwitch days={days} />}
+        actions={<RangeSwitch />}
       />
       <div className="flex flex-col gap-10">
         <StatTiles jobsFrom={from} />
@@ -223,8 +196,7 @@ export function OverviewPage({ children }: { children?: ReactNode }) {
               series={[{ key: "reads", label: t.charts.reads.reads, color: "var(--chart-series)" }]}
               formatDay={day}
               formatValue={count}
-              status={usage.status}
-              onRetry={() => void usage.refetch()}
+              query={usage}
             />
             <ChartCard
               title={t.charts.spend.title}
@@ -235,8 +207,7 @@ export function OverviewPage({ children }: { children?: ReactNode }) {
               formatDay={day}
               formatValue={money}
               formatTick={moneyTick}
-              status={spend.status}
-              onRetry={() => void spend.refetch()}
+              query={spend}
             />
             <ChartCard
               title={t.charts.jobs.title}
@@ -247,8 +218,7 @@ export function OverviewPage({ children }: { children?: ReactNode }) {
               stacked
               formatDay={day}
               formatValue={count}
-              status={jobs.status}
-              onRetry={() => void jobs.refetch()}
+              query={jobs}
             />
             <TopLibraries usage={usage} />
           </div>
