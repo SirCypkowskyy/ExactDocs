@@ -31,7 +31,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-cla
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Pending	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Preprocessor	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Writer	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	module-size	lines	1197
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	module-size	lines	1195
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/dbos.py	class-helper	enqueue_options	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/dbos.py	extra-class	DbosCheckpoints	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/dbos.py	extra-class	DbosScheduleSwitch	1
