@@ -117,6 +117,15 @@ differ.</sub>
 libraries and a stand-in embedding model.</sub>
 
 <!-- videos: all -->
+
+<a href="https://www.youtube.com/watch?v=FT3bkMlIAno"><img width="49%" src="https://i.ytimg.com/vi/FT3bkMlIAno/maxresdefault.jpg" alt="Watch on YouTube: Setup"></a>
+<a href="https://www.youtube.com/watch?v=lTyvRT_RSg0"><img width="49%" src="https://i.ytimg.com/vi/lTyvRT_RSg0/maxresdefault.jpg" alt="Watch on YouTube: Adding a library and its versions"></a>
+<a href="https://www.youtube.com/watch?v=jkG2OSpWp7I"><img width="49%" src="https://i.ytimg.com/vi/jkG2OSpWp7I/maxresdefault.jpg" alt="Watch on YouTube: Reading and searching"></a>
+<a href="https://www.youtube.com/watch?v=3rRsQZU1IsM"><img width="49%" src="https://i.ytimg.com/vi/3rRsQZU1IsM/maxresdefault.jpg" alt="Watch on YouTube: Connecting an agent"></a>
+<a href="https://www.youtube.com/watch?v=52crGquuDo8"><img width="49%" src="https://i.ytimg.com/vi/52crGquuDo8/maxresdefault.jpg" alt="Watch on YouTube: Running it for a team"></a>
+
+<sub>Short walkthroughs on YouTube. The voice is AI-generated.</sub>
+
 <!-- videos: end -->
 
 ## Quick start
