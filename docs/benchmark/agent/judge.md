@@ -115,6 +115,9 @@ these answers.
 - So its accuracies come out lower than `glm-5.3`'s would, and they should be compared only with
   each other. A strictness that falls harder on one configuration would bias that comparison too,
   and this check cannot rule it out.
+- #495's run saw that happen. This judge marked down answers that state every fact for adding
+  details it was not shown, more often for one tool than for the other
+  ([the gap between the tools](findings.md#the-gap-between-the-tools-rests-on-the-judge)).
 
 ```bash
 just agent-bench agreement --report packages/exactdocs/evals/results/agent-judge-local.json \

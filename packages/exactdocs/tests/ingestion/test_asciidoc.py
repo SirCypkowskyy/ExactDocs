@@ -806,6 +806,28 @@ def test_attributes_that_multiply_each_other_stop_growing() -> None:
     assert "attribute references" in converted.problems[0]
 
 
+@pytest.mark.parametrize(
+    ("source", "said"),
+    [
+        (f"[[s]]\n== {'x' * 5000}\n\n" + "<<s>> " * 1000, "cross references"),
+        (f":imagesdir: {'x' * 5000}\n\n" + "image::a.png[]\n\n" * 1000, "image folders"),
+    ],
+)
+def test_text_repeated_from_one_place_stops_at_the_budget(source: str, said: str) -> None:
+    converted = convert(source)
+    assert len(converted.body) < 2.2 * 2**20
+    assert f"{said} past" in converted.problems[0]
+
+
+def test_a_cross_reference_past_the_budget_shows_its_id() -> None:
+    converted = convert(f"[[s]]\n== {'x' * 5000}\n\n" + "<<s>> " * 1000 + "\n\nsee <<s>>\n")
+    assert converted.body.endswith("\n\nsee s\n")
+
+
+def test_a_code_language_too_long_to_be_one_is_dropped() -> None:
+    assert body(f":source-language: {'x' * 5000}\n\n[source]\n----\na\n----\n") == "```\na\n```\n"
+
+
 def test_huge_table_spans_and_repeats_are_cut_to_the_table() -> None:
     text = body("|===\n|a |b\n.1000000000+|x |y\n1000000000.1000000000+|z\n100000000*|w\n|===\n")
     assert text.startswith("| a | b |\n| --- | --- |\n| x | y |\n")

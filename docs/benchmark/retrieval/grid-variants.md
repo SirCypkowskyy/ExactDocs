@@ -87,9 +87,13 @@ cells. Embedding the corpus for it with bge-small took 6,002 s (1 h 40 min) on 2
 - **Widening `h6` hits to their parent** adds 3.0 points of recall@5 over the control (p 0.0039)
   but returns 11,958 tokens per question.
 
-!!! note "Not run yet"
-    Every hosted embedding model and reranker: no provider is configured (#494). The
-    `Retrieval grid` workflow (`retrieval-grid.yml`) runs the local cells by hand.
+!!! note "Not run"
+    The hosted embedding cell (`hybrid:hosted`): it needs a paid run, which was not made, so nothing
+    here says how a hosted embedding model compares, and #494 is closed without it. To measure
+    one, configure it and run the cell with `--allow-providers`
+    ([App cells](../../evals/retrieval-grid.md#app-cells)). Hosted rerankers were measured
+    outside the grid ([Rerankers](variants.md), #743). The `Retrieval grid` workflow
+    (`retrieval-grid.yml`) runs the local cells by hand.
 
     The cross-encoder at `default` is in the [retrieval results](index.md), not here.
 

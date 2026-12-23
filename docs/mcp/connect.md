@@ -14,6 +14,11 @@
       read-only, and must run the same release as the same user as the server.
 
 <!-- videos: connect-agent -->
+
+![type:video](https://www.youtube-nocookie.com/embed/3rRsQZU1IsM){ title="Video: Connecting an agent" loading=lazy }
+
+[Watch "Connecting an agent" on YouTube](https://www.youtube.com/watch?v=3rRsQZU1IsM). The voice is AI-generated.
+
 <!-- videos: end -->
 
 The quickest way is to let ExactDocs print the configuration for your client. Tell it where the

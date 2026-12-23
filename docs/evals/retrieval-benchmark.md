@@ -23,6 +23,17 @@ just retrieval-bench --configs bm25 --chunkings default --check   # what the Eva
 just retrieval-bench --offline --configs bm25 --part held-out      # one part of the golden set (#732)
 ```
 
+`--local-reranker` changes the cross-encoder of the `+ce` configurations: a pulled model, or a
+model Text Embeddings Inference serves on your own machine, as `<profile>:<model>` of a `tei`
+profile ([Which cross-encoder](../search/reranking.md#which-cross-encoder)):
+
+```bash
+EXACTDOCS_AI__PROVIDERS__TEI__KIND=tei \
+EXACTDOCS_AI__PROVIDERS__TEI__BASE_URL=http://127.0.0.1:8080 \
+just retrieval-bench --offline --configs bm25,bm25+ce --chunkings default --part held-out \
+  --local-reranker tei:Alibaba-NLP/gte-reranker-modernbert-base
+```
+
 `--part tuning` or `--part held-out` asks only that part of the golden set
 ([The split](golden-set.md#the-split)): choose settings on the first, publish from the second.
 

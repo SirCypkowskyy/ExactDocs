@@ -39,8 +39,16 @@ from docutils.core import publish_doctree
 from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
 
+from exactdocs.ingestion.adapters.driven.markup._excerpts import (
+    clip,
+    dedent_by,
+    named_lines,
+    python_object,
+)
 from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
+from exactdocs.ingestion.adapters.driven.markup._reader import LimitedReader
+from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     code_span,
     dedented,
@@ -76,7 +84,6 @@ from exactdocs.ingestion.constants._restructuredtext import (
     _HIGHLIGHT_CONF,
     _LANGUAGE_TOKEN,
     _LINE_LENGTH_LIMIT,
-    _LINES_SPEC,
     _LINK_ROLES,
     _MATH_LANGUAGE,
     _MAX_FRAGMENT_DEPTH,
@@ -126,7 +133,7 @@ _any_options = _AnyOptions({"caption": directives.unchanged})
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- grows while parsing
-class _Context:
+class _Context(Repeats):
     """What one conversion knows and collects; directives and roles reach it through settings."""
 
     path: str
@@ -144,8 +151,6 @@ class _Context:
     """Unknown directive names, in order of appearance."""
     unknown_roles: dict[str, None] = field(default_factory=dict)
     """Unknown role names, in order of appearance."""
-    notes: list[str] = field(default_factory=list)
-    """Other problems (an include that could not be read), in order."""
     fragments: int = 0
     """How deep the content of unknown directives is being parsed again."""
 
@@ -272,7 +277,7 @@ class _CodeBlock(Directive):
             language = _DEFAULT_LANGUAGES.get(self.name, "")
         text = "\n".join(self.content)
         if dedent := self.options.get("dedent"):
-            text = _dedent(text, dedent)
+            text = dedent_by(text, dedent)
         return _code_node(text, language, self.options.get("caption"))
 
 
@@ -420,7 +425,7 @@ class _Include(Directive):
         text = context.read(target, "include")
         if text is None:
             return []
-        text = _clip(text, self.options)
+        text = clip(text, self.options)
         if "literal" in self.options or "code" in self.options:
             return _code_node(text, _language(self.options.get("code")))
         context.parents[target] = current
@@ -453,12 +458,12 @@ class _LiteralInclude(Directive):
             return []
         options = self.options
         if pyobject := options.get("pyobject"):
-            text = _python_object(text, pyobject.strip())
+            text = python_object(text, pyobject.strip())
         if lines := options.get("lines"):
-            text = _lines(text, lines)
-        text = _clip(text, options)
+            text = named_lines(text, lines)
+        text = clip(text, options)
         if dedent := options.get("dedent"):
-            text = _dedent(text, dedent)
+            text = dedent_by(text, dedent)
         kept = (options.get("prepend"), text.rstrip("\n"), options.get("append"))
         text = "\n".join(part for part in kept if part is not None)
         if "language" in options:
@@ -466,131 +471,6 @@ class _LiteralInclude(Directive):
         else:
             language = _EXTENSION_LANGUAGES.get(posixpath.splitext(target)[1].lower(), "")
         return _code_node(text, language, options.get("caption"))
-
-
-def _clip(text: str, options: _Options) -> str:
-    """Cut an included file as its line and marker options say.
-
-    ``start-line``/``end-line`` first (0-based, as docutils), then ``start-after``/``start-at``
-    and ``end-before``/``end-at`` (the marker's line excluded or kept).
-
-    Args:
-        text: The file's text.
-        options: The directive's options.
-
-    Returns:
-        The part kept.
-    """
-    lines = text.splitlines()
-    start, end = _number(options.get("start-line")), _number(options.get("end-line"))
-    if start is not None or end is not None:
-        lines = lines[start:end]
-    for key, keep in (("start-after", False), ("start-at", True)):
-        if marker := options.get(key):
-            found = next((i for i, line in enumerate(lines) if marker in line), None)
-            if found is not None:
-                lines = lines[found if keep else found + 1 :]
-    for key, keep in (("end-before", False), ("end-at", True)):
-        if marker := options.get(key):
-            found = next((i for i, line in enumerate(lines) if marker in line), None)
-            if found is not None:
-                lines = lines[: found + 1 if keep else found]
-    return "\n".join(lines)
-
-
-def _number(value: str | None) -> int | None:
-    """Read a line-number option.
-
-    Args:
-        value: The option's text, if given.
-
-    Returns:
-        The number, or None when absent or not a number.
-    """
-    try:
-        return int(value) if value is not None else None
-    except ValueError:
-        return None
-
-
-def _lines(text: str, spec: str) -> str:
-    """Keep the lines ``:lines:`` names (``1,3,5-10,20-``, 1-based).
-
-    Args:
-        text: The file's text.
-        spec: The option's value.
-
-    Returns:
-        The lines kept, in the order named.
-    """
-    lines = text.splitlines()
-    kept: list[str] = []
-    for item in spec.split(","):
-        match = _LINES_SPEC.match(item)
-        if match is None or not (match[1] or match[3]):
-            continue
-        first = int(match[1]) if match[1] else 1
-        last = (int(match[3]) if match[3] else len(lines)) if match[2] else first
-        kept.extend(lines[max(first - 1, 0) : last])
-    return "\n".join(kept)
-
-
-def _dedent(text: str, amount: str) -> str:
-    """Remove ``amount`` leading spaces from every line (not a number: the indent they share).
-
-    Args:
-        text: The code.
-        amount: The option's value.
-
-    Returns:
-        The code, dedented.
-    """
-    lines = text.splitlines()
-    try:
-        width = int(amount)
-    except ValueError:
-        width = min((len(x) - len(x.lstrip(" ")) for x in lines if x.strip()), default=0)
-    return "\n".join(x[min(width, len(x) - len(x.lstrip(" "))) :] for x in lines)
-
-
-def _python_object(text: str, name: str) -> str:
-    """Keep the ``class`` or ``def`` named by ``:pyobject:`` (``Class.method`` inside a class).
-
-    Args:
-        text: A Python file's text.
-        name: The object's dotted name.
-
-    Returns:
-        Its lines (decorators included), or the whole text when it is not found.
-    """
-    lines = text.splitlines()
-    start, end, indent = 0, len(lines), -1
-    for part in name.split("."):
-        pattern = re.compile(rf"^(\s*)(?:async\s+)?(?:def|class)\s+{re.escape(part)}\b")
-        found = next(
-            (
-                (i, len(m[1]))
-                for i in range(start, end)
-                if (m := pattern.match(lines[i])) and len(m[1]) > indent
-            ),
-            None,
-        )
-        if found is None:
-            return text
-        start, indent = found
-        end = next(
-            (
-                j
-                for j in range(start + 1, end)
-                if lines[j].strip() and len(lines[j]) - len(lines[j].lstrip()) <= indent
-            ),
-            end,
-        )
-    while start > 0 and lines[start - 1].lstrip().startswith("@"):
-        start -= 1
-    while end > start and not lines[end - 1].strip():
-        end -= 1
-    return "\n".join(lines[start:end])
 
 
 def _split_title(text: str) -> tuple[str | None, str]:
@@ -840,6 +720,7 @@ def _parse(source: str, context: _Context) -> nodes.document:
     return publish_doctree(
         source,
         source_path=context.path,
+        reader=LimitedReader(),
         settings_overrides={
             "report_level": 5,
             "halt_level": 5,
@@ -966,6 +847,7 @@ class _Writer:
             nodes.math: self._literal,
             nodes.emphasis: self._emphasis,
             nodes.strong: self._emphasis,
+            nodes.superscript: self._superscript,
             nodes.reference: self._reference,
             nodes.footnote_reference: self._bracketed,
             nodes.citation_reference: self._bracketed,
@@ -1551,6 +1433,18 @@ class _Writer:
         """
         return wrapped("**" if isinstance(node, nodes.strong) else "*", self._children(node))
 
+    def _superscript(self, node: nodes.Node) -> str:
+        """Write a superscript with a caret, so that 2 to the 32nd is not read as 232.
+
+        Args:
+            node: The superscript.
+
+        Returns:
+            The Markdown, in brackets after the caret when it is more than one word.
+        """
+        text = self._children(node)
+        return f"^{text}" if text.isalnum() else f"^({text})"
+
     def _bracketed(self, node: nodes.Node) -> str:
         """Write a footnote or citation reference as ``[label]``.
 
@@ -1588,14 +1482,28 @@ class _Writer:
             if anchor is None:
                 return escape(node.astext())
             text = node.astext() if node.get(_TITLED_ATTRIBUTE) else self._titles[label]
-            return f"[{escape(text)}](#{anchor})"
+            return self._link(node, escape(text), f"#{anchor}")
         text = self._children(node) or escape(node.get("refuri", ""))
         if uri := node.get("refuri"):
             target = f"<{uri}>" if re.search(r"[\s()<>]", uri) else uri
-            return f"[{text}]({target})"
+            return self._link(node, text, target)
         if (refid := node.get("refid")) in self._anchors:
-            return f"[{text}](#{self._anchors[refid]})"
+            return self._link(node, text, f"#{self._anchors[refid]}")
         return text
+
+    def _link(self, node: nodes.reference, text: str, target: str) -> str:
+        """Write a link, or only the reference's own text once links pass the budget.
+
+        Args:
+            node: The reference.
+            text: The link's text, as Markdown.
+            target: Its target.
+
+        Returns:
+            The Markdown.
+        """
+        link = f"[{text}]({target})"
+        return link if self._context.spend(len(link), "links") else escape(node.astext())
 
     def _inline_image(self, node: nodes.Node) -> str:
         """Write an image inside text (a substitution's image).

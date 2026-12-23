@@ -74,7 +74,8 @@ from agent_bench_stand_ins import (
     stand_in_tools,
 )
 from retrieval_eval.dataset import Question
-from retrieval_eval.golden import load_cases
+from retrieval_eval.golden import GoldenCase, load_cases
+from retrieval_eval.golden_split import PARTS, load_split
 
 # ------------------------------------------------------------------------------------- arms
 
@@ -595,6 +596,27 @@ def test_a_stratified_sample_takes_each_kind_of_each_project() -> None:
     assert picked == selected_cases(cases, per_stratum=3, seed=495)
     assert picked != selected_cases(cases, per_stratum=3, seed=1)
     assert len(selected_cases(cases, per_stratum=3, projects=["zod"], limit=5)) == 5
+
+
+@pytest.mark.parametrize("part", PARTS)
+def test_a_run_can_ask_one_part_of_the_golden_set(
+    part: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    given: dict[str, Any] = {}
+
+    async def run_nothing(cases: list[tuple[str, GoldenCase]], *_: object, **options: Any) -> None:
+        given.update(options, cases={c.name for _, c in cases})
+        raise RuntimeError
+
+    monkeypatch.setattr(agent_cli, "fetch", lambda *_: tmp_path)
+    monkeypatch.setattr(agent_cli, "run_bench", run_nothing)
+    report = str(tmp_path / "agent-bench.json")
+    run = ["run", "--offline", "--per-stratum", "2", "--report", report]
+    assert main([*run, "--part", part]) == 1
+    held = load_split().held
+    assert len(given["cases"]) == 60
+    assert given["cases"] <= held if part == "held-out" else not given["cases"] & held
+    assert given["selection"] == f"{part} part; 2 per kind and project, seed 495"
 
 
 # --------------------------------------------------------------- context7 and grounded-docs

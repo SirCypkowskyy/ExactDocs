@@ -620,3 +620,43 @@ def test_the_key_changes_with_every_input() -> None:
     assert base != converted_key("a.rst", "text", [("b.rst", "y")], "v1")
     assert base != converted_key("a.rst", "text", [("b.rst", "x")], "v2")
     assert base == converted_key("a.rst", "text", [("b.rst", "x")], "v1")
+
+
+# --- limits ---
+
+TITLE = f".. _s:\n\n{'x' * 5000}\n{'=' * 5000}\n\n"
+
+
+@pytest.mark.parametrize(
+    ("source", "said"),
+    [
+        (TITLE + ":ref:`s`\n" * 1000, "links"),
+        (TITLE + "s_\n" * 1000, "links"),
+        (f".. _s: http://example.com/{'x' * 5000}\n\n" + "s_\n" * 1000, "links"),
+        (f".. |s| replace:: {'x' * 5000}\n\n" + "|s|\n" * 1000, "substitutions"),
+        (f".. |s| image:: {'x' * 5000}.png\n\n" + "|s|\n" * 1000, "substitutions"),
+    ],
+)
+def test_text_repeated_from_one_place_stops_at_the_budget(source: str, said: str) -> None:
+    converted = convert(source)
+    assert len(converted.body) < 2.2 * 2**20
+    assert f"{said} past" in converted.problems[0]
+
+
+def test_substitutions_that_multiply_each_other_stop_growing() -> None:
+    source = ".. |a0| replace:: xxxxxxxxxx\n"
+    for n in range(9):  # 8**9 copies
+        source += f".. |a{n + 1}| replace:: " + f"|a{n}| " * 8 + "\n"
+    converted = convert(source + "\nsee |a9|\n")
+    assert len(converted.body) < 2.2 * 2**20
+    assert "|a" in converted.body  # past the budget references stay as written
+    assert "substitutions past" in converted.problems[0]
+
+
+def test_substitutions_naming_each_other_in_a_circle_do_not_hang() -> None:
+    assert isinstance(body(".. |a| replace:: |b|\n.. |b| replace:: |a|\n\n|a|\n"), str)
+
+
+def test_superscripts_keep_their_meaning() -> None:
+    text = body("2\\ :sup:`32` bytes, x\\ :superscript:`n+1`, H\\ :sub:`2`\\ O\n")
+    assert text == "2^32 bytes, x^(n+1), H2O\n"

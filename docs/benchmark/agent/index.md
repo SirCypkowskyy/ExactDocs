@@ -22,6 +22,10 @@
       (`gpt-oss:120b` 40.0% against 41.7%, p = 0.77; `kimi-k3` 83.3% against 85.0%, p = 0.75) with
       significantly fewer tool calls (4.0 against 4.7 and 4.5 against 5.5 a question); `kimi-k3`
       also wrote 10% fewer output tokens (p = 0.012).
+    - A local model, `qwen4-35b-a3b`, on 120 held-out questions (#495, 2026-12-22): 80.0% with
+      ExactDocs, 65.0% with Grounded Docs and 15.8% without docs. It judged itself, and the gap
+      between the two tools rests on that judge's mistakes, so which tool is more accurate stays
+      open ([the run](findings.md#a-local-model-on-120-held-out-questions-495-2026-12-22)).
     - Context7's arm is built but has not run: no API key, and Upstash's Terms of Service do not
       allow benchmarks without its express permission (section C.8).
     - The judge is not checked against hand labels yet, and Ollama Cloud's usage limit kept the run
