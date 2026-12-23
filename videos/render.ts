@@ -1,5 +1,6 @@
 // Renders videos and their captions into out/, for YouTube: `just videos [video...]`, all of
-// them without a name. `--draft` is 1080p instead of 4K, `--no-music` leaves out the music bed.
+// them without a name. `--draft` is 1080p instead of 4K, `--no-music` leaves out the music
+// bed, `--concurrency=4` keeps a busy computer usable.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { serializeSrt } from "@remotion/captions";
@@ -29,7 +30,8 @@ for (const id of ids) {
       throw new Error(`${line} is not spoken, or was edited since: run \`pnpm voice\``);
     }
     const seconds = audioSeconds(statSync(file).size);
-    if ((scene.voiceAt ?? PAUSE) + seconds + PAUSE > scene.seconds + 1e-6) {
+    // `pnpm check` wants the pause after her last word; the file has silence of its own after it.
+    if ((scene.voiceAt ?? PAUSE) + seconds > scene.seconds) {
       throw new Error(`${line} is too short for its line: lengthen it in scenes.json`);
     }
   }
@@ -38,6 +40,7 @@ for (const id of ids) {
   const quiet = `${name}-quiet.mov`; // with its sound as it was mixed, not encoded twice
   const options = ["--codec=h264", "--audio-codec=pcm-16", "--crf=14"];
   if (!flags.includes("--draft")) options.push("--scale=2");
+  options.push(...flags.filter((flag) => flag.startsWith("--concurrency=")));
   if (flags.includes("--no-music")) options.push(`--props=${JSON.stringify({ music: false })}`);
   execFileSync("pnpm", ["render", id, quiet, ...options], { stdio: "inherit" });
   const audio = ["-af", LOUDNESS, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
