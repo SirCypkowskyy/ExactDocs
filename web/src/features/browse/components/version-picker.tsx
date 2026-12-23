@@ -167,7 +167,7 @@ export function VersionPicker({
           sideOffset={6}
           collisionPadding={12}
           onKeyDown={onKeyDown}
-          className="z-50 w-[min(22rem,calc(100vw-1.5rem))] origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-float outline-none transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) data-[state=closed]:duration-(--dur-exit)"
+          className="z-50 flex max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-1.5rem))] flex-col origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-float outline-none transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) data-[state=closed]:duration-(--dur-exit)"
         >
           {versions.length >= FILTER_VERSIONS_FROM && (
             <div className="border-b border-rule p-2">
@@ -187,7 +187,7 @@ export function VersionPicker({
           <ul
             ref={list}
             aria-label={t.list}
-            className="max-h-[min(22rem,60dvh)] overflow-y-auto p-1"
+            className="max-h-[min(22rem,60dvh)] min-h-0 overflow-y-auto p-1"
           >
             {shown.map((v, i) => {
               const isCurrent = v.ref === current.ref;
