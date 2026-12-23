@@ -8,10 +8,9 @@ export const listMessages = defineMessages(
     addLibrary: "Add library",
     loading: "Loading libraries",
     loadFailed: "Couldn't load libraries.",
-    retry: "Retry",
-    count: (n: number) => `${n} ${plural.en(n, { one: "library", other: "libraries" })}`,
-    syncsFailed: (n: number) => `${n} sync failed`,
-    importing: (n: number) => `${n} importing`,
+    count: (n: number) => plural.en(n, { one: "# library", other: "# libraries" }),
+    syncsFailed: (n: number) => plural.en(n, { one: "# sync failed", other: "# syncs failed" }),
+    importing: (n: number) => `${formatNumber(n, "en")} importing`,
     syncLoadFailed: "Couldn't load sync status.",
     columns: {
       library: "Library",
@@ -83,10 +82,12 @@ export const listMessages = defineMessages(
       syncQueued: (id: string) => `Syncing ${id}: the moved branches are being imported.`,
       upToDate: (id: string) => `${id} is up to date: nothing to import.`,
       syncFailed: (id: string) => `Some versions of ${id} could not be synced. Open its settings.`,
-      syncOffline: "Can't reach the server. Check your connection and try again.",
+      /** `why`: a whole sentence. */
+      syncRefused: (id: string, why: string) => `Couldn't sync ${id}. ${why}`,
       syncForbidden: "Your role on this library doesn't allow syncing it.",
-      syncServer: (status: number) =>
-        `Something went wrong on the server (${status}). Try again in a moment.`,
+      syncGone: "This library no longer exists.",
+      syncImporting: (id: string) =>
+        `A version of ${id} is still importing. Sync it again once that finishes.`,
     },
     sync: {
       checking: "Checking sync status",
@@ -94,16 +95,18 @@ export const listMessages = defineMessages(
       none: "Not synced yet",
       queued: "Queued",
       importing: "Importing",
-      importingOf: (done: number, total: number) => `Importing ${done} of ${total}`,
+      importingOf: (done: number, total: number) =>
+        `Importing ${formatNumber(done, "en")} of ${formatNumber(total, "en")}`,
       progressFor: (library: string) => `Import progress for ${library}`,
       cancelLabel: (what: string) => `the sync of ${what}`,
-      versionsFailed: (n: number) => `${n} versions failed`,
+      versionsFailed: (n: number) =>
+        plural.en(n, { one: "# version failed", other: "# versions failed" }),
       failed: "Sync failed",
       tagMoved: "Tag moved",
       detailsOf: (id: string) => `Why the sync of ${id} failed`,
       cancelled: (by: string | null) => `Sync cancelled${by ? ` by ${by}` : ""}`,
       synced: "Synced",
-      syncedSkipped: (n: number) => `Synced, ${n} skipped`,
+      syncedSkipped: (n: number) => `Synced, ${formatNumber(n, "en")} skipped`,
     },
     failure: {
       sync: "Sync",
@@ -113,18 +116,18 @@ export const listMessages = defineMessages(
         </>
       ),
       noReason: "No reason was recorded.",
-      skippedFiles: (n: number) => `Skipped files (${n})`,
-      showMore: (n: number) => `Show ${n} more`,
+      skippedFiles: (n: number) => `Skipped files (${formatNumber(n, "en")})`,
+      skippedLoadFailed: "Couldn't load the skipped files.",
+      showMore: (n: number) => `Show ${formatNumber(n, "en")} more`,
       reviewMovedTag: "Review the moved tag in settings",
       openSettings: "Open settings to sync again",
     },
     reimport: {
       queuedNew: (version: string) => `Queued: the new commit of ${version} is being imported.`,
-      queueing: "Queueing",
       button: "Re-import the new commit",
       ofVersion: (version: string) => `of ${version}`,
       kept: "The version keeps serving what it had.",
-      offline: "Can't reach the server. Check your connection and try again.",
+      failed: "Couldn't queue the re-import.",
       sessionEnded: "Your session ended. Sign in and try again.",
       forbidden: "Your account isn't allowed to change libraries.",
       notFound: "This version no longer exists.",
@@ -136,8 +139,6 @@ export const listMessages = defineMessages(
         "The SSH host key of the repository's server has changed, so nothing was fetched.",
       credentials: "The stored credentials were refused or can't be read.",
       unreadable: "The repository couldn't be read, so nothing changed.",
-      server: (status: number) =>
-        `Something went wrong on the server (${status}). Try again in a moment.`,
     },
   },
   {
@@ -145,7 +146,6 @@ export const listMessages = defineMessages(
     addLibrary: "Dodaj bibliotekę",
     loading: "Wczytywanie bibliotek",
     loadFailed: "Nie udało się wczytać bibliotek.",
-    retry: "Ponów",
     count: (n) => plural.pl(n, { one: "# biblioteka", few: "# biblioteki", many: "# bibliotek" }),
     syncsFailed: (n) =>
       plural.pl(n, {
@@ -224,9 +224,11 @@ export const listMessages = defineMessages(
       upToDate: (id) => `${id} jest aktualna: nie ma czego importować.`,
       syncFailed: (id) =>
         `Nie udało się zsynchronizować niektórych wersji ${id}. Otwórz jej ustawienia.`,
-      syncOffline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      syncRefused: (id, why) => `Nie udało się zsynchronizować ${id}. ${why}`,
       syncForbidden: "Twoja rola w tej bibliotece nie pozwala jej synchronizować.",
-      syncServer: (status) => `Wystąpił błąd na serwerze (${status}). Spróbuj ponownie za chwilę.`,
+      syncGone: "Ta biblioteka już nie istnieje.",
+      syncImporting: (id) =>
+        `Jedna z wersji ${id} jest jeszcze importowana. Zsynchronizuj ponownie, gdy import się zakończy.`,
     },
     sync: {
       checking: "Sprawdzanie stanu synchronizacji",
@@ -260,17 +262,17 @@ export const listMessages = defineMessages(
       ),
       noReason: "Nie zapisano przyczyny.",
       skippedFiles: (n) => `Pominięte pliki (${formatNumber(n, "pl")})`,
+      skippedLoadFailed: "Nie udało się wczytać pominiętych plików.",
       showMore: (n) => `Pokaż jeszcze ${formatNumber(n, "pl")}`,
       reviewMovedTag: "Sprawdź przeniesiony tag w ustawieniach",
       openSettings: "Otwórz ustawienia, aby ponownie zsynchronizować",
     },
     reimport: {
       queuedNew: (version) => `W kolejce: trwa import nowego commita wersji ${version}.`,
-      queueing: "Dodawanie do kolejki",
       button: "Zaimportuj ponownie nowy commit",
       ofVersion: (version) => `wersji ${version}`,
       kept: "Wersja nadal udostępnia dotychczasową treść.",
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      failed: "Nie udało się dodać importu do kolejki.",
       sessionEnded: "Twoja sesja wygasła. Zaloguj się i spróbuj ponownie.",
       forbidden: "Twoje konto nie ma uprawnień do zmieniania bibliotek.",
       notFound: "Ta wersja już nie istnieje.",
@@ -283,7 +285,6 @@ export const listMessages = defineMessages(
       hostKeyChanged: "Klucz hosta SSH serwera repozytorium się zmienił, więc niczego nie pobrano.",
       credentials: "Zapisane dane uwierzytelniające zostały odrzucone lub nie da się ich odczytać.",
       unreadable: "Nie udało się odczytać repozytorium, więc nic się nie zmieniło.",
-      server: (status) => `Wystąpił błąd na serwerze (${status}). Spróbuj ponownie za chwilę.`,
     },
   },
 );

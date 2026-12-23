@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, RefreshCw, ShieldOff } from "lucide-react";
+import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, ShieldOff } from "lucide-react";
 import { type FormEvent, Fragment, useState } from "react";
 import { toast } from "sonner";
 import { THINKING_LEVELS } from "@/shared/config/ai-queries";
@@ -15,17 +15,17 @@ import {
 import { useLanguage } from "@/shared/lib/i18n";
 import type { RetrievalMode } from "@/shared/lib/retrieval-modes";
 import { cn } from "@/shared/lib/utils";
-import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { ModePicker } from "@/shared/ui/mode-picker";
 import { SelectField } from "@/shared/ui/select-field";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { failureReason } from "@/shared/ui/states/failure";
+import { LoadFailed } from "@/shared/ui/states/load-failed";
 import { libraryRetrievalQueryOptions, saveLibraryRetrieval } from "../api/retrieval";
 import { MAX_TOP_N, OVERRIDABLE, REPO_GUIDANCE, RERANK_WITH, THINKING_ROLES } from "../constants";
 import { pageMessages } from "../messages/page";
 import { retrievalMessages } from "../messages/retrieval";
-import { sharedMessages } from "../messages/shared";
 import {
   bodyOf,
   ceilingHint,
@@ -70,29 +70,7 @@ export function AiSection({ owner, repo, activity, onStart }: Props) {
   const roles = useQuery(aiRolesQueryOptions());
   return (
     <SettingsSection id="ai" title={pageMessages[language].sections.ai} description={t.description}>
-      {retrieval.isPending ? (
-        <div role="status" aria-label={t.loading} className="flex flex-col gap-3">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-11 w-full" />
-        </div>
-      ) : retrieval.isError ? (
-        <div>
-          <FormAlert
-            id="ai-load-alert"
-            message={explainRetrievalSave(retrieval.error, language).message}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            aria-busy={retrieval.isFetching}
-            onClick={() => retrieval.refetch()}
-          >
-            <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-            {sharedMessages[language].retry}
-          </Button>
-        </div>
-      ) : (
+      {retrieval.data ? (
         <>
           <PipelineSummary r={retrieval.data} roles={roles.data} />
           <AiForm
@@ -100,14 +78,21 @@ export function AiSection({ owner, repo, activity, onStart }: Props) {
             repo={repo}
             r={retrieval.data}
             roles={roles.data}
-            providers={providers.data}
-            providersError={
-              providers.isError ? explainProfilesError(providers.error, language) : undefined
-            }
+            providers={providers}
             activity={activity}
             onStart={onStart}
           />
         </>
+      ) : retrieval.isError ? (
+        <LoadFailed onRetry={retrieval.refetch}>
+          {t.loadFailed} {failureReason(retrieval.error, language)}
+        </LoadFailed>
+      ) : (
+        <div role="status" aria-label={t.loading} className="pending-in flex flex-col gap-3">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
       )}
     </SettingsSection>
   );
@@ -186,24 +171,13 @@ interface FormProps {
   r: LibraryRetrieval;
   /** The instance's roles, for the level a library without its own uses; undefined until read. */
   roles: readonly AiRole[] | undefined;
-  /** Undefined while the profiles load or when they could not be read. */
-  providers: readonly AiProvider[] | undefined;
-  /** Why the profiles could not be read, if they could not. */
-  providersError: string | undefined;
+  /** The profiles an override may name. */
+  providers: UseQueryResult<readonly AiProvider[]>;
   activity: Activity;
   onStart: () => void;
 }
 
-function AiForm({
-  owner,
-  repo,
-  r,
-  roles,
-  providers,
-  providersError,
-  activity,
-  onStart,
-}: FormProps) {
+function AiForm({ owner, repo, r, roles, providers, activity, onStart }: FormProps) {
   const language = useLanguage();
   const t = retrievalMessages[language];
   const ai = aiLabels[language];
@@ -331,11 +305,11 @@ function AiForm({
               <legend className="mb-1 text-body font-medium">{t.models}</legend>
               <p className="text-body text-muted-foreground">{t.modelsNote}</p>
               <div className="mt-5 flex flex-col gap-5">
-                {providersError ? (
-                  <p role="alert" className="text-body font-medium text-destructive">
-                    {providersError}
-                  </p>
-                ) : providers === undefined ? (
+                {providers.isLoadingError ? (
+                  <LoadFailed onRetry={providers.refetch}>
+                    {explainProfilesError(providers.error, language)}
+                  </LoadFailed>
+                ) : providers.isPending ? (
                   <p className="text-body text-muted-foreground">{t.loadingProfiles}</p>
                 ) : null}
                 {OVERRIDABLE.map((role) => {
@@ -345,7 +319,7 @@ function AiForm({
                       <RoleOverride
                         role={role}
                         value={draft[role]}
-                        providers={providers}
+                        providers={providers.data}
                         error={errors[role]}
                         onChange={(value) => edit({ [role]: value })}
                       />

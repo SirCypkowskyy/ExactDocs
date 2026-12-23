@@ -1,16 +1,16 @@
-import { Check } from "lucide-react";
+import { Ban, Check, X } from "lucide-react";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { ADD_STEPS, CURRENT_STEP } from "../constants";
 import { addMessages } from "../messages/add";
 
 /** Where the person is in adding a library; each phase is one step further along. */
-export type AddPhase = "check" | "choose" | "import" | "done" | "failed";
+export type AddPhase = "check" | "choose" | "import" | "done" | "failed" | "cancelled";
 
-type State = "done" | "current" | "upcoming" | "failed";
+type State = "done" | "current" | "upcoming" | "failed" | "cancelled";
 
 function stateOf(index: number, phase: AddPhase): State {
-  if (phase === "failed" && index === 3) return "failed";
+  if ((phase === "failed" || phase === "cancelled") && index === 3) return phase;
   if (index < CURRENT_STEP[phase]) return "done";
   return index === CURRENT_STEP[phase] ? "current" : "upcoming";
 }
@@ -39,6 +39,7 @@ export function AddSteps({ phase }: { phase: AddPhase }) {
               className={cn(
                 "h-1 flex-1 rounded-full transition-colors duration-(--dur) ease-(--ease-out)",
                 stateOf(i, phase) === "upcoming" ? "bg-secondary" : "bg-route",
+                stateOf(i, phase) === "cancelled" && "bg-input",
                 stateOf(i, phase) === "failed" && "bg-destructive",
               )}
             />
@@ -60,13 +61,15 @@ export function AddSteps({ phase }: { phase: AddPhase }) {
                   aria-hidden="true"
                   className={cn(
                     "absolute top-0.5 left-0 flex size-5 items-center justify-center rounded-full border-2 bg-background transition-colors duration-(--dur) ease-(--ease-out)",
-                    state === "upcoming" && "border-input",
+                    (state === "upcoming" || state === "cancelled") && "border-input",
                     state === "current" && "border-route",
                     state === "done" && "border-route bg-route text-white",
                     state === "failed" && "border-destructive bg-destructive text-white",
                   )}
                 >
                   {state === "done" && <Check className="size-3" strokeWidth={3} />}
+                  {state === "failed" && <X className="size-3" strokeWidth={3} />}
+                  {state === "cancelled" && <Ban className="size-3 text-muted-foreground" />}
                   {state === "current" && <span className="size-2 rounded-full bg-route" />}
                 </span>
                 <p
@@ -77,7 +80,7 @@ export function AddSteps({ phase }: { phase: AddPhase }) {
                 >
                   {t[step].label}
                   <span className="sr-only">
-                    {state === "done" ? t.done : state === "failed" ? t.failed : ""}
+                    {state !== "current" && state !== "upcoming" && t[state]}
                   </span>
                 </p>
                 <p className="text-small text-muted-foreground">{t[step].hint}</p>

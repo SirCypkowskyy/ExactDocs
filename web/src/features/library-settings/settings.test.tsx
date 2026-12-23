@@ -231,7 +231,7 @@ describe("settings model", () => {
     expect(validateDetails({ title: "  ", description: "" }).title).toMatch(/Give/);
     expect(validateDetails({ title: "x".repeat(201), description: "" }).title).toMatch(/200/);
     expect(validateDetails({ title: "ok", description: "y".repeat(1001) }).description).toMatch(
-      /1000/,
+      /1,000/,
     );
     expect(validateDetails({ title: "ok", description: "" })).toEqual({
       title: undefined,
@@ -261,7 +261,9 @@ describe("settings model", () => {
     expect(explainAddVersion(e(422, "ambiguous_ref"), "ab").message).toMatch(/more than one/);
     expect(explainAddVersion(e(404, "not_found"), "v1").message).toMatch(/no longer exists/);
     expect(explainAddVersion(e(401, "x"), "v1").link?.href).toBe("/sign-in");
-    expect(explainAddVersion(new TypeError("net"), "v1").message).toMatch(/Can't reach/);
+    expect(explainAddVersion(new TypeError("net"), "v1").message).toMatch(
+      /^Couldn't add the version\. /,
+    );
     expect(explainSync(e(409, "version_importing")).message).toMatch(/still importing/);
     expect(explainSync(e(409, "version_importing")).tone).toBe("info");
     expect(explainSync(e(422, "repo_unreachable")).tone).toBeUndefined();
@@ -1232,7 +1234,9 @@ describe("in Polish", () => {
     expect(validateDetails({ title: "x".repeat(201), description: "" }, "pl").title).toBe(
       "Tytuł może mieć najwyżej 200 znaków.",
     );
-    expect(explainSync(new TypeError("offline"), "pl").message).toMatch(/^Nie można połączyć/);
+    expect(explainSync(new TypeError("offline"), "pl").message).toMatch(
+      /^Nie udało się zsynchronizować biblioteki\. /,
+    );
     expect(
       explainRemove(
         new HttpError(401, "/v1/x", { error: "unauthenticated", detail: "d", fields: [] }),

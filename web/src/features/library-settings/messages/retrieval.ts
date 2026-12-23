@@ -6,6 +6,7 @@ export const retrievalMessages = defineMessages(
     description:
       "How searches of this library find their answers, which models they may use, and how much they may spend.",
     loading: "Loading the retrieval settings",
+    loadFailed: "Couldn't load the retrieval settings.",
     effectivePipeline: "Effective pipeline",
     /** A role whose model the instance's settings could not tell. */
     configured: "configured",
@@ -130,6 +131,7 @@ export const retrievalMessages = defineMessages(
     description:
       "Jak wyszukiwania w tej bibliotece znajdują odpowiedzi, z jakich modeli mogą korzystać i ile mogą wydać.",
     loading: "Wczytywanie ustawień wyszukiwania",
+    loadFailed: "Nie udało się wczytać ustawień wyszukiwania.",
     effectivePipeline: "Potok w użyciu",
     configured: "skonfigurowany",
     fromLibrary: " (ta biblioteka)",

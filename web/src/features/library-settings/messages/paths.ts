@@ -16,6 +16,8 @@ export const pathsMessages = defineMessages(
       rechunk: "The last re-chunking failed. Every version keeps what it served.",
       reprocess: "The last re-processing failed. Every version keeps what it served.",
     },
+    jobsFailed:
+      "Couldn't check whether the last re-processing failed. If it did, saving runs it again too.",
     runAgain: "Run again",
     /** Read after “Run again” by screen readers. */
     runAgainWhat: {
@@ -33,11 +35,11 @@ export const pathsMessages = defineMessages(
       /** `list`: the first versions, and how many more. */
       every: {
         paths: (count: number, list: string) =>
-          `Every version will be re-processed: all ${count} of them (${list})`,
+          `Every version will be re-processed: all ${formatNumber(count, "en")} of them (${list})`,
         chunking: (count: number, list: string) =>
-          `Every version will be re-chunked: all ${count} of them (${list})`,
+          `Every version will be re-chunked: all ${formatNumber(count, "en")} of them (${list})`,
         tags: (count: number, list: string) =>
-          `Every version will be re-tagged: all ${count} of them (${list})`,
+          `Every version will be re-tagged: all ${formatNumber(count, "en")} of them (${list})`,
       },
       /** `which`: the sentence `one` or `every` made. */
       tags: (which: string) =>
@@ -90,6 +92,8 @@ export const pathsMessages = defineMessages(
       reprocess:
         "Ostatnie ponowne przetwarzanie nie powiodło się. Każda wersja nadal udostępnia to, co dotąd.",
     },
+    jobsFailed:
+      "Nie udało się sprawdzić, czy ostatnie przetwarzanie się powiodło. Jeśli nie, zapisanie uruchomi je jeszcze raz.",
     runAgain: "Uruchom ponownie",
     runAgainWhat: {
       retag: " tagowanie z zapisanymi ścieżkami i regułami tagów",

@@ -337,6 +337,15 @@ describe("the jobs table", () => {
     expect(history.location.search).toBe("");
   });
 
+  it("offers to add a library when there are no jobs at all", async () => {
+    serve(0);
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Add library" })).toHaveAttribute(
+      "href",
+      "/libraries/new",
+    );
+  });
+
   it("names who queued each job, the instance's own work as automatic", async () => {
     serve();
     renderPage();

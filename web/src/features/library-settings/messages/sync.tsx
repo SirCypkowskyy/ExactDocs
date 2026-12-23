@@ -6,7 +6,6 @@ export const syncMessages = defineMessages(
   {
     description:
       "Check the repository for new commits on each branch version and import only what changed. Tags and commits are pinned: a tag that moved upstream is reported, and re-imported only when you confirm it.",
-    checking: "Checking",
     syncNow: "Re-sync now",
     finished: "Re-sync finished",
     failed: "Re-sync failed",
@@ -57,7 +56,6 @@ export const syncMessages = defineMessages(
   {
     description:
       "Sprawdź, czy w gałęziach, z których pochodzą wersje, pojawiły się nowe commity, i zaimportuj tylko to, co się zmieniło. Tagi i commity są przypięte: tag przesunięty w repozytorium zostanie zgłoszony i ponownie zaimportowany dopiero wtedy, gdy to potwierdzisz.",
-    checking: "Sprawdzanie",
     syncNow: "Synchronizuj teraz",
     finished: "Synchronizacja zakończona",
     failed: "Synchronizacja nie powiodła się",

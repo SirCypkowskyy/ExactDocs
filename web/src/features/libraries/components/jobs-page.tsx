@@ -34,7 +34,8 @@ import { JOB_KINDS, JOB_ORIGINS, JOB_STATES, JOBS_TABLE, QUEUED_WITHIN } from ".
 import { jobsHelp } from "../help";
 import { jobsMessages } from "../messages/jobs";
 import { parseJobsView } from "../model/jobs-view";
-import type { Job } from "../model/library";
+import { type Job, sessionEnded } from "../model/library";
+import { AddLibraryLink } from "./add-library-link";
 import { CancelJobDialog } from "./cancel-job-dialog";
 
 /*
@@ -62,7 +63,7 @@ const live = (job: Job) => job.state === "queued" || job.state === "running";
 function StateCell({ job }: { job: Job }) {
   const t = useMessages(jobsMessages);
   return (
-    <span className="flex flex-col items-start gap-1">
+    <span className="flex max-w-72 flex-col items-start gap-1 [overflow-wrap:anywhere]">
       <StateBadge state={job.state} label={nameOf(t.states, job.state)} />
       {job.state === "failed" && job.error_code && (
         <Tooltip label={job.error ?? job.error_code}>
@@ -73,7 +74,7 @@ function StateCell({ job }: { job: Job }) {
         </Tooltip>
       )}
       {job.state === "failed" && !job.error_code && job.error && (
-        <span className="max-w-56 truncate text-small text-muted-foreground">{job.error}</span>
+        <span className="text-small text-muted-foreground">{job.error}</span>
       )}
       {job.state === "cancelled" && job.cancelled_by && (
         <span className="text-small text-muted-foreground">{t.cancelledBy(job.cancelled_by)}</span>
@@ -286,6 +287,7 @@ export function JobsPage() {
     source: jobsSource(view, now),
   });
   const [cancelling, setCancelling] = useState<Job>();
+  if (sessionEnded(model)) throw model.error;
 
   const actions = (job: Job): RowAction<Job>[] => {
     const [, owner = "", repo = ""] = job.library.split("/");
@@ -309,9 +311,7 @@ export function JobsPage() {
         label: t.actions.copyId,
         icon: Copy,
         motion: "pop",
-        onSelect: () => {
-          void copyText(job.id, t.actions.copied);
-        },
+        onSelect: () => void copyText(job.id, t.actions.copied),
       },
       ...(job.cancellable && live(job) && !job.cancelled_at
         ? [
@@ -363,8 +363,8 @@ export function JobsPage() {
           rowLabel={(job) =>
             t.row(job.library, job.version ?? t.allVersions, nameOf(t.kinds, job.kind))
           }
-          empty={{ icon: Activity, title: t.empty.title, body: t.empty.body }}
-          noMatch={{ title: t.noMatch.title, body: t.noMatch.body }}
+          empty={{ icon: Activity, ...t.empty, action: <AddLibraryLink /> }}
+          noMatch={t.noMatch}
           errorMessage={t.loadFailed}
         />
       </div>

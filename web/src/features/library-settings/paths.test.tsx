@@ -274,7 +274,9 @@ describe("paths and tag rules model", () => {
     expect(explainSettings(e(422, "invalid_tag")).field).toBe("tags");
     expect(explainSettings(e(404, "not_found")).message).toMatch(/no longer exists/);
     expect(explainSettings(e(401, "unauthenticated")).link?.href).toBe("/sign-in");
-    expect(explainSettings(new TypeError("offline")).message).toMatch(/Can't reach/);
+    expect(explainSettings(new TypeError("offline")).message).toMatch(
+      /^Couldn't save the changes\. /,
+    );
   });
 
   it("headlines what saving did", () => {
@@ -540,6 +542,30 @@ describe("editing paths and tag rules", () => {
 
 describe("in Polish", () => {
   afterEach(() => resetPreferences());
+
+  it("says when the access or the last jobs cannot be read, and reads them on Try again", async () => {
+    serve();
+    const healthy = fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+      url.includes("/jobs") || url.endsWith("/access")
+        ? new Response("{}", { status: 500 })
+        : healthy(url, init),
+    );
+    renderPage();
+    const paths = await section();
+    const access = await paths.findByText(/Couldn't check whether the repository is private/);
+    const jobsFailed = await paths.findByText(/Couldn't check whether the last re-processing/);
+    // The form still works meanwhile, and the preview shows as for a public repository.
+    expect(saveButton()).toBeInTheDocument();
+    expect(paths.getByTestId("preview")).toBeInTheDocument();
+
+    vi.stubGlobal("fetch", healthy);
+    for (const alert of [access, jobsFailed]) {
+      const row = within(alert.closest("[role=alert]") as HTMLElement);
+      await userEvent.click(row.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(alert).not.toBeInTheDocument());
+    }
+  });
 
   it("warns before re-processing and reports the save in Polish", async () => {
     setPreferences({ language: "pl" });

@@ -9,7 +9,6 @@ import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { refreshLibraries, reimportVersion, syncLibrary } from "../api/settings";
 import { pageMessages } from "../messages/page";
-import { sharedMessages } from "../messages/shared";
 import { syncMessages } from "../messages/sync";
 import {
   type Activity,
@@ -50,7 +49,6 @@ function Reimport({
 }) {
   const language = useLanguage();
   const t = syncMessages[language];
-  const shared = sharedMessages[language];
   const queryClient = useQueryClient();
   const [problem, setProblem] = useState<Problem>();
   const reimport = useMutation({
@@ -68,8 +66,7 @@ function Reimport({
       {!problem?.final && (
         <Button
           type="button"
-          aria-disabled={reimport.isPending}
-          aria-busy={reimport.isPending}
+          pending={reimport.isPending}
           onClick={() => {
             if (!reimport.isPending) reimport.mutate();
           }}
@@ -77,8 +74,7 @@ function Reimport({
           className="min-w-32"
         >
           <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-          {reimport.isPending ? shared.queueing : t.reimport}{" "}
-          <span className="sr-only">{t.reimportOf(v.ref)}</span>
+          {t.reimport} <span className="sr-only">{t.reimportOf(v.ref)}</span>
         </Button>
       )}
       <div className={problem ? "mt-3" : undefined}>
@@ -191,8 +187,7 @@ export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
           type="button"
           variant="outline"
           // The arrows turn while the remote is asked (icon-motion.css, `refresh`).
-          aria-busy={sync.isPending}
-          aria-disabled={sync.isPending}
+          pending={sync.isPending}
           onClick={() => {
             if (sync.isPending) return;
             onStart();
@@ -201,7 +196,7 @@ export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
           className="min-w-32"
         >
           <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-          {sync.isPending ? t.checking : t.syncNow}
+          {t.syncNow}
         </Button>
       </div>
       <div className={shownProblem ? "mt-4" : undefined}>

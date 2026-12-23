@@ -1,23 +1,27 @@
 import { useParams } from "@tanstack/react-router";
+import { Plus, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMessages } from "@/shared/lib/i18n";
+import { Button } from "@/shared/ui/button";
+import { messages } from "@/shared/ui/messages";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { SECTIONS } from "../constants";
+import { MAX_DESCRIPTION, SECTIONS } from "../constants";
 import { pageMessages } from "../messages/page";
 import { pathsMessages } from "../messages/paths";
 import { retrievalMessages } from "../messages/retrieval";
 import { syncMessages } from "../messages/sync";
 import { versionsMessages } from "../messages/versions";
 import type { SectionId } from "../model/sections";
-import { SettingsBreadcrumb } from "./library-settings-page";
+import { SettingsBreadcrumb, SharingLinks } from "./library-settings-page";
 import { SettingsSection } from "./settings-section";
 
-/** A label and its field, as bars. */
-const field = (key: string, tall = false) => (
-  <div key={key} className="flex flex-col gap-1.5">
-    <Skeleton className="h-4 w-24" />
+/** A field's label and hint, with a bar where its value will be. */
+const field = (label: string, tall = false, hint?: string) => (
+  <div key={label} className="flex flex-col gap-1.5">
+    <p className="text-body font-medium">{label}</p>
     <Skeleton className={tall ? "h-24 w-full" : "h-11 w-full fine:h-9"} />
+    {hint && <p className="text-small text-muted-foreground">{hint}</p>}
   </div>
 );
 
@@ -25,36 +29,41 @@ const button = (width = "w-32") => <Skeleton className={`h-11 fine:h-9 ${width}`
 
 /**
  * The settings page while the library loads (the route's `pendingComponent`, after 150 ms): the
- * final layout, headings and help already in place, grey bars where the values will be.
+ * final layout, the words and links that never change already in place, grey bars where the values
+ * will be.
  */
 export function LibrarySettingsSkeleton() {
   const t = useMessages(pageMessages);
   const paths = useMessages(pathsMessages);
   const versions = useMessages(versionsMessages);
   const retrieval = useMessages(retrievalMessages);
+  const { paths: boxes } = useMessages(messages);
   const sync = useMessages(syncMessages);
   const { owner = "", repo = "" } = useParams({ strict: false }) as Record<string, string>;
   const body: Record<SectionId, [ReactNode, ReactNode]> = {
     details: [
       t.details.description,
       <div key="details" className="flex flex-col gap-5">
-        {field("title")}
-        {field("description", true)}
+        {field(t.details.titleLabel, false, t.details.titleHint)}
+        {field(t.details.descriptionLabel, true, t.details.descriptionHint(MAX_DESCRIPTION))}
         {button()}
       </div>,
     ],
     paths: [
       paths.description,
       <div key="paths" className="flex flex-col gap-5">
-        {field("include", true)}
-        {field("exclude", true)}
+        {field(boxes.include, true)}
+        {field(boxes.exclude, true)}
         {button()}
       </div>,
     ],
     versions: [
       versions.description,
       <div key="versions" className="flex flex-col gap-4">
-        {button("w-36")}
+        <Button variant="outline" className="self-start">
+          <Plus aria-hidden="true" />
+          {versions.add}
+        </Button>
         <Skeleton className="h-11 w-full max-w-md fine:h-9" />
         <Skeleton className="h-48 w-full rounded-lg" />
       </div>,
@@ -63,17 +72,17 @@ export function LibrarySettingsSkeleton() {
       retrieval.description,
       <div key="ai" className="flex flex-col gap-3">
         <Skeleton className="h-28 w-full rounded-lg" />
-        {field("mode")}
+        {field(retrieval.mode)}
       </div>,
     ],
-    sync: [sync.description, button()],
-    sharing: [
-      t.sharing.description,
-      <div key="sharing" className="flex gap-2">
-        {button("w-40")}
-        {button("w-32")}
-      </div>,
+    sync: [
+      sync.description,
+      <Button key="sync" variant="outline" className="min-w-32">
+        <RefreshCw aria-hidden="true" />
+        {sync.syncNow}
+      </Button>,
     ],
+    sharing: [t.sharing.description, <SharingLinks key="sharing" owner={owner} repo={repo} />],
     danger: [t.danger.description, <Skeleton key="danger" className="h-32 w-full rounded-lg" />],
   };
   return (
@@ -103,7 +112,8 @@ export function LibrarySettingsSkeleton() {
             </li>
           ))}
         </ul>
-        <div aria-hidden="true">
+        {/* Real controls, but nothing to press until the library is here. */}
+        <div inert>
           {SECTIONS.map(([id, key]) => (
             <SettingsSection key={id} id={key} title={t.sections[key]} description={body[key][0]}>
               {body[key][1]}

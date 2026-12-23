@@ -16,7 +16,7 @@ export interface SyncStates {
   failedToLoad: boolean;
   /** True until the first answer; counts of failures are not known before. */
   loading: boolean;
-  retry: () => void;
+  retry: () => unknown;
 }
 
 const isLive = (j: LatestJob) => j.state === "queued" || j.state === "running";
@@ -56,6 +56,6 @@ export function useSyncStates(): SyncStates {
     running: kinds.filter((k) => k === "running").length,
     failedToLoad: isError && !data,
     loading: !data && !isError,
-    retry: () => void refetch(),
+    retry: refetch,
   };
 }

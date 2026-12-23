@@ -20,14 +20,13 @@ export const addMessages = defineMessages(
     importDescription: "Reading the repository and indexing its documents.",
     backToList: "Libraries",
     addLibrary: "Add library",
-    adding: "Adding",
     checkRepository: "Check repository",
-    checking: "Checking",
     steps: {
       label: "Steps",
       stepOf: (step: number, total: number) => `Step ${step} of ${total}: `,
       done: " (done)",
       failed: " (failed)",
+      cancelled: " (cancelled)",
       check: { label: "Check repository", hint: "Is it reachable?" },
       choose: { label: "Choose version", hint: "Branch, tag or commit" },
       files: { label: "Choose files", hint: "Optional" },
@@ -69,7 +68,6 @@ export const addMessages = defineMessages(
     },
     preview: {
       button: "Preview",
-      pending: "Previewing",
       hint: "See which files this version and these paths take, before importing.",
       selectionHint: (version: ReactNode): ReactNode =>
         version ? (
@@ -95,7 +93,7 @@ export const addMessages = defineMessages(
         rules: (n: number) =>
           plural.en(n, {
             one: "Its rule is shown to agents with every answer.",
-            other: `Its ${n} rules are shown to agents with every answer.`,
+            other: "Its # rules are shown to agents with every answer.",
           }),
       },
       older: {
@@ -121,9 +119,10 @@ export const addMessages = defineMessages(
       noAdmin: "This server has no admin yet.",
       setUp: "Set it up",
       forbidden: "Your account isn't allowed to add libraries.",
-      server: (status: number) =>
-        `Something went wrong on the server (${status}). Try again in a moment.`,
-      offline: "Can't reach the server. Check your connection and try again.",
+      /** Said before why, when the reason is not one of these. */
+      checkFailed: "Couldn't check the repository.",
+      previewFailed: "Couldn't preview the files.",
+      addFailed: "Couldn't add the library.",
       invalidUrl:
         "That doesn't look like a git repository address. Try https://github.com/owner/repo.",
       notARepository:
@@ -173,14 +172,13 @@ export const addMessages = defineMessages(
     importDescription: "Odczytywanie repozytorium i indeksowanie jego dokumentów.",
     backToList: "Biblioteki",
     addLibrary: "Dodaj bibliotekę",
-    adding: "Dodawanie",
     checkRepository: "Sprawdź repozytorium",
-    checking: "Sprawdzanie",
     steps: {
       label: "Kroki",
       stepOf: (step, total) => `Krok ${step} z ${total}: `,
       done: " (ukończono)",
       failed: " (błąd)",
+      cancelled: " (anulowano)",
       check: { label: "Sprawdzenie repozytorium", hint: "Czy jest dostępne?" },
       choose: { label: "Wybór wersji", hint: "Gałąź, tag lub commit" },
       files: { label: "Wybór plików", hint: "Opcjonalnie" },
@@ -222,7 +220,6 @@ export const addMessages = defineMessages(
     },
     preview: {
       button: "Pokaż podgląd",
-      pending: "Tworzenie podglądu",
       hint: "Sprawdź przed importem, które pliki obejmują ta wersja i te ścieżki.",
       selectionHint: (version) =>
         version ? (
@@ -281,8 +278,9 @@ export const addMessages = defineMessages(
       noAdmin: "Ten serwer nie ma jeszcze administratora.",
       setUp: "Skonfiguruj go",
       forbidden: "Twoje konto nie ma uprawnień do dodawania bibliotek.",
-      server: (status) => `Wystąpił błąd na serwerze (${status}). Spróbuj ponownie za chwilę.`,
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      checkFailed: "Nie udało się sprawdzić repozytorium.",
+      previewFailed: "Nie udało się pokazać podglądu plików.",
+      addFailed: "Nie udało się dodać biblioteki.",
       invalidUrl:
         "To nie wygląda na adres repozytorium git. Spróbuj https://github.com/owner/repo.",
       notARepository:

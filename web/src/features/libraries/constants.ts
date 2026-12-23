@@ -24,6 +24,7 @@ export const CURRENT_STEP: Record<AddPhase, number> = {
   import: 3,
   done: 4,
   failed: 3,
+  cancelled: 3,
 };
 
 /** A link inside a sentence: underlined, with the focus ring on its own text. */

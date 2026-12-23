@@ -16,6 +16,7 @@ import {
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
+import { failureReason } from "@/shared/ui/states/failure";
 import { CHANGE_JOBS, MAX_DESCRIPTION, MAX_TITLE } from "../constants";
 import { errorMessages } from "../messages/errors";
 import { pageMessages } from "../messages/page";
@@ -82,8 +83,7 @@ export function changedFields(saved: DetailsDraft, draft: DetailsDraft) {
 }
 
 type Errors = (typeof errorMessages)[Language];
-
-const offline = (m: Errors): Problem => ({ message: m.offline });
+type FailedWhat = Exclude<keyof Errors["failed"], "remove">;
 
 const session = (error: HttpError, m: Errors): Problem | undefined => {
   if (error.status === 401) {
@@ -96,11 +96,14 @@ const session = (error: HttpError, m: Errors): Problem | undefined => {
   return undefined;
 };
 
-const generic = (error: HttpError, m: Errors): Problem => ({ message: m.generic(error.status) });
+/** A failure without words of its own: what failed, and why. */
+const fail = (what: FailedWhat, error: unknown, language: Language): Problem => ({
+  message: `${errorMessages[language].failed[what]} ${failureReason(error, language)}`,
+});
 
 export function explainSave(error: unknown, language: Language = currentLanguage()): Problem {
   const m = messagesFor(errorMessages, language);
-  if (!(error instanceof HttpError)) return offline(m);
+  if (!(error instanceof HttpError)) return fail("save", error, language);
   const gone = session(error, m);
   if (gone) return gone;
   if (error.status === 404) return { message: m.gone };
@@ -112,7 +115,7 @@ export function explainSave(error: unknown, language: Language = currentLanguage
       ? { field, message: error.fields[0]?.msg ?? m.refusedValue }
       : { message: m.refusedForm };
   }
-  return generic(error, m);
+  return fail("save", error, language);
 }
 
 /** The profiles an override may name could not be read. */
@@ -121,8 +124,8 @@ export function explainProfilesError(
   language: Language = currentLanguage(),
 ): string {
   const m = messagesFor(errorMessages, language);
-  const words = error instanceof HttpError ? session(error, m)?.message : m.offline;
-  return m.profiles(words);
+  const refused = error instanceof HttpError ? session(error, m)?.message : undefined;
+  return m.profiles(refused ?? failureReason(error, language));
 }
 
 /** A refused retrieval save: a mode that can't run, a profile that's gone, a budget too high. */
@@ -131,7 +134,7 @@ export function explainRetrievalSave(
   language: Language = currentLanguage(),
 ): Problem {
   const m = messagesFor(errorMessages, language);
-  if (!(error instanceof HttpError)) return offline(m);
+  if (!(error instanceof HttpError)) return fail("save", error, language);
   const gone = session(error, m);
   if (gone) return gone;
   switch (error.code) {
@@ -146,8 +149,7 @@ export function explainRetrievalSave(
     case "not_found":
       return { message: m.gone };
   }
-  if (error.status === 422) return { message: m.refusedForm };
-  return generic(error, m);
+  return error.status === 422 ? { message: m.refusedForm } : fail("save", error, language);
 }
 
 /** `sent`: the kind of token or key the request carried to replace the stored one, if any. */
@@ -159,7 +161,7 @@ export function explainAddVersion(
 ): Problem {
   const m = messagesFor(errorMessages, language);
   const a = m.addVersion;
-  if (!(error instanceof HttpError)) return offline(m);
+  if (!(error instanceof HttpError)) return fail("addVersion", error, language);
   const gone = session(error, m);
   if (gone) return gone;
   switch (error.code) {
@@ -196,13 +198,13 @@ export function explainAddVersion(
     case "host_key_changed":
       return { message: hostKeyChanged(language) };
     default:
-      return error.status === 422 ? { message: a.refused } : generic(error, m);
+      return error.status === 422 ? { message: a.refused } : fail("addVersion", error, language);
   }
 }
 
 export function explainSync(error: unknown, language: Language = currentLanguage()): Problem {
   const m = messagesFor(errorMessages, language);
-  if (!(error instanceof HttpError)) return offline(m);
+  if (!(error instanceof HttpError)) return fail("sync", error, language);
   const gone = session(error, m);
   if (gone) return gone;
   if (error.status === 404) return { message: m.gone };
@@ -211,15 +213,14 @@ export function explainSync(error: unknown, language: Language = currentLanguage
   if (error.status === 422 && error.code === "host_key_changed") {
     return { message: m.sync.hostKeyChanged };
   }
-  if (error.status === 422) return { message: m.sync.unreadable };
-  return generic(error, m);
+  return error.status === 422 ? { message: m.sync.unreadable } : fail("sync", error, language);
 }
 
 /** Why confirming a moved tag did not queue its re-import. */
 export function explainReimport(error: unknown, language: Language = currentLanguage()): Problem {
   const m = messagesFor(errorMessages, language);
   const r = m.reimport;
-  if (!(error instanceof HttpError)) return offline(m);
+  if (!(error instanceof HttpError)) return fail("reimport", error, language);
   const gone = session(error, m);
   if (gone) return gone;
   switch (error.code) {
@@ -239,7 +240,7 @@ export function explainReimport(error: unknown, language: Language = currentLang
     case "repository_auth_required":
       return { message: r.credentials };
     default:
-      return error.status === 422 ? { message: r.unreadable } : generic(error, m);
+      return error.status === 422 ? { message: r.unreadable } : fail("reimport", error, language);
   }
 }
 
@@ -261,11 +262,10 @@ export function explainRemove(
   language: Language = currentLanguage(),
 ): Problem {
   const m = messagesFor(errorMessages, language);
-  if (!(error instanceof HttpError)) return offline(m);
-  const gone = session(error, m);
-  if (gone) return gone;
+  const failure = { message: `${m.failed.remove(what)} ${failureReason(error, language)}` };
+  if (!(error instanceof HttpError)) return failure;
   if (error.code === "import_in_progress") return { message: m.remove.importRunning(what) };
-  return generic(error, m);
+  return session(error, m) ?? failure;
 }
 
 /** Removed elsewhere already: the row should go either way. */
@@ -480,7 +480,7 @@ export function effectiveChange(
 /** Why the paths and tag rules were not saved. Nothing is stored after a refusal. */
 export function explainSettings(error: unknown, language: Language = currentLanguage()): Problem {
   const m = messagesFor(errorMessages, language);
-  if (!(error instanceof HttpError)) return offline(m);
+  if (!(error instanceof HttpError)) return fail("save", error, language);
   const gone = session(error, m);
   if (gone) return gone;
   switch (error.code) {
@@ -491,7 +491,7 @@ export function explainSettings(error: unknown, language: Language = currentLang
     case "invalid_tag":
       return { field: "tags", message: m.settings.invalidTag(tagRuleHint(language)) };
     default:
-      return error.status === 422 ? { message: m.settings.refused } : generic(error, m);
+      return error.status === 422 ? { message: m.settings.refused } : fail("save", error, language);
   }
 }
 
