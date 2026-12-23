@@ -919,7 +919,19 @@ def test_quotes_without_a_closing_comma_cannot_stall_the_attribute_split() -> No
             "= T\n\n" + opening * 20_000 + "\n"
             for opening in (
                 *("(((", "((", "http://a[", "link:a[", "kbd:[", "footnote:[", "image:a["),
-                *("xref:a[", "xref:", "<<a, ", "pass:[", "[[a,", "[a", '"`a', "+++a "),
+                *(
+                    "xref:a[",
+                    "xref:",
+                    "xref:a<<",
+                    "image:a",
+                    "kbd:",
+                    "<<a, ",
+                    "pass:[",
+                    "[[a,",
+                    "[a",
+                    '"`a',
+                    "+++a ",
+                ),
                 *("`a ", "``a", "*a ", "_a ", "#a ", "+a "),
             )
         ),
@@ -931,9 +943,10 @@ def test_quotes_without_a_closing_comma_cannot_stall_the_attribute_split() -> No
 )
 def test_markup_that_never_closes_is_read_in_linear_time(source: str) -> None:
     started = time.process_time()
-    convert(source)
+    article = convert(source)
 
     assert time.process_time() - started < 5
+    assert not article.problems
 
 
 @pytest.mark.parametrize(
@@ -943,13 +956,32 @@ def test_markup_that_never_closes_is_read_in_linear_time(source: str) -> None:
         ("a (()))", "a )"),
         ("*a* then *b", "**a** then \\*b"),
         ("`a` then `b", "`a` then \\`b"),
-        ("http://a.example/x[X] and http://b.example/y[", "[X](http://a.example/x) and "),
+        (
+            "http://a.example/x[X] and http://b.example/y[",
+            "[X](http://a.example/x) and <http://b.example/y>\\[",
+        ),
         ("see http://a.example/x...", "see <http://a.example/x>..."),
         ("kbd:[A] kbd:[B", "`A` kbd:\\[B"),
         ("[.role]#x# y# #z", "x# y #z"),
+        ("image:a image:b[c]", "image:a ![c](b)"),
+        ("xref:a<<b,c>>", "xref:ac"),
     ],
 )
 def test_markup_closes_at_its_own_mark_and_an_open_one_stays_text(
     source: str, written: str
 ) -> None:
-    assert body(source + "\n").startswith(written)
+    assert body(source + "\n").rstrip("\n") == written
+
+
+@pytest.mark.parametrize(
+    ("source", "written"),
+    [
+        ("image:{}[x]", "![x]({})"),
+        ("xref:{}.adoc[x]", "[x]({}.adoc)"),
+        ("footnote:{}[x]", " (x)"),
+    ],
+)
+def test_a_target_may_have_any_length(source: str, written: str) -> None:
+    target = "data:image/svg+xml;base64," + "A" * 5_000
+
+    assert body(source.format(target) + "\n").strip() == written.format(target).strip()
