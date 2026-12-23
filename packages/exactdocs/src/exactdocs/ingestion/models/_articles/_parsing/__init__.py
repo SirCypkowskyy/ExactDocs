@@ -25,6 +25,7 @@ from exactdocs.ingestion.models._articles._parsing._front_matter import (
 from exactdocs.ingestion.models._articles._parsing._markdown import (
     admonition_block,
     markdown_include_problems,
+    token_text,
 )
 
 __all__ = [
@@ -42,4 +43,5 @@ __all__ = [
     "needs_conversion",
     "parse_article",
     "strip_invisible",
+    "token_text",
 ]
