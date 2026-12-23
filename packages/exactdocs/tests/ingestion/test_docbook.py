@@ -92,17 +92,17 @@ def test_a_command_synopsis_keeps_its_brackets_choices_and_repeats() -> None:
     assert "```\nvacuumdb [option...] -a | --all\n{-t table} [-v | [-q]]\n```" in written
 
 
-def test_superscripts_subscripts_keys_and_menus_keep_their_meaning() -> None:
+def test_superscripts_keys_and_menus_keep_their_meaning() -> None:
     written = body("""
         <sect1><title>T</title>
-          <para>2<superscript>32</superscript> rows, H<subscript>2</subscript>O.</para>
+          <para>2<superscript>32</superscript> rows, x<superscript>n+1</superscript>.</para>
           <para>Press <keycombo><keycap>Control</keycap><keycap>C</keycap></keycombo> or
           <keycombo action="seq"><keycap>Esc</keycap><keycap>x</keycap></keycombo>.</para>
           <para><menuchoice><guimenu>File</guimenu><guimenuitem>Open</guimenuitem></menuchoice></para>
         </sect1>
     """)
 
-    assert "2<sup>32</sup> rows, H<sub>2</sub>O." in written
+    assert "2^32 rows, x^(n+1)." in written
     assert "Press `Control+C` or `Esc x`." in written
     assert "File > Open" in written
 

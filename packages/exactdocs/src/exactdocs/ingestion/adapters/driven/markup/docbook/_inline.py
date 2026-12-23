@@ -159,10 +159,11 @@ def _other(element: Element, context: Context) -> str:
 
 
 def _marked(element: Element, context: Context) -> str:
-    """Write an optional part, a superscript, a subscript or a menu choice, or any other content.
+    """Write an optional part, a superscript or a menu choice, or any other element's content.
 
-    An ``optional`` part is put in ``[ ]``, a superscript or subscript in ``<sup>`` or ``<sub>``
-    (``2<sup>32</sup>``, not ``232``) and a menu choice's steps are joined by ``>``.
+    An ``optional`` part is put in ``[ ]``, a superscript after a caret as the reStructuredText
+    converter writes it (``2^32``, not ``232``; ``x^(n+1)``) and a menu choice's steps are joined
+    by ``>``.
 
     Args:
         element: The element.
@@ -173,9 +174,9 @@ def _marked(element: Element, context: Context) -> str:
     """
     if element.tag == "optional":
         return f"\\[{inline(element, context)}\\]"
-    if element.tag in {"superscript", "subscript"}:
-        tag = "sup" if element.tag == "superscript" else "sub"
-        return f"<{tag}>{inline(element, context)}</{tag}>"
+    if element.tag == "superscript":
+        text = inline(element, context)
+        return f"^{text}" if text.isalnum() else f"^({text})"
     if element.tag == "menuchoice":
         return " > ".join(piece(c, context) for c in element if c.tag != "shortcut")
     return inline(element, context)
