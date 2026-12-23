@@ -52,6 +52,7 @@ export const messages = defineMessages(
       agentOptionUnavailable: "Agent answer (unavailable)",
       agentUnavailable: (reason: string) => `Agent answer is unavailable: ${reason}`,
       agentCantRun: "it can't run now",
+      agentUnknown: "couldn't check whether it can run.",
     },
     results: {
       list: (mode: string) => `${mode} results`,
@@ -67,8 +68,18 @@ export const messages = defineMessages(
       ),
       withoutVectors: (libraries: string) =>
         `Not in the vector ranking (AI off or not embedded yet): ${libraries}`,
-      none: "No results",
-      noneHint: "Try other words, or choose more libraries.",
+      failed: "The search failed.",
+      none: (q: string) => `No results for “${q}”`,
+      noneInAll: (libraries: number) =>
+        `Searched ${plural.en(libraries, { one: "the only library", other: "all # libraries" })}. Try other words.`,
+      noneIn: (libraries: string) =>
+        `Searched only ${libraries}. Try other words, or search every library.`,
+      count: (libraries: number) =>
+        plural.en(libraries, { one: "# library", other: "# libraries" }),
+      searchAll: "Search every library",
+      noLibraries: "No libraries to search yet",
+      noLibrariesHint: "Search works once a library you can open has an imported version.",
+      toLibraries: "Go to Libraries",
       scoreTitle: "Score in the mode that answered",
       score: (score: number) => `score ${formatNumber(score, "en", scoreFormat)}`,
       version: "version ",
@@ -133,6 +144,7 @@ export const messages = defineMessages(
       agentOptionUnavailable: "Odpowiedź agenta (niedostępna)",
       agentUnavailable: (reason) => `Odpowiedź agenta jest niedostępna: ${reason}`,
       agentCantRun: "nie może teraz działać",
+      agentUnknown: "nie udało się sprawdzić, czy może działać.",
     },
     results: {
       list: (mode) => `Wyniki: ${mode}`,
@@ -148,8 +160,19 @@ export const messages = defineMessages(
       ),
       withoutVectors: (libraries) =>
         `Poza rankingiem wektorowym (AI wyłączone lub jeszcze bez embeddingów): ${libraries}`,
-      none: "Brak wyników",
-      noneHint: "Spróbuj innych słów lub wybierz więcej bibliotek.",
+      failed: "Wyszukiwanie nie powiodło się.",
+      none: (q) => `Brak wyników dla „${q}”`,
+      noneInAll: (libraries) =>
+        `Przeszukano ${plural.pl(libraries, { one: "jedyną bibliotekę", few: "wszystkie # biblioteki", many: "wszystkie # bibliotek" })}. Spróbuj innych słów.`,
+      noneIn: (libraries) =>
+        `Przeszukano tylko: ${libraries}. Spróbuj innych słów albo przeszukaj wszystkie biblioteki.`,
+      count: (libraries) =>
+        plural.pl(libraries, { one: "# bibliotekę", few: "# biblioteki", many: "# bibliotek" }),
+      searchAll: "Przeszukaj wszystkie biblioteki",
+      noLibraries: "Nie ma jeszcze czego przeszukiwać",
+      noLibrariesHint:
+        "Wyszukiwanie zadziała, gdy dostępna dla Ciebie biblioteka będzie mieć zaimportowaną wersję.",
+      toLibraries: "Przejdź do bibliotek",
       scoreTitle: "Punktacja w trybie, który odpowiedział",
       score: (score) => `punktacja ${formatNumber(score, "pl", scoreFormat)}`,
       version: "wersja ",

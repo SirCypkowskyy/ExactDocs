@@ -19,6 +19,7 @@ import { overviewMessages } from "../messages";
 import type { ChartRow } from "../model/overview";
 import type { BarChartProps, ChartSeries } from "./bar-chart";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 // Recharts lives only in this lazily loaded chunk (owner's decision; blocks-map §5.2).
 const OverviewBarChart = lazy(() => import("./bar-chart"));
@@ -31,7 +32,7 @@ export function ChartSkeleton() {
 /** What the card needs of its query. Loaded numbers stay when a refresh fails. */
 type ChartQuery = Pick<
   UseQueryResult,
-  "data" | "isError" | "error" | "isPlaceholderData" | "refetch"
+  "data" | "isError" | "isRefetchError" | "error" | "isPlaceholderData" | "refetch"
 >;
 
 interface ChartData {
@@ -203,7 +204,7 @@ export function ChartCard({
       <div
         className={cn(
           "flex flex-wrap items-start justify-between gap-x-4 gap-y-2",
-          busy && "opacity-60",
+          busy && "refreshing",
         )}
       >
         <ChartHeading titleId={titleId} title={title} figure={figure} query={query} />
@@ -223,7 +224,8 @@ export function ChartCard({
           </Button>
         )}
       </div>
-      <div className={cn("mt-4 min-w-0", busy && "opacity-60")}>
+      <div className={cn("mt-4 min-w-0", busy && "refreshing")}>
+        <BlockOutOfDate query={query} />
         <ChartBody
           {...data}
           query={query}

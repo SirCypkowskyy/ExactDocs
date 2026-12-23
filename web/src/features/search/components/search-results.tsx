@@ -9,6 +9,7 @@ import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { searchQueryOptions } from "../api/search-queries";
 import { INPUT_ID, RESULTS_ID } from "../constants";
 import { useSearchNav } from "../hooks/use-search-nav";
@@ -157,7 +158,7 @@ function HitList({
       <ul
         className={cn(
           "-mx-3 divide-y divide-rule transition-opacity duration-(--dur)",
-          stale && "opacity-60 delay-150",
+          stale && "refreshing delay-150",
         )}
       >
         {data.results.map((hit) => (
@@ -210,6 +211,7 @@ export function SearchResults({ ctx }: { ctx: SearchContext }) {
       <h2 id={heading} className="sr-only">
         {t.results.heading}
       </h2>
+      <OutOfDate query={result} />
       {/* Announced once per settled result set; the visible summary is not live. */}
       <p role="status" className="sr-only">
         {settled

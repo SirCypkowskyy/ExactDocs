@@ -1,7 +1,9 @@
 import { Sparkles } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { HttpError } from "@/shared/lib/http";
-import { useLanguage, useMessages } from "@/shared/lib/i18n";
+import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
+import { RetryButton } from "@/shared/ui/states/retry-button";
 import { streamAnswer } from "../api/answer-stream";
 import { resultCard, resultList, STREAM_ENDED } from "../constants";
 import { messages, type PlaygroundMessages } from "../messages";
@@ -18,13 +20,12 @@ type State =
   | { status: "done"; result: AnswerResult }
   | { status: "failed"; error: unknown };
 
-/** What a failed run says: the server's words, marked when the mode is unavailable. */
-function failure(error: unknown, t: PlaygroundMessages): string {
+/** What a failed run says, and why. */
+function failure(error: unknown, t: PlaygroundMessages, language: Language): string {
   if (error instanceof HttpError && error.code === STREAM_ENDED) return t.agent.streamEnded;
-  const message = error instanceof Error ? error.message : t.agent.failed;
-  return error instanceof HttpError && error.code === "mode_unavailable"
-    ? t.results.unavailable(message)
-    : message;
+  if (error instanceof HttpError && error.code === "mode_unavailable")
+    return t.results.unavailable(error.message);
+  return `${t.agent.failed} ${failureReason(error, language)}`;
 }
 
 /** Runs the agent for a question over the libraries; leaving the page or a new run cancels it. */
@@ -85,7 +86,7 @@ function Answered({ result }: { result: AnswerResult }) {
         </p>
       )}
       {result.libraries_without_ai.length > 0 && (
-        <p className="text-body text-muted-foreground">
+        <p className="text-body text-muted-foreground [overflow-wrap:anywhere]">
           {t.agent.notRead(result.libraries_without_ai.join(", "))}
         </p>
       )}
@@ -113,8 +114,23 @@ function Answered({ result }: { result: AnswerResult }) {
  * while it works, then the answer (shown as text: it is model output), the sources it stands on
  * and what the run spent.
  */
-export function AgentAnswer({ q, libraries }: { q: string; libraries: readonly string[] }) {
+export function AgentAnswer(run: { q: string; libraries: readonly string[] }) {
+  // Another try is another run: a new key starts it over.
+  const [tries, setTries] = useState(0);
+  return <AgentRun key={tries} {...run} onRetry={() => setTries(tries + 1)} />;
+}
+
+function AgentRun({
+  q,
+  libraries,
+  onRetry,
+}: {
+  q: string;
+  libraries: readonly string[];
+  onRetry: () => void;
+}) {
   const t = useMessages(messages);
+  const language = useLanguage();
   const headingId = useId();
   const state = useAnswer(q, libraries);
   return (
@@ -136,7 +152,11 @@ export function AgentAnswer({ q, libraries }: { q: string; libraries: readonly s
           <ResultsSkeleton />
         </>
       )}
-      {state.status === "failed" && <Notice tone="error">{failure(state.error, t)}</Notice>}
+      {state.status === "failed" && (
+        <Notice tone="error" action={<RetryButton onRetry={onRetry} />}>
+          {failure(state.error, t, language)}
+        </Notice>
+      )}
       {state.status === "done" && <Answered result={state.result} />}
     </section>
   );

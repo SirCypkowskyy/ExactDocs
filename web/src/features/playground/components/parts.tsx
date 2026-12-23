@@ -12,11 +12,20 @@ import { splitLibrary } from "../model/playground";
 import { LibraryLogos } from "./library-logos";
 
 /** A line under a heading: an error (alert), or a neutral note about how the answer came about. */
-export function Notice({ tone, children }: { tone: "error" | "note"; children: ReactNode }) {
+export function Notice({
+  tone,
+  action,
+  children,
+}: {
+  tone: "error" | "note";
+  /** A way on from it (another try), under its words. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const error = tone === "error";
   const Icon = error ? CircleAlert : Info;
   return (
-    <p
+    <div
       role={error ? "alert" : undefined}
       className={cn(
         "flex items-start gap-2 rounded-md px-3 py-2.5 text-body",
@@ -30,8 +39,11 @@ export function Notice({ tone, children }: { tone: "error" | "note"; children: R
         {...(error && { "data-icon-motion": "alert" })}
         className="mt-0.5 size-4 flex-none"
       />
-      <span className="min-w-0">{children}</span>
-    </p>
+      <div className="flex min-w-0 flex-col items-start gap-2">
+        <p className="max-w-full [overflow-wrap:anywhere]">{children}</p>
+        {action}
+      </div>
+    </div>
   );
 }
 
@@ -74,7 +86,7 @@ export function ResultHead({
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body">
         <LibraryMark id={library} logo={logo} size="sm" />
-        <span className="font-medium">{library}</span>
+        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{library}</span>
         <span className="sr-only">{t.results.version}</span>
         <VersionStation version={version} />
       </div>
@@ -83,7 +95,7 @@ export function ResultHead({
         params={{ owner, repo }}
         search={{ version, path: articlePath }}
         {...(anchor ? { hash: anchor } : {})}
-        className="mt-1.5 block rounded-sm text-body font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="mt-1.5 block rounded-sm text-body [overflow-wrap:anywhere] font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         {headingPath.length > 0 ? headingPath.join(" › ") : articlePath}
       </Link>

@@ -3,7 +3,6 @@ import { Pencil, Plus, Route, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { card } from "@/shared/config/recipes";
-import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { modeHelp, modeWords, type RetrievalMode } from "@/shared/lib/retrieval-modes";
 import { cn } from "@/shared/lib/utils";
@@ -15,7 +14,6 @@ import { FormAlert } from "@/shared/ui/form-alert";
 import { ModePicker } from "@/shared/ui/mode-picker";
 import { Section } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
-import { Skeleton } from "@/shared/ui/skeleton";
 import {
   accountRetrievalQueryOptions,
   type ModeRule,
@@ -28,38 +26,10 @@ import {
 } from "../api/modes";
 import { NEW_RULE } from "../constants";
 import { messages } from "../messages";
-import { explainAiError } from "../model/ai";
-
-/** A refusal with words of its own (a mode not allowed, a configured rule): the server's. */
-function explainModeError(error: unknown, language: "en" | "pl"): string {
-  const said = error instanceof HttpError && [403, 409].includes(error.status) && error.code;
-  return said && said !== "forbidden"
-    ? (error as HttpError).message
-    : explainAiError(error, language);
-}
-
-function Loading({ label }: { label: string }) {
-  return (
-    <div aria-busy="true" className="flex flex-col gap-3">
-      <span className="sr-only">{label}</span>
-      <Skeleton className="h-5 w-48" />
-      <Skeleton className="h-40 w-full" />
-    </div>
-  );
-}
-
-function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const c = useMessages(common);
-  const language = useLanguage();
-  return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-body font-medium text-destructive">{explainModeError(error, language)}</p>
-      <Button variant="outline" onClick={onRetry}>
-        {c.retry}
-      </Button>
-    </div>
-  );
-}
+import { explainModeError } from "../model/ai";
+import { stateMessages } from "./states/messages";
+import { Problem } from "./states/problems";
+import { ModePickerSkeleton } from "./states/skeletons";
 
 /**
  * Account → Search (#731): the mode this account's searches use when a call names none. It is
@@ -71,8 +41,11 @@ export function AccountModeSettings() {
   const names = useMessages(modeHelp);
   const language = useLanguage();
   const queryClient = useQueryClient();
+  const words = useMessages(stateMessages);
   const own = useQuery(accountRetrievalQueryOptions());
   const save = useMutation({
+    // One at a time: a second choice waits for the first, so the last one stands.
+    scope: { id: "account-mode" },
     mutationFn: (mode: RetrievalMode | "") => setAccountMode(mode || null),
     onSuccess: (data) => {
       queryClient.setQueryData(accountRetrievalQueryOptions().queryKey, data);
@@ -82,19 +55,28 @@ export function AccountModeSettings() {
   return (
     <Section id="search-mode" title={t.title} icon={<Route />} description={t.description}>
       {own.isPending ? (
-        <Loading label={t.loading} />
-      ) : own.isError ? (
-        <Failed error={own.error} onRetry={() => void own.refetch()} />
+        <div className="max-w-2xl">
+          <ModePickerSkeleton label={t.loading} legend={t.legend} />
+        </div>
+      ) : own.isLoadingError ? (
+        <Problem onRetry={own.refetch}>
+          {words.load.accountMode} {explainModeError(own.error, language)}
+        </Problem>
       ) : (
         <div className="flex max-w-2xl flex-col gap-3">
           {own.data.limited && <p className="text-body text-muted-foreground">{t.limited}</p>}
           <ModePicker
             legend={t.legend}
             modes={own.data.modes}
-            value={own.data.mode ?? ""}
-            onChange={(mode) => !save.isPending && save.mutate(mode)}
+            // The choice shows at once; a refusal puts the saved mode back, with the reason.
+            value={save.isPending ? save.variables : (own.data.mode ?? "")}
+            onChange={(mode) => save.mutate(mode)}
             inherit={{ label: t.inherit, hint: t.inheritHint }}
-            error={save.isError ? explainModeError(save.error, language) : undefined}
+            error={
+              save.isError
+                ? `${words.save.accountMode} ${explainModeError(save.error, language)}`
+                : undefined
+            }
           />
           <p className="text-body text-muted-foreground" role="status">
             {t.effective(names[own.data.effective_mode].name)}{" "}
@@ -195,6 +177,7 @@ function RuleForm({
   const t = useMessages(messages).modes;
   const c = useMessages(common);
   const words = useMessages(modeWords);
+  const { save: failed } = useMessages(stateMessages);
   const language = useLanguage();
   const queryClient = useQueryClient();
   const [missing, setMissing] = useState(false);
@@ -226,7 +209,9 @@ function RuleForm({
       <h4 className="text-body font-semibold">{t.formTitle}</h4>
       <FormAlert
         id="mode-rule-alert"
-        message={save.isError ? explainModeError(save.error, language) : undefined}
+        message={
+          save.isError ? `${failed.rule} ${explainModeError(save.error, language)}` : undefined
+        }
       />
       <fieldset className="flex flex-col gap-1">
         <legend className="text-body font-medium">{t.ruleFor}</legend>
@@ -264,7 +249,7 @@ function RuleForm({
           hint={t.groupHint}
           value={draft.subject}
           onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
-          error={missing ? t.groupMissing : undefined}
+          error={missing && !draft.subject.trim() ? t.groupMissing : undefined}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -301,6 +286,7 @@ export function ModesSection() {
   const c = useMessages(common);
   const language = useLanguage();
   const queryClient = useQueryClient();
+  const words = useMessages(stateMessages);
   const rules = useQuery(modeRulesQueryOptions());
   const [draft, setDraft] = useState<Draft>();
   const [removing, setRemoving] = useState<ModeRule>();
@@ -316,9 +302,13 @@ export function ModesSection() {
   return (
     <Section id="modes" title={t.title} icon={<Route />} description={t.description}>
       {rules.isPending ? (
-        <Loading label={t.loading} />
-      ) : rules.isError ? (
-        <Failed error={rules.error} onRetry={() => void rules.refetch()} />
+        <div className="grid items-start gap-8 lg:grid-cols-2">
+          <ModePickerSkeleton label={t.loading} legend={t.instance} hint={t.instanceHint} />
+        </div>
+      ) : rules.isLoadingError ? (
+        <Problem onRetry={rules.refetch}>
+          {words.load.modes} {explainModeError(rules.error, language)}
+        </Problem>
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-2">
           <ModePicker
@@ -344,7 +334,10 @@ export function ModesSection() {
             <RuleList
               rules={rules.data.rules}
               onEdit={(rule) => setDraft({ ...rule, modes: [...rule.modes] })}
-              onRemove={setRemoving}
+              onRemove={(rule) => {
+                remove.reset(); // The last refusal was about another rule.
+                setRemoving(rule);
+              }}
             />
             {draft && (
               <RuleForm
@@ -364,7 +357,11 @@ export function ModesSection() {
         description={t.removeBody}
         confirmLabel={c.remove}
         pending={remove.isPending}
-        error={remove.isError ? explainModeError(remove.error, language) : undefined}
+        error={
+          remove.isError
+            ? `${words.save.ruleRemoval} ${explainModeError(remove.error, language)}`
+            : undefined
+        }
         onConfirm={() => removing && remove.mutate(removing)}
       />
     </Section>

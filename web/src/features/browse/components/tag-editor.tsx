@@ -10,6 +10,7 @@ import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { cn } from "@/shared/lib/utils";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { failureReason } from "@/shared/ui/states/failure";
 import { refreshTags, setManualTags } from "../api/manual-tags";
 import { tagButton } from "../constants";
 import { messages } from "../messages";
@@ -47,12 +48,10 @@ function reasonText(reason: Reason, t: Texts): string {
 }
 
 function explain(error: unknown, t: Texts): string {
-  if (error instanceof HttpError && error.status === 422) {
-    return error.code === "invalid_tags" ? reasonText("invalid", t) : error.message;
-  }
+  if (error instanceof HttpError && error.code === "invalid_tags") return reasonText("invalid", t);
   if (error instanceof HttpError && error.status === 401) return t.signIn;
   if (error instanceof HttpError && error.status === 404) return t.gone;
-  return t.saveFailed;
+  return `${t.saveFailed} ${failureReason(error)}`;
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {

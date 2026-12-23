@@ -2,6 +2,7 @@ import type { AiProvider } from "@/shared/lib/ai-queries";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import { messages } from "../messages";
 
 type ModelCheck = components["schemas"]["ModelCheckOut"];
@@ -78,15 +79,23 @@ export function checkWords(c: ModelCheck, language: Language = currentLanguage()
   return t.answered(Math.round(c.latency_ms), c.served_model, c.dimensions);
 }
 
-/** A failed read or check, in words. */
+/** Why a read, a save or a check failed, in words. */
 export function explainAiError(error: unknown, language: Language = currentLanguage()): string {
   const t = messagesFor(messages, language).errors;
-  if (!(error instanceof HttpError)) return t.offline;
-  if (error.status === 401) return t.sessionEnded;
-  if (error.status === 403) return t.adminsOnly;
-  if (error.code === "vector_store_unavailable") return error.message;
-  if (error.status === 404 || error.status === 422) return error.message;
-  return t.other(error.status);
+  if (error instanceof HttpError) {
+    if (error.status === 401) return t.sessionEnded;
+    if (error.status === 403) return t.adminsOnly;
+    if (error.code === "vector_store_unavailable") return error.message;
+  }
+  return failureReason(error, language);
+}
+
+/** A refusal with words of its own (a mode not allowed, a configured rule): the server's. */
+export function explainModeError(error: unknown, language: Language = currentLanguage()): string {
+  const refused = error instanceof HttpError && [403, 409].includes(error.status) && error.code;
+  return refused && refused !== "forbidden"
+    ? (error as HttpError).message
+    : explainAiError(error, language);
 }
 
 /** How much of a budget is used, as a whole percent: the tighter of its dollar and token ceilings. */

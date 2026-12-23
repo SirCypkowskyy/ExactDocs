@@ -23,6 +23,7 @@ import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { putGrant, revokeGrant, sharingKey, sharingSummaryQueryOptions } from "../api/grants";
 import { ROLE_ICONS } from "../constants";
 import { messages } from "../messages";
@@ -307,25 +308,21 @@ function GrantsBody({
       />
     );
   }
-  if (summary.data.total === 0) {
-    return (
-      <TableMessage icon={UserPlus} title={t.page.emptyTitle} action={shareAction}>
-        {t.page.empty}
-      </TableMessage>
-    );
-  }
-  return children(summary.data.caller_role);
+  return (
+    <>
+      <OutOfDate query={summary} />
+      {summary.data.total === 0 ? (
+        <TableMessage icon={UserPlus} title={t.page.emptyTitle} action={shareAction}>
+          {t.page.empty}
+        </TableMessage>
+      ) : (
+        children(summary.data.caller_role)
+      )}
+    </>
+  );
 }
 
-function SharingBreadcrumb({
-  owner,
-  repo,
-  libraryId,
-}: {
-  owner: string;
-  repo: string;
-  libraryId: string;
-}) {
+function SharingBreadcrumb({ owner, repo, libraryId }: Omit<Props, "title" | "logo">) {
   const t = useMessages(messages);
   return (
     <Breadcrumb>

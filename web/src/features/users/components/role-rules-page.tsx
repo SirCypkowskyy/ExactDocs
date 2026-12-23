@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Person } from "@/shared/ui/data-table/cells";
 import { SkeletonRows, TableError } from "@/shared/ui/data-table/states";
 import { EmptyState, Page, PageHeader } from "@/shared/ui/page";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import {
   Table,
   TableBody,
@@ -104,6 +105,7 @@ export function RoleRulesPage() {
       {lockedNames && (
         <p className="mb-4 text-body text-muted-foreground">{t.page.configuredOnly(lockedNames)}</p>
       )}
+      <OutOfDate query={list} />
       {list.isLoadingError ? (
         <TableError
           message={`${t.list.loadFailed} ${explainRuleError(list.error, language)}`}

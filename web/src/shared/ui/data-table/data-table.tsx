@@ -189,7 +189,7 @@ function DesktopRows<T extends RowData>({
                   className={cn(
                     link && "relative",
                     fresh.has(row.id) && "row-in",
-                    model.busy && "opacity-60",
+                    model.busy && "refreshing",
                   )}
                 >
                   {row.getVisibleCells().map((cell) => {
@@ -272,7 +272,7 @@ function Cards<T extends RowData>({ model, label, actionsOf, nameOf, fresh }: Ro
                 link &&
                   "relative transition-colors duration-(--dur-fast) first:rounded-t-lg last:rounded-b-lg can-hover:hover:bg-raised",
                 fresh.has(row.id) && "row-in",
-                model.busy && "opacity-60",
+                model.busy && "refreshing",
               )}
             >
               <div className="min-w-0 flex-1">

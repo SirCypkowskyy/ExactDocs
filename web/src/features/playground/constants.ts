@@ -31,3 +31,6 @@ export const PLAYGROUND_MODES = ["bm25", "vector", "hybrid"] as const;
 
 /** The agent writes an answer instead of ranking chunks; it is not a retrieval mode. */
 export const AGENT = "agent" as const;
+
+/** An empty result names the libraries it searched up to this many, then counts them. */
+export const NAMED_LIBRARIES = 3;

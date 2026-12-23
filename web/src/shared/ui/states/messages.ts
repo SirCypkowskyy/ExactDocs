@@ -14,7 +14,7 @@ export const stateMessages = defineMessages(
     filteredBy: (filters: string) => `Filters: ${filters}.`,
     optionsFailed: "Couldn't load the options.",
     tagsFailed: "Couldn't load the tags.",
-    refreshFailed: "Couldn't refresh this list, so it may be out of date.",
+    refreshFailed: "Couldn't refresh this, so it may be out of date.",
   },
   {
     failure: {
@@ -28,6 +28,6 @@ export const stateMessages = defineMessages(
     filteredBy: (filters) => `Filtry: ${filters}.`,
     optionsFailed: "Nie udało się wczytać opcji.",
     tagsFailed: "Nie udało się wczytać tagów.",
-    refreshFailed: "Nie udało się odświeżyć listy, więc może być nieaktualna.",
+    refreshFailed: "Nie udało się tego odświeżyć, więc może być nieaktualne.",
   },
 );

@@ -1,12 +1,9 @@
 import type { RowData } from "@tanstack/react-table";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { TableEmpty, TableError, TableNoMatch } from "../data-table/states";
 import type { DataTableModel } from "../data-table/use-data-table";
-import { failureReason } from "./failure";
-import { LoadFailed } from "./load-failed";
-import { stateMessages } from "./messages";
+import { OutOfDate } from "./load-failed";
 
 /** What a table says instead of rows. */
 export interface TableStates {
@@ -68,16 +65,8 @@ export function stateOf<T extends RowData>(
   );
 }
 
-/** Over rows that stayed on screen after a refresh failed: they may be out of date, and why. */
+/** The table's own `OutOfDate`: its rows stayed after a refresh failed. */
 export function RefreshFailed<T extends RowData>({ model }: { model: DataTableModel<T> }) {
-  const t = useMessages(stateMessages);
-  const language = useLanguage();
-  if (model.status !== "ready" || !model.error) return null;
-  return (
-    <div className="mb-3">
-      <LoadFailed onRetry={model.retry}>
-        {t.refreshFailed} {failureReason(model.error, language)}
-      </LoadFailed>
-    </div>
-  );
+  const isRefetchError = model.status === "ready" && Boolean(model.error);
+  return <OutOfDate query={{ isRefetchError, error: model.error, refetch: model.retry }} />;
 }

@@ -326,7 +326,7 @@ describe("searching a version", () => {
     expect(status).toHaveTextContent("1 result for “retry” in v1.4.0");
     void client.invalidateQueries();
     expect(status).toHaveTextContent("1 result for “retry” in v1.4.0");
-    expect(document.querySelector("ul.opacity-60")).toBeNull();
+    expect(document.querySelector("ul.refreshing")).toBeNull();
   });
 
   it("opens an article with only its version and path", async () => {
@@ -387,6 +387,9 @@ describe("searching a version", () => {
     });
     expect(screen.getByRole("link", { name: /Retries/ })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Search failed" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /may be out of date.*server failed to answer/,
+    );
   });
 
   it("clears the search from the empty state and puts the cursor in the box", async () => {
