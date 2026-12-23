@@ -10,6 +10,7 @@ import {
   type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { failureReason } from "@/shared/ui/states/failure";
 import {
   ACCESS_LOG_TABLE,
   CHANGES,
@@ -136,8 +137,8 @@ interface AccessLogFilters {
   library?: string;
   actor?: string;
   subject?: string;
-  at_after?: string;
-  at_before?: string;
+  /** The preset or range itself, so the key of a page stays the same while time passes. */
+  when?: string;
 }
 
 /** The start of a day in this browser's time zone, as the API reads it (UTC). */
@@ -147,15 +148,15 @@ const startOf = (day: string, plusDays = 0) => {
 };
 
 /**
- * The time bounds of `when`. A preset counts back from `now` rounded down to the minute, so the
- * route and the page ask for the same thing; a custom range runs from the start of its first day
+ * The time bounds of `when`. A preset counts back from `now` rounded down to the minute; a custom
+ * range runs from the start of its first day
  * (`at_after`, included) to the start of the day after its last (`at_before`, excluded), in this
  * browser's time zone.
  */
 export function whenBounds(
   when: string | undefined,
   now: number,
-): Pick<AccessLogFilters, "at_after" | "at_before"> {
+): { at_after?: string; at_before?: string } {
   if (!when) return {};
   if (when in WITHIN_MS) {
     const minute = Math.floor(now / 60_000) * 60_000;
@@ -168,19 +169,16 @@ export function whenBounds(
   };
 }
 
-export const accessLogFilters = (
-  view: AccessLogView,
-  now: number = Date.now(),
-): AccessLogFilters => ({
+export const accessLogFilters = (view: AccessLogView): AccessLogFilters => ({
   ...(view.sort && { sort: view.sort }),
   ...(view.change && { change: view.change }),
   ...(view.library && { library: view.library }),
   ...(view.actor && { actor: view.actor }),
   ...(view.subject && { subject: view.subject }),
-  ...whenBounds(view.when, now),
+  ...(view.when && { when: view.when }),
 });
 
-/** The query string of `GET .../access-log` for some filters and one request's page. */
+/** The query string of `GET .../access-log` for some filters and one request's page, as of now. */
 export function accessLogParams(
   filters: AccessLogFilters,
   limit: number,
@@ -193,8 +191,9 @@ export function accessLogParams(
   if (filters.library) p.set("library", filters.library);
   if (filters.actor) p.set("actor", filters.actor);
   if (filters.subject) p.set("subject", filters.subject);
-  if (filters.at_after) p.set("at_after", filters.at_after);
-  if (filters.at_before) p.set("at_before", filters.at_before);
+  const { at_after, at_before } = whenBounds(filters.when, Date.now());
+  if (at_after) p.set("at_after", at_after);
+  if (at_before) p.set("at_before", at_before);
   // A page by offset (0 to 10000) or after a cursor, never both (422 `cursor_with_offset`). A
   // cursor is made for one sort (another is 422 `invalid_cursor`): the sort is part of the
   // source's key, so a new sort starts again from the first page.
@@ -283,10 +282,10 @@ export function explainAccessLogError(
   language: Language = currentLanguage(),
 ): string {
   const t = messages[language].errors;
-  if (!(error instanceof HttpError)) return t.offline;
+  if (!(error instanceof HttpError)) return failureReason(error, language);
   if (error.status === 401) return t.sessionEnded;
   if (error.status === 403) return t.forbidden;
   if (error.status === 404) return t.notFound;
   if (error.code === "invalid_cursor") return t.invalidCursor;
-  return t.other(error.status);
+  return failureReason(error, language);
 }

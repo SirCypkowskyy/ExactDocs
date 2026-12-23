@@ -2,6 +2,7 @@ import { DAY_MS } from "@/shared/config/time";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import { type EXPIRY_CHOICES, MAX_TOKENS } from "../constants";
 import { messages } from "../messages";
 
@@ -17,11 +18,11 @@ export function expiresAt(choice: ExpiryChoice, now = Date.now()): string | unde
 
 export function explainTokenError(error: unknown, language: Language = currentLanguage()): string {
   const t = messages[language].errors;
-  if (!(error instanceof HttpError)) return t.offline;
+  if (!(error instanceof HttpError)) return failureReason(error, language);
   if (error.code === "too_many_tokens") return t.tooMany(MAX_TOKENS);
   if (error.status === 401) return t.sessionEnded;
   if (error.status === 422) return t.invalid;
-  return t.other(error.status);
+  return failureReason(error, language);
 }
 
 /** The session cookie is gone: nothing here can work until the user signs in again. */

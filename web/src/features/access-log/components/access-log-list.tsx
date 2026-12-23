@@ -363,9 +363,7 @@ export function AccessLogTable({ view, config, source, everyLibrary = false }: P
         }
         empty={{ icon: ScrollText, title: t.list.emptyTitle, body: t.list.emptyBody }}
         noMatch={{ title: t.list.noMatchTitle, body: t.list.noMatch }}
-        errorMessage={
-          model.error ? explainAccessLogError(model.error, language) : t.list.loadFailed
-        }
+        errorMessage={`${t.list.loadFailed} ${explainAccessLogError(model.error, language)}`}
       />
       <DataTablePagination model={model} />
     </>

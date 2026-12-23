@@ -30,6 +30,7 @@ export const messages = defineMessages(
     list: {
       find: "Find a token",
       namePlaceholder: "Name",
+      loadFailed: "Couldn't load your tokens.",
       noMatchTitle: "No tokens match",
       noMatch: (q: string) => `No token name contains “${q}”.`,
       label: "API tokens",
@@ -102,12 +103,10 @@ export const messages = defineMessages(
       label: "MCP client config",
     },
     errors: {
-      offline: "Can't reach the server. Check your connection and try again.",
       tooMany: (max: number) =>
         `You have ${max} tokens, the most an account can hold. Revoke one you no longer use first.`,
       sessionEnded: "Your session ended. Sign in again to manage tokens.",
       invalid: "That name or expiry isn't accepted. Check them and try again.",
-      other: (status: number) => `Something went wrong (${status}). Try again.`,
     },
   },
   {
@@ -138,6 +137,7 @@ export const messages = defineMessages(
     list: {
       find: "Znajdź token",
       namePlaceholder: "Nazwa",
+      loadFailed: "Nie udało się wczytać Twoich tokenów.",
       noMatchTitle: "Brak pasujących tokenów",
       noMatch: (q) => `Żadna nazwa tokenu nie zawiera „${q}”.`,
       label: "Tokeny API",
@@ -214,13 +214,11 @@ export const messages = defineMessages(
       label: "Konfiguracja klienta MCP",
     },
     errors: {
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       tooMany: (max) =>
         `Masz ${plural.pl(max, { one: "# token", few: "# tokeny", many: "# tokenów" })}, czyli najwięcej, ile może mieć jedno konto. Najpierw unieważnij token, którego już nie używasz.`,
       sessionEnded: "Sesja wygasła. Zaloguj się ponownie, aby zarządzać tokenami.",
       invalid:
         "Nazwa lub data wygaśnięcia nie została zaakceptowana. Sprawdź je i spróbuj ponownie.",
-      other: (status) => `Coś poszło nie tak (${status}). Spróbuj ponownie.`,
     },
   },
 );

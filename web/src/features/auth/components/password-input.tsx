@@ -2,6 +2,7 @@ import { Eye, EyeOff, KeyRound } from "lucide-react";
 import type { ComponentProps } from "react";
 import { IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { FieldError } from "@/shared/ui/states/field-error";
 
 interface PasswordInputProps extends Omit<ComponentProps<"input">, "id" | "type" | "autoComplete"> {
   id: string;
@@ -73,11 +74,7 @@ export function PasswordInput({
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="fade-in text-small font-medium text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }

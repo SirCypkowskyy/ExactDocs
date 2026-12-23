@@ -9,14 +9,15 @@ import { sessionQueryOptions } from "../api/session-query";
 import { messages } from "../messages";
 import { resolveGuard } from "../model/session";
 import { Pending } from "./pending";
+import { RouteError } from "./route-error";
 
 /** An unknown address still obeys the gate: setup first, then sign-in, and only then "not found". */
 export function NotFound() {
   const href = useLocation({ select: (l) => l.href });
-  const { data } = useQuery({ ...sessionQueryOptions(), staleTime: 0 });
+  const { data, error, refetch } = useQuery({ ...sessionQueryOptions(), staleTime: 0 });
   const t = useMessages(messages);
   const heading = usePageTitle(t.screens.notFound);
-  if (!data) return <Pending />;
+  if (!data) return error ? <RouteError error={error} onRetry={refetch} /> : <Pending />;
   const target = data.state === "signed_in" ? null : resolveGuard(data.state, "app", href);
   if (target) return <Navigate {...target} replace />;
   return (

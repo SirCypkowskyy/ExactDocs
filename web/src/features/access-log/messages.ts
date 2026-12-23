@@ -118,12 +118,10 @@ export const messages = defineMessages(
       } as Record<string, string>,
     },
     errors: {
-      offline: "Can't reach the server. Check your connection and try again.",
       sessionEnded: "Your session ended. Sign in again to read the access log.",
       forbidden: "Only the library's admins and the server's operators can read its access log.",
       notFound: "This library doesn't exist, or you have no access to it.",
       invalidCursor: "The list moved on. Reload the page to start over.",
-      other: (status: number) => `Something went wrong (${status}). Try again.`,
     },
   },
   {
@@ -234,13 +232,11 @@ export const messages = defineMessages(
       },
     },
     errors: {
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       sessionEnded: "Sesja wygasła. Zaloguj się ponownie, aby przeglądać dziennik dostępu.",
       forbidden:
         "Dziennik dostępu biblioteki mogą przeglądać tylko jej administratorzy i operatorzy serwera.",
       notFound: "Ta biblioteka nie istnieje albo nie masz do niej dostępu.",
       invalidCursor: "Lista się zmieniła. Odśwież stronę, aby zacząć od początku.",
-      other: (status) => `Coś poszło nie tak (${status}). Spróbuj ponownie.`,
     },
   },
 );

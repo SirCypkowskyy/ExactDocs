@@ -132,7 +132,6 @@ export const messages = defineMessages(
     },
     /** One sentence a person can act on, for any failure of the sharing API. */
     errors: {
-      offline: "Can't reach the server. Check your connection and try again.",
       creatorOnly:
         "Only the library's creator can do that: give or take away the admin role, or transfer it.",
       adminOnly: "Only an admin of this library can see or change who it is shared with.",
@@ -145,7 +144,6 @@ export const messages = defineMessages(
       sessionEnded: "Your session ended. Sign in again to manage sharing.",
       refusedField: (field: string, message: string) => `The server refused ${field}: ${message}.`,
       refused: (message: string) => `The server refused the request: ${message}.`,
-      other: (status: number) => `Something went wrong (${status}). Try again.`,
     },
   },
   {
@@ -244,7 +242,6 @@ export const messages = defineMessages(
       submit: "Przekaż własność",
     },
     errors: {
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       creatorOnly:
         "Tylko twórca biblioteki może to zrobić: nadać lub odebrać rolę administratora albo przekazać bibliotekę.",
       adminOnly:
@@ -258,7 +255,6 @@ export const messages = defineMessages(
       sessionEnded: "Twoja sesja wygasła. Zaloguj się ponownie, aby zarządzać udostępnianiem.",
       refusedField: (field, message) => `Serwer odrzucił pole ${field}: ${message}.`,
       refused: (message) => `Serwer odrzucił żądanie: ${message}.`,
-      other: (status) => `Coś poszło nie tak (${status}). Spróbuj ponownie.`,
     },
   },
 );

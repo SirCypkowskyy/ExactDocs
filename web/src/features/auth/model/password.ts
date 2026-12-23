@@ -2,6 +2,7 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/shared/config/identi
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import type { PASSWORD_FIELDS } from "../constants";
 import { messages } from "../messages";
 import type { SessionState } from "./session";
@@ -54,7 +55,7 @@ export function explainPasswordError(
   language: Language = currentLanguage(),
 ): PasswordProblem {
   const t = messages[language].password.errors;
-  if (!(error instanceof HttpError)) return { message: messages[language].errors.unreachable };
+  if (!(error instanceof HttpError)) return { message: failureReason(error, language) };
   if (error.code === "wrong_password") return { fields: { current: t.wrongPassword } };
   if (error.code === "rate_limited") {
     const wait = error.retryAfter;
@@ -74,7 +75,7 @@ export function explainPasswordError(
     }
     if (Object.keys(fields).length > 0) return { fields };
   }
-  return { message: messages[language].errors.server(error.status) };
+  return { message: failureReason(error, language) };
 }
 
 /** How someone without a password signs in, for the note that stands in for the form. */

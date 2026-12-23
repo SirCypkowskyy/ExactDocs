@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
   Activity,
@@ -18,7 +17,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -47,11 +45,12 @@ import {
   navigationMenuTriggerStyle,
 } from "@/shared/ui/navigation-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { FieldError } from "@/shared/ui/states/field-error";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { Wordmark } from "@/shared/ui/wordmark";
-import { signOut } from "../api/session-query";
 import { usePreferencesSync } from "../hooks/use-preferences-sync";
 import { useSession } from "../hooks/use-session";
+import { useSignOut } from "../hooks/use-sign-out";
 import { messages, roleName } from "../messages";
 
 /*
@@ -140,24 +139,23 @@ function useCurrent() {
     to === "/" ? pathname === "/" || pathname.startsWith("/libraries") : pathname === to;
 }
 
-function useSignOut() {
-  const t = useMessages(messages);
-  const queryClient = useQueryClient();
+function useShellSignOut() {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
-  async function run() {
-    if (pending) return;
-    setPending(true);
-    try {
-      await signOut(queryClient);
-      router.navigate({ to: "/sign-in", replace: true });
-    } catch {
-      toast.error(t.signOut.failed);
-    } finally {
-      setPending(false);
-    }
-  }
-  return { pending, run };
+  return useSignOut(() => void router.navigate({ to: "/sign-in", replace: true }));
+}
+
+/** Under a menu's Sign out, which stays open for it. */
+function SignOutFailed({ failed }: { failed: boolean }) {
+  const t = useMessages(messages).signOut;
+  return (
+    <div role="alert">
+      {failed && (
+        <FieldError id="shell-sign-out-error" className="px-2 py-1.5">
+          {t.failed}
+        </FieldError>
+      )}
+    </div>
+  );
 }
 
 function initials(name: string): string {
@@ -231,7 +229,7 @@ function UserMenu() {
   const session = useSession();
   const account = session?.account;
   const t = useMessages(messages);
-  const { pending, run } = useSignOut();
+  const { pending, failed, run } = useShellSignOut();
   if (!account) return null;
   // Cloudflare Access signs this browser in on every request: ending only the ExactDocs session
   // would sign it straight back in. Access's own logout ends both.
@@ -283,9 +281,10 @@ function UserMenu() {
             }}
           >
             <LogOut aria-hidden="true" data-icon-motion="forward" />
-            {pending ? t.signOut.pendingMenu : t.signOut.action}
+            {t.signOut.action}
           </DropdownMenuItem>
         )}
+        <SignOutFailed failed={failed} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -297,7 +296,7 @@ function MobileNav({ entries, groups }: { entries: Entry[]; groups: Group[] }) {
   const t = useMessages(messages);
   const current = useCurrent();
   const session = useSession();
-  const { pending, run } = useSignOut();
+  const { pending, failed, run } = useShellSignOut();
   const accessSignOut = session?.source === "cloudflare_access" ? session.sign_out_url : null;
   const row =
     "flex min-h-11 items-start gap-3 rounded-md px-3 py-2.5 text-body outline-none transition-[color,background-color,scale] duration-(--dur-fast) ease-(--ease-out) motion-safe:active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-route-soft can-hover:hover:bg-accent";
@@ -381,9 +380,10 @@ function MobileNav({ entries, groups }: { entries: Entry[]; groups: Group[] }) {
               onClick={() => void run()}
             >
               <LogOut aria-hidden="true" data-icon-motion="forward" className="mt-0.5 size-4" />
-              {pending ? t.signOut.pendingMenu : t.signOut.action}
+              {t.signOut.action}
             </button>
           )}
+          <SignOutFailed failed={failed} />
         </div>
       </SheetContent>
     </Sheet>

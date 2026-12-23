@@ -7,7 +7,6 @@ import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { ruleGrant, ruleSource } from "@/shared/lib/role-rules";
 import { usePageTitle } from "@/shared/lib/use-page-title";
-import { cn } from "@/shared/lib/utils";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,12 +18,13 @@ import {
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { type RowAction, restoreRowFocus } from "@/shared/ui/data-table/row-actions";
-import { TableError, TableMessage } from "@/shared/ui/data-table/states";
+import { DataTableSkeleton, TableError, TableMessage } from "@/shared/ui/data-table/states";
+import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { putGrant, revokeGrant, sharingKey, sharingSummaryQueryOptions } from "../api/grants";
-import { ROLE_ICONS, SKELETON_ROWS } from "../constants";
+import { ROLE_ICONS } from "../constants";
 import { messages } from "../messages";
 import {
   explainSharingError,
@@ -72,8 +72,6 @@ export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
     mutationFn: ({ grant, role }: { grant: Grant; role: GrantedRole }) =>
       putGrant(owner, repo, { kind: grant.kind, subject: grant.subject, role }),
     onSuccess: (_, { grant, role }) => say(t.done.nowRole(grant, role)),
-    onError: (error, { grant }) =>
-      toast.error(t.done.roleFailed(grant, explainSharingError(error, language))),
     onSettled: refresh,
   });
   const onRole = (grant: Grant, role: GrantedRole) => {
@@ -115,8 +113,9 @@ export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
     }
     if (grant.role === "admin" && caller !== "creator") return [];
     return [
+      // One change at a time: the menus offer no other role until the last one is stored.
       ...givableRoles(caller)
-        .filter((role) => role !== grant.role)
+        .filter((role) => role !== grant.role && !change.isPending)
         .map(
           (role): RowAction<Grant> => ({
             id: `role-${role}`,
@@ -172,13 +171,25 @@ export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
         {announcement}
       </p>
 
+      <FormAlert
+        id="role-alert"
+        message={
+          change.isError
+            ? t.done.roleFailed(change.variables.grant, explainSharingError(change.error, language))
+            : undefined
+        }
+      />
       <GrantsBody summary={summary} shareAction={shareButton}>
         {(callerRole) => (
           <GrantsTable
             owner={owner}
             repo={repo}
             caller={callerRole}
-            busy={change.isPending ? grantKey(change.variables.grant) : undefined}
+            changing={
+              change.isPending
+                ? { key: grantKey(change.variables.grant), role: change.variables.role }
+                : undefined
+            }
             onRole={onRole}
             rowActions={rowActions}
             shareAction={shareButton}
@@ -288,11 +299,11 @@ function GrantsBody({
       </TableMessage>
     );
   }
-  if (summary.isError) {
+  if (summary.isLoadingError) {
     return (
       <TableError
-        message={explainSharingError(summary.error, language)}
-        onRetry={() => void summary.refetch()}
+        message={`${t.table.loadFailed} ${explainSharingError(summary.error, language)}`}
+        onRetry={summary.refetch}
       />
     );
   }
@@ -355,47 +366,29 @@ function GrantsSkeleton() {
       <p role="status" className="sr-only">
         {t.page.loading}
       </p>
-      <div aria-hidden="true">
-        <div className="mb-4 flex flex-wrap items-end gap-2">
-          <span className="flex w-full max-w-md flex-col gap-2">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-11 w-full fine:h-9" />
-          </span>
-          <Skeleton className="h-11 w-20 fine:h-8" />
-          <Skeleton className="h-11 w-20 fine:h-8" />
-        </div>
-        <div className="divide-y divide-rule rounded-lg border border-border">
-          <div className="flex gap-6 px-4 py-2.5">
-            <Skeleton className="h-4 w-12" />
-            <Skeleton className="h-4 w-12" />
-            <Skeleton className="h-4 w-12" />
-          </div>
-          {SKELETON_ROWS.map(([who, kind, role]) => (
-            <div key={who} className="flex items-center gap-6 px-4 py-3">
-              <span className="flex flex-1 items-center gap-2">
-                <Skeleton className="size-6 flex-none rounded-full" />
-                <Skeleton className={cn("h-4", who)} />
-              </span>
-              <Skeleton className={cn("h-5 rounded-full max-md:hidden", kind)} />
-              <Skeleton className={cn("h-9 rounded-md", role)} />
-            </div>
-          ))}
-        </div>
-      </div>
+      <DataTableSkeleton
+        columns={[
+          { id: "subject", header: t.table.who, shape: "avatar" },
+          { id: "kind", header: t.table.kind, shape: "pill" },
+          { id: "role", header: t.table.role, shape: "pill" },
+        ]}
+        filters={2}
+        rows={4}
+      />
     </div>
   );
 }
 
 /** The sharing page while its library loads (the route's `pendingComponent`). */
-export function SharingSkeleton() {
+export function SharingSkeleton({ owner, repo }: { owner: string; repo: string }) {
   const t = useMessages(messages);
   return (
     <Page aria-busy="true" className="pending-in">
       <PageHeader
         mark={<Skeleton className="size-9 rounded-md" />}
         title={t.page.title}
-        description={<Skeleton className="mt-1 h-4 w-80 max-w-full" />}
-        above={<Skeleton className="h-4 w-56" />}
+        description={t.page.description}
+        above={<SharingBreadcrumb owner={owner} repo={repo} libraryId={`/${owner}/${repo}`} />}
       />
       <GrantsSkeleton />
     </Page>

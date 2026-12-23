@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/button";
 import type { DataTableModel } from "@/shared/ui/data-table/use-data-table";
 import { Input } from "@/shared/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { FieldError } from "@/shared/ui/states/field-error";
 import { messages } from "../messages";
 import { parseRange, rangeParam } from "../model/access-log";
 
@@ -100,9 +101,9 @@ export function CustomDates<T extends RowData>({ model }: { model: DataTableMode
             </div>
           </div>
           {error ? (
-            <p id={errorId} role="alert" className="text-small text-destructive">
-              {error}
-            </p>
+            <div role="alert">
+              <FieldError id={errorId}>{error}</FieldError>
+            </div>
           ) : (
             <p id={`${id}-hint`} className="text-small text-muted-foreground">
               {t.rangeHint}

@@ -14,6 +14,8 @@ import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { SelectField } from "@/shared/ui/select-field";
+import { FieldError } from "@/shared/ui/states/field-error";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { addRoleRule, ruleLibrariesQueryOptions } from "../api/role-rules-query";
 import { RULE_CHANGE_KEYS, RULE_GRANTS } from "../constants";
 import {
@@ -73,14 +75,18 @@ function Body({
   useDialogBusy(pending);
   const scoped = isLibraryGrant(grant) && chosen;
 
+  const typedValue = (form: HTMLFormElement) =>
+    String(new FormData(form).get("rule-value") ?? "").trim();
+  const check = (value: string): Errors => ({
+    ...(!value && { value: t.valueMissing }),
+    ...(scoped && libraries.length === 0 && { libraries: t.librariesMissing }),
+  });
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const value = String(new FormData(event.currentTarget).get("rule-value") ?? "").trim();
-    const found: Errors = {
-      ...(!value && { value: t.valueMissing }),
-      ...(scoped && libraries.length === 0 && { libraries: t.librariesMissing }),
-    };
+    const value = typedValue(event.currentTarget);
+    const found = check(value);
     setErrors(found);
     setFailure(undefined);
     if (found.value) {
@@ -108,7 +114,11 @@ function Body({
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form
+      onSubmit={submit}
+      onInput={(e) => setErrors(standingErrors(errors, check(typedValue(e.currentTarget)), e))}
+      noValidate
+    >
       <DialogTitle>{t.title}</DialogTitle>
       <DialogDescription>{t.description}</DialogDescription>
       <div className="mt-5">
@@ -185,15 +195,13 @@ function Body({
                 if (ids.length > 0) setErrors(({ libraries: _, ...rest }) => rest);
               }}
             />
-            {errors.libraries && (
-              <p
-                id="rule-libraries-error"
-                role="alert"
-                className="mt-2 text-small font-medium text-destructive"
-              >
-                {errors.libraries}
-              </p>
-            )}
+            <div role="alert">
+              {errors.libraries && (
+                <FieldError id="rule-libraries-error" className="mt-2">
+                  {errors.libraries}
+                </FieldError>
+              )}
+            </div>
           </div>
         )}
       </div>

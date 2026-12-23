@@ -2,6 +2,7 @@ import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import { isBrandIcon } from "@/shared/ui/brand-marks";
+import { failureReason } from "@/shared/ui/states/failure";
 import { LINK_ERRORS } from "../constants";
 import { messages } from "../messages";
 import type { SignInProvider } from "./session";
@@ -62,7 +63,7 @@ export function explainProviderError(
   language: Language = currentLanguage(),
 ): LinkProblem {
   const t = messages[language].providers.errors;
-  if (!(error instanceof HttpError)) return { message: t.unreachable };
+  if (!(error instanceof HttpError)) return { message: failureReason(error, language) };
   switch (error.code) {
     case "provider_linked":
       return { message: t.alreadyLinked(name) };
@@ -78,7 +79,7 @@ export function explainProviderError(
       if (error.status === 401) {
         return { message: t.sessionEnded, link: { href: "/sign-in", label: t.signIn } };
       }
-      return { message: t.server(error.status) };
+      return { message: failureReason(error, language) };
   }
 }
 

@@ -167,6 +167,120 @@ describe("route errors", () => {
     expect(await screen.findByRole("heading", { name: "Libraries" })).toBeInTheDocument();
   });
 
+  it("asks for the session again from an unknown address", async () => {
+    let healthy = false;
+    mount("/nothing/here", () => (healthy ? json(signedIn) : json({ error: "internal" }, 500)));
+    expect(await screen.findByRole("alert")).toHaveTextContent("error 500");
+    healthy = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+  });
+
+  it("keeps the shell while the server is down, and leaves once a page's data says 401", async () => {
+    let answer = (url: string) =>
+      json(url.includes("/tokens?") ? { tokens: [], next_cursor: null, total: 0 } : signedIn);
+    const { client, router } = mount("/account", (url) => answer(url));
+    await screen.findByRole("heading", { name: "Account" });
+    answer = () => json({ error: "internal" }, 503);
+    await client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
+    await act(() => router.navigate({ to: "/" }));
+    expect(router.state.location.pathname).toBe("/");
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("error 503");
+    answer = (url) =>
+      url.endsWith("/session")
+        ? json(signedOut)
+        : json({ error: "not_authenticated", detail: "no session", fields: [] }, 401);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+  });
+
+  it("says in the user menu that signing out failed", async () => {
+    mount("/account", (url, init) =>
+      init?.method === "DELETE"
+        ? json({ error: "internal" }, 500)
+        : json(url.includes("/tokens?") ? { tokens: [], next_cursor: null, total: 0 } : signedIn),
+    );
+    await screen.findByRole("heading", { name: "Account" });
+    await userEvent.click(screen.getByRole("button", { name: /ada/ }));
+    const menu = await screen.findByRole("menu");
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
+    expect(await within(menu).findByRole("alert")).toHaveTextContent("Couldn't sign out.");
+  });
+
+  const page = (url: string) =>
+    json(
+      url.includes("/tokens?")
+        ? { tokens: [], next_cursor: null, total: 0 }
+        : url.includes("/libraries?")
+          ? { libraries: [], next_cursor: null, total: 0 }
+          : url.endsWith("/jobs/latest")
+            ? { jobs: [] }
+            : signedIn,
+    );
+
+  it("goes to sign-in once on a 401 while the cached session is fresh, and keeps the address", async () => {
+    let refused = 0;
+    const providers = [{ id: "github", name: "GitHub", kind: "github" }];
+    const { client, router } = mount("/?q=pay", (url) => {
+      // The cached answer: the session ends right after it.
+      if (url.endsWith("/session")) return json({ ...signedIn, providers });
+      if (url.includes("/libraries?")) refused++;
+      return json({ error: "not_authenticated", detail: "no session", fields: [] }, 401);
+    });
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(router.state.location.pathname).toBe("/sign-in");
+    expect(router.state.location.search).toEqual({ next: "/?q=pay" });
+    expect(refused).toBe(1);
+    expect(client.getQueryData(["session"])).toEqual({ state: "signed_out", providers });
+  });
+
+  it.each([
+    ["signed out", () => json(signedOut), "Sign in"],
+    ["a 401", () => json({ error: "not_authenticated" }, 401), "Sign in"],
+    ["setup required", () => json({ state: "setup_required" }), "Create the admin account"],
+  ])("opens the next page at once, and leaves when the check says %s", async (_, answer, title) => {
+    let reply: (response: Response) => void = () => {};
+    let asked = false;
+    const { client, router } = mount("/account", (url) => {
+      if (!url.endsWith("/session")) return page(url);
+      if (!asked) return json(signedIn);
+      return new Promise<Response>((done) => {
+        reply = done;
+      });
+    });
+    await screen.findByRole("heading", { name: "Account" });
+    asked = true;
+    await client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
+    await act(() => router.navigate({ to: "/" }));
+    expect(await screen.findByRole("heading", { name: "Libraries" })).toBeInTheDocument();
+    await act(async () => reply(answer()));
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+  });
+
+  it("stays signed out when a check asked before it answers later", async () => {
+    let reply: (response: Response) => void = () => {};
+    let slow = false;
+    const { client, router } = mount("/account", (url, init) => {
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      if (!url.endsWith("/session")) return page(url);
+      if (!slow) return json(signedIn);
+      return new Promise<Response>((done) => {
+        reply = done;
+      });
+    });
+    await screen.findByRole("heading", { name: "Account" });
+    slow = true;
+    void client.invalidateQueries({ queryKey: ["session"] });
+    await userEvent.click(screen.getByRole("button", { name: /ada/ }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    await act(async () => reply(json(signedIn)));
+    expect(client.getQueryData(["session"])).toMatchObject({ state: "signed_out" });
+    expect(router.state.location.pathname).toBe("/sign-in");
+  });
+
   it("sends a 401 from a page's own data to sign-in", async () => {
     const { router } = mount("/", (url) =>
       url.includes("/libraries?")

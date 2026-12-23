@@ -15,6 +15,7 @@ import { Button } from "./button";
 import { useReturnFocus } from "./dialog";
 import { FormAlert } from "./form-alert";
 import { messages } from "./messages";
+import { KeepWhileClosing } from "./states/keep-while-closing";
 
 /*
  * Confirmations (DESIGN.md, "Confirm with AlertDialog"). The typed confirmation follows the
@@ -118,11 +119,13 @@ function ConfirmShell({
         {...focus}
       >
         <form onSubmit={submit} noValidate>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {body}
-          <div className="mt-4">
-            <FormAlert id={alertId} message={error} link={errorLink} tone={errorTone} />
-          </div>
+          <KeepWhileClosing open={open}>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            {body}
+            <div className="mt-4">
+              <FormAlert id={alertId} message={error} link={errorLink} tone={errorTone} />
+            </div>
+          </KeepWhileClosing>
           <AlertDialogFooter className="mt-2">
             <AlertDialogCancel aria-disabled={pending || undefined}>
               {cancelLabel ?? c.cancel}
