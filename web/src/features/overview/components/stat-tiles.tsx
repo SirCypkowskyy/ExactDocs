@@ -8,6 +8,7 @@ import { formatNumber, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Meter } from "@/shared/ui/meter";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import {
   aiUsageQueryOptions,
   jobStatsQueryOptions,
@@ -31,7 +32,7 @@ function Tile({
 }: {
   label: string;
   /** The figure's query; none in the page's skeleton. */
-  query?: Pick<UseQueryResult, "data" | "isError" | "error" | "refetch">;
+  query?: Pick<UseQueryResult, "data" | "isError" | "isRefetchError" | "error" | "refetch">;
   figure?: ReactNode;
   children?: ReactNode;
 }) {
@@ -52,6 +53,7 @@ function Tile({
         <>
           <p className="text-figure">{figure}</p>
           <div className="text-small text-muted-foreground">{children}</div>
+          <OutOfDate query={query} />
         </>
       )}
     </li>

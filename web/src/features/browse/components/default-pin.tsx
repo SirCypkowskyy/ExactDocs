@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { HttpError } from "@/shared/lib/http";
 import { common, useMessages } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import { pinDefault, refreshDefault, unpinDefault } from "../api/default-pin";
 import { PIN_ACTION } from "../constants";
 import { messages } from "../messages";
@@ -24,7 +25,7 @@ type Texts = (typeof messages)["en"]["versions"];
 function explain(error: unknown, t: Texts): string {
   if (error instanceof HttpError && error.status === 404) return t.gone;
   if (error instanceof HttpError && error.status === 401) return t.signIn;
-  return t.changeFailed;
+  return `${t.changeFailed} ${failureReason(error)}`;
 }
 
 interface PinActionProps {

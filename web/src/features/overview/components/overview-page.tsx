@@ -11,6 +11,7 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { Meter } from "@/shared/ui/meter";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { jobStatsQueryOptions, spendHistoryQueryOptions, usageQueryOptions } from "../api/overview";
 import { JOB_STATES, STATE_COLOURS } from "../constants";
 import { overviewMessages } from "../messages";
@@ -57,6 +58,7 @@ function TopLibraries({ usage }: { usage: UseQueryResult<UsageStats> }) {
         {t.title}
       </h3>
       <div className="mt-4">
+        <OutOfDate query={usage} />
         {!groups ? (
           usage.isError ? (
             <BlockProblem message={m.charts.failed} error={usage.error} onRetry={usage.refetch} />
@@ -75,7 +77,7 @@ function TopLibraries({ usage }: { usage: UseQueryResult<UsageStats> }) {
         ) : (
           <ol
             aria-busy={usage.isPlaceholderData || undefined}
-            className={cn("grid gap-3", usage.isPlaceholderData && "opacity-60")}
+            className={cn("grid gap-3", usage.isPlaceholderData && "refreshing")}
           >
             {groups.map((g) => {
               const id = g.library ?? "";

@@ -331,7 +331,7 @@ describe("the leaderboard page", () => {
     renderPage();
     const old = await screen.findByRole("link", { name: /^1\. \/acme\/lib1, 300 reads/ });
     await userEvent.click(screen.getByRole("radio", { name: "Searches" }));
-    await waitFor(() => expect(old.closest("[aria-busy=true]")).toHaveClass("opacity-60"));
+    await waitFor(() => expect(old.closest("[aria-busy=true]")).toHaveClass("refreshing"));
     expect(old).toHaveAccessibleName(/300 reads/);
     expect(screen.getByRole("columnheader", { name: /Docs read/ })).toBeInTheDocument();
     await act(async () => give?.());
@@ -354,7 +354,10 @@ describe("the leaderboard page", () => {
     });
     expect(screen.getByRole("list", { name: "Top ten" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Ranks 11 and up" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Said once, over the top ten, although both blocks come from the same answer.
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /may be out of date.*server failed to answer/,
+    );
   });
 
   it("says why the board failed and loads it on another try", async () => {

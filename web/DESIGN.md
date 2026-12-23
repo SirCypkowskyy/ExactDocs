@@ -575,7 +575,7 @@ and the lamp on the one lit thing.
 | `Table` and its parts | `ui/table.tsx` | The shadcn table primitives on the tokens: headers `text-small` muted, rows on `rule` hairlines, figures tabular (`.num`, which DataTable's end-aligned cells get; not the whole table, as tabular figures widen this face's comma and full stop). `TableRowHeader` is a body cell that names its row (`<th scope="row">`), set like any cell. |
 | `DataTable` (v2) | `ui/data-table/` | Every list with many rows (Data tables below): `useDataTable`, `DataTable`, `DataTableToolbar`, `DataTablePagination`, row actions and the cell kit. `ui/data-table.tsx` is v1 ("Load more"), kept until the last page moves. |
 | `Skeleton` | `ui/skeleton.tsx` | A flat bar at the size of the value it stands for; no pulse. |
-| `LoadFailed`, `RetryButton`, `FieldError`, `failureReason`, `copyText` | `ui/states/` | The parts every failure is made of. `LoadFailed` is one part of a page that did not load: what failed, and Try again beside it. A table shows it over its rows when a refresh failed and the old rows stayed. `RetryButton` takes the query's `refetch` and is busy until it answers. `failureReason` says why a request failed: no answer, the API's own refusal, the server's error, or a bug in the page. `copyText` copies over plain HTTP too and says so when it cannot. |
+| `LoadFailed`, `OutOfDate`, `RetryButton`, `FieldError`, `failureReason`, `copyText` | `ui/states/` | The parts every failure is made of. `LoadFailed` is one part of a page that did not load: what failed, and Try again beside it. `OutOfDate` is the same line over data that stayed after a refresh failed; `DataTable` shows it by itself. `RetryButton` takes the query's `refetch` and is busy until it answers. `failureReason` says why a request failed: no answer, the API's own refusal, the server's error, or a bug in the page. `copyText` copies over plain HTTP too and says so when it cannot. |
 | `standingErrors`, `KeepWhileClosing` | `ui/states/` | On a form's `input` event, `standingErrors` drops the field errors that no longer hold and never adds one. `KeepWhileClosing` keeps a dialog's words while it fades out, after its target is cleared; `ConfirmDialog` has it built in. |
 | `Dialog`, `Sheet` | `ui/` | shadcn on these tokens. A dialog only for confirmations (as an `AlertDialog`), for showing a secret once, and for a page's Help tour. |
 | `PageHelp`, `HelpTopic` | `ui/page-help.tsx` | A page's Help tour (Help tours below). `PageHeader help={topic}` adds the Help button after the actions. |
@@ -869,11 +869,15 @@ at a time on a dimmed page, with a card saying what that part is for.
 - **Spinners:** only where no layout can stand in (a button, a tree row), through
   `useDelayedLoading`: after 500ms, then for at least 200ms.
 - **Refreshing:** what has loaded stays on screen, also when a refresh fails: test
-  `isLoadingError`, not `isError`.
+  `isLoadingError`, not `isError`, and put `OutOfDate` over it. While the next data loads, the old
+  gets the `refreshing` class: a dim that keeps muted text at 4.5:1, and after 500ms a line that
+  travels the top of the window.
 - **Results:** a toast for an outcome that happened off-screen or after a dialog closed; an inline
   status line when it belongs to a field or row.
 - **Errors:** inside the block that failed, one sentence on what failed and how to recover, and a
   Retry (`RetryButton`, `failureReason`). `FormAlert` for forms, `StatusScreen` for a whole page.
+  A form's error goes at the top of the form, except in library settings, where it sits right above
+  Save, because the top is off screen on phones and in the long AI form.
   A dialog whose form is being saved stays open (`useDialogBusy`).
 - **Empty:** `EmptyState` keeps the block's frame and says what to do next, with the action. A list
   that matches nothing names the search and filters and clears them in one click.

@@ -394,7 +394,10 @@ describe("the overview page", () => {
     expect(await screen.findByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
     vi.stubGlobal("fetch", async () => Response.json({ error: "unexpected" }, { status: 500 }));
     await act(() => queryClient.refetchQueries());
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Four tiles, three charts, the top libraries and what needs attention: each says it for itself.
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(9));
+    for (const alert of screen.getAllByRole("alert"))
+      expect(alert).toHaveTextContent(/may be out of date.*server failed to answer/);
     expect(screen.getByText("5 versions · 120 articles")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
   });

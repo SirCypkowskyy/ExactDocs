@@ -162,7 +162,11 @@ describe("the AI page when a request fails", () => {
     await screen.findByText("docs");
     for (const key of Object.keys(DATA)) server.on(key, () => failure());
     await refresh(client);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // The providers and roles, the embedding progress and the usage table each say so.
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(3);
+    for (const alert of alerts)
+      expect(alert).toHaveTextContent(/may be out of date.*server failed to answer/);
     expect(screen.getByRole("heading", { name: "corp" })).toBeInTheDocument();
     expect(screen.getByLabelText("Judge thinking")).toHaveValue("low");
     expect(screen.getByText("Space 1: e5")).toBeInTheDocument();

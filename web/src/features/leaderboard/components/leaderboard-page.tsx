@@ -15,6 +15,7 @@ import { useDataTable } from "@/shared/ui/data-table/use-data-table";
 import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { leaderboardQueryOptions, statsSettingsQueryOptions } from "../api/leaderboard";
 import { DEFAULTS, LEADERBOARD_TABLE, METRICS, PERIODS, SUBJECTS, TOP } from "../constants";
@@ -315,7 +316,7 @@ function TopTen({
     // While the next board loads the last one stays, dimmed, under its own metric and period.
     <div
       aria-busy={busy || undefined}
-      className={cn("transition-opacity duration-(--dur-fast)", busy && "opacity-60 delay-150")}
+      className={cn("transition-opacity duration-(--dur-fast)", busy && "refreshing delay-150")}
     >
       {shown.entries.length === 0 ? (
         <EmptyState
@@ -369,6 +370,7 @@ export function LeaderboardPage() {
           <PeopleUnknown error={settings.error} onRetry={settings.refetch} />
         )}
         {settings.data && <PeopleNotes peopleOn={peopleOn} board={board} shown={shown} />}
+        {shown && <OutOfDate query={query} />}
         <TopTen
           shown={shown}
           busy={query.isPlaceholderData}

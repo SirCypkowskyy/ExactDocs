@@ -21,6 +21,7 @@ import { StateBadge } from "@/shared/ui/data-table/cells";
 import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
+import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { checkProvider, embeddingProgressQueryOptions, setRoleThinking } from "../api/ai";
 import { messages } from "../messages";
 import {
@@ -75,6 +76,7 @@ function ProvidersSection() {
       title={t.providers.title}
       description={t.providers.description}
     >
+      <OutOfDate query={roles.isRefetchError ? roles : providers} />
       <div className="flex flex-col gap-4">
         {roles.data ? (
           <RoleList roles={roles.data} />
@@ -272,7 +274,7 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
           <ul
             className={cn(
               "row-in flex flex-col gap-1.5 border-t border-rule pt-3",
-              check.isPending && "opacity-60",
+              check.isPending && "refreshing",
             )}
           >
             {results.checks.map((c) => (
@@ -318,6 +320,7 @@ function EmbeddingSection() {
       title={t.embedding.title}
       description={t.embedding.description}
     >
+      <OutOfDate query={progress} />
       {progress.isPending ? (
         <CardSkeleton label={t.embedding.loading} />
       ) : progress.isLoadingError ? (

@@ -585,6 +585,29 @@ html:not(.theme-fade)::view-transition-new(root) {
   animation: fade-in var(--dur) var(--ease-out) 150ms backwards;
 }
 
+/* Loaded data while its successor loads. The dim keeps muted text at 4.5:1 or more, which is faint, so
+   a line also travels the top of the window once the wait is half a second. */
+.refreshing {
+  opacity: 0.88;
+}
+body:has(.refreshing)::after {
+  content: "";
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 50;
+  width: 33.4%;
+  height: 2px;
+  background: var(--route);
+  pointer-events: none;
+  animation: sweep 1.4s cubic-bezier(0.4, 0, 0.2, 1) 500ms infinite backwards;
+}
+:root[data-reduce-motion] body:has(.refreshing)::after {
+  width: 100%;
+  animation:
+    fade-in var(--dur) var(--ease-out) 500ms backwards,
+    breathe 1.2s ease-in-out 680ms infinite;
+}
+
 @keyframes rise {
   from {
     opacity: 0;

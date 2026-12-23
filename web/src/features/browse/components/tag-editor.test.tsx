@@ -196,6 +196,15 @@ describe("TagEditor", () => {
     expect(screen.getByRole("button", { name: "Add tag" })).toHaveFocus();
   });
 
+  it("says why the tags could not be saved when the server fails", async () => {
+    serve(() => Response.json({ error: "internal", detail: "x", fields: [] }, { status: 500 }));
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Remove tag onboarding" }));
+    expect(
+      await screen.findByText(/^The tags could not be saved. The server failed to answer/),
+    ).toBeInTheDocument();
+  });
+
   it("returns focus to Add tag when the field is cancelled", async () => {
     serve();
     mount();
