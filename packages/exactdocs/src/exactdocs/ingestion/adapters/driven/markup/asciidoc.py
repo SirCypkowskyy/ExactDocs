@@ -36,13 +36,10 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.ingestion.adapters.driven._markup import (
-    Repeats,
-    include_path,
-    markup_problem,
-    repository_path,
-)
-from exactdocs.ingestion.adapters.driven.markdown_writer import (
+from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
+from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
+from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     code_span,
     dedented,
     escape,
@@ -114,7 +111,7 @@ from exactdocs.ingestion.constants._asciidoc import (
     _XREF_PLACEHOLDER,
     ASCIIDOC_SUFFIXES,
 )
-from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
+from exactdocs.ingestion.constants._markup import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused
 from exactdocs.ingestion.ports.driven import IncludedFiles
 

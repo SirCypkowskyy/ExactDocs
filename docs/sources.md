@@ -81,10 +81,13 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
     - Plan shows a changed one as an update of the library, and it queues no job.
     - Left out, the README (or `context7.json`) still names and describes the library.
 - Supported formats: Markdown (`.md`, `.mdx`), reStructuredText (`.rst`, the Sphinx source
-  of `doc/build/` or `docs/`) and AsciiDoc (`.adoc`, `.asciidoc`: Keycloak's `docs/guides`,
-  Spring, Hibernate, Quarkus).
+  of `doc/build/` or `docs/`), AsciiDoc (`.adoc`, `.asciidoc`: Keycloak's `docs/guides`,
+  Spring, Hibernate, Quarkus) and DocBook XML (`.sgml`: PostgreSQL's `doc/src/sgml`).
     - A `.txt` file is read as reStructuredText, but only when an `include_paths` entry names
-      `.txt` (`doc/**/*.txt`), so a folder never brings in `requirements.txt`.
+      `.txt` (`doc/**/*.txt`), so a folder never brings in `requirements.txt`. Likewise an `.xml`
+      file is read as DocBook only when an entry names `.xml` (`docs/**/*.xml`), so a folder never
+      brings in `pom.xml`; an `.xml` or `.sgml` file whose root element is not DocBook's is
+      skipped, and the job says which element it found.
     - Upgrading docutils leaves stored articles unchanged. The next import that reads a
       reStructuredText file converts it again and builds fresh chunks because the article key
       includes the docutils version. This also applies to selected `.txt` files.
@@ -97,6 +100,19 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       `document-attributes.adoc`) are substituted for `{name}`; one the repository does not define
       stays as written. `ifdef` / `ifndef` / `ifeval` are evaluated on them. Nothing is run:
       Asciidoctor extensions and attributes set by a build (`-a name=value`) are not known.
+    - DocBook: each file is its own article, its titled sections (`chapter`, `sect1`...,
+      `refentry`, `refsect1`...) the outline and the chunk boundaries. The entities its own
+      DOCTYPE declares and HTML's character entities (`&mdash;`) are expanded; any other entity
+      stays as written and is named in a `markup` problem. That covers PostgreSQL's `SYSTEM`
+      file entities and an entity a chapter uses but the book's DOCTYPE declares (`&zwsp;`,
+      `&version;`). Nothing is fetched, and XInclude is not followed. A cross reference to
+      another file shows its target's `id`. SGML that is not XML (PostgreSQL 10 and older) is
+      imported as plain text with a `markup` problem, and so is a file whose elements nest more
+      than 32 deep or whose Markdown would pass 4 MiB. The titles that entities and cross
+      references repeat share one 2 MiB budget; past it a cross reference is not linked.
+    - On upgrade to the release that reads DocBook, a library with no paths, or with paths that
+      already cover `.sgml` files, gets those files as articles at its next import; until then
+      they were not imported. `.xml` files arrive only once a path names `.xml`.
 - `chunking` takes the fields of the library settings' `chunking` as a whole set: what it
   leaves out takes its default, `split_level` 3 and `max_chars` 4,000 since #381 (6 and no bound
   before).

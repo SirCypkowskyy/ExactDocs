@@ -39,20 +39,17 @@ from docutils.core import publish_doctree
 from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
 
-from exactdocs.ingestion.adapters.driven._markup import (
-    Repeats,
-    include_path,
-    markup_problem,
-    repository_path,
-)
-from exactdocs.ingestion.adapters.driven._markup._excerpts import (
+from exactdocs.ingestion.adapters.driven.markup._excerpts import (
     clip,
     dedent_by,
     named_lines,
     python_object,
 )
-from exactdocs.ingestion.adapters.driven._markup._reader import LimitedReader
-from exactdocs.ingestion.adapters.driven.markdown_writer import (
+from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
+from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
+from exactdocs.ingestion.adapters.driven.markup._reader import LimitedReader
+from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     code_span,
     dedented,
     escape,
@@ -64,7 +61,7 @@ from exactdocs.ingestion.adapters.driven.markdown_writer import (
     table_row,
     wrapped,
 )
-from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
+from exactdocs.ingestion.constants._markup import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.constants._restructuredtext import (
     _ADMONITION_TITLES,
     _ADMONITIONS,

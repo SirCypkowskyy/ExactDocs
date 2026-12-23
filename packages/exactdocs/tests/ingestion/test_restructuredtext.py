@@ -8,7 +8,7 @@ import pytest
 from markdown_it import MarkdownIt
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
-from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
+from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH
 from exactdocs.ingestion.models import (
     ConvertedArticle,
@@ -16,7 +16,7 @@ from exactdocs.ingestion.models import (
     PathSelection,
     converted_article,
     converted_key,
-    is_restructuredtext,
+    needs_conversion,
 )
 
 SPHINX = Path(__file__).parents[1] / "fixtures" / "sphinx-docs"
@@ -608,9 +608,9 @@ def test_rst_files_are_articles_and_txt_only_when_named(
 
 
 def test_restructuredtext_paths() -> None:
-    assert is_restructuredtext("a/b.rst")
-    assert is_restructuredtext("a/B.TXT")
-    assert not is_restructuredtext("a/b.md")
+    assert needs_conversion("a/b.rst")
+    assert needs_conversion("a/B.TXT")
+    assert not needs_conversion("a/b.md")
 
 
 def test_the_key_changes_with_every_input() -> None:

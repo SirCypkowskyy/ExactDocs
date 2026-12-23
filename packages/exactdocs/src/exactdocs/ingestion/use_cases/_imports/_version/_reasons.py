@@ -1,9 +1,7 @@
 """Why an import left a file out, in words for users: an image too large, a markup not converted."""
 
-from typing import Literal
-
+from exactdocs.ingestion.constants._markup import _MARKUP_NAMES
 from exactdocs.ingestion.errors import FilesOverBudgetError, RepositoryTooLargeError
-from exactdocs.ingestion.models import is_restructuredtext
 
 
 def too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
@@ -21,13 +19,13 @@ def too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     return f"over the fetch limit {error.setting}"
 
 
-def markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
+def markup_name(path: str) -> str:
     """Name an article's markup in words for users.
 
     Args:
-        path: The article's repository path.
+        path: The article's repository path, with a converted suffix.
 
     Returns:
-        ``reStructuredText`` or ``AsciiDoc``.
+        The name ``_MARKUP_NAMES`` gives the file's suffix.
     """
-    return "reStructuredText" if is_restructuredtext(path) else "AsciiDoc"
+    return _MARKUP_NAMES[path.lower().rpartition(".")[2]]

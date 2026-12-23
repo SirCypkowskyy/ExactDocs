@@ -65,9 +65,10 @@ def import_job(
     ``checkpoints`` makes the import's steps durable (one per ``limits.batch_files`` files parsed
     and chunked); without it an interrupted import starts over. ``extras.guidance`` says which
     libraries keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read
-    with ``extras.files``; without both none do. ``markup`` writes reStructuredText and AsciiDoc
-    articles as Markdown and summarizes the root README (#887). ``extras.logos`` keeps the
-    default version's logo (#504), read with ``extras.files``; without both none is looked for.
+    with ``extras.files``; without both none do. ``markup`` writes reStructuredText, AsciiDoc
+    and DocBook articles as Markdown and summarizes the root README (#887). ``extras.logos``
+    keeps the default version's logo (#504), read with ``extras.files``; without both none is
+    looked for.
 
     Args:
         gateway: Fetches a commit's files.

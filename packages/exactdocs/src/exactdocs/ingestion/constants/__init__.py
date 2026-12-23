@@ -70,6 +70,7 @@ from exactdocs.ingestion.constants._jobs import (
     WORKFLOW,
 )
 from exactdocs.ingestion.constants._known_hosts import PINNED
+from exactdocs.ingestion.constants._markup import CONVERTED_SUFFIXES
 from exactdocs.ingestion.constants._mcp import (
     DEFAULT_MCP_IMPORT_HOSTS,
     MAX_ANSWER_ERROR,
@@ -80,7 +81,6 @@ from exactdocs.ingestion.constants._models import (
     ARTICLE_SUFFIXES,
     CONTEXT7_FILE,
     CONTEXT7_MAX_BYTES,
-    CONVERTED_SUFFIXES,
     DEFAULT_GRACE_SECONDS,
     GLOB_CHARS,
     INSTRUCTION_FILE_NAMES,

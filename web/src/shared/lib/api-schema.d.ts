@@ -2418,8 +2418,8 @@ export interface components {
             readonly ref?: string | null;
             /**
              * Include Paths
-             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`
-             *     file (`.txt` only when a path names it).
+             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/
+             *     `.sgml` file (`.txt` and `.xml` only when a path names them).
              */
             readonly include_paths?: readonly string[];
             /**
@@ -2445,7 +2445,7 @@ export interface components {
             /**
              * Context7 Paths
              * @description Without paths, take those of the repository's root `context7.json` (null or true); false:
-             *     no paths mean every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc` file.
+             *     no paths mean every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/`.sgml` file.
              */
             readonly context7_paths?: boolean | null;
         };
@@ -5165,8 +5165,8 @@ export interface components {
         readonly LibrarySettingsIn: {
             /**
              * Include Paths
-             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`
-             *     file (`.txt` only when a path names it).
+             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/
+             *     `.sgml` file (`.txt` and `.xml` only when a path names them).
              */
             readonly include_paths?: readonly string[];
             /**
@@ -5876,8 +5876,8 @@ export interface components {
             readonly ref?: string | null;
             /**
              * Include Paths
-             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`
-             *     file (`.txt` only when a path names it).
+             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/
+             *     `.sgml` file (`.txt` and `.xml` only when a path names them).
              */
             readonly include_paths?: readonly string[];
             /**
@@ -7110,9 +7110,9 @@ export interface components {
             readonly refs: readonly string[];
             /**
              * Include Paths
-             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`
-             *     file (the repository's `context7.json` does not fill in a managed empty list). Left out: not
-             *     managed.
+             * @description Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/
+             *     `.sgml` file (the repository's `context7.json` does not fill in a managed empty list). Left
+             *     out: not managed.
              */
             readonly include_paths?: readonly string[] | null;
             /**

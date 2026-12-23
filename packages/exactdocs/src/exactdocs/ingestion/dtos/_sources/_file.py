@@ -54,9 +54,9 @@ class SourceLibrary(Dto):
     is created.
     """
     include_paths: list[str] | None = Field(default=None)
-    """Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`
-    file (the repository's `context7.json` does not fill in a managed empty list). Left out: not
-    managed.
+    """Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/
+    `.sgml` file (the repository's `context7.json` does not fill in a managed empty list). Left
+    out: not managed.
     """
     exclude_paths: list[str] | None = Field(default=None)
     """Folders, files or globs to leave out; they win. Left out: not managed."""

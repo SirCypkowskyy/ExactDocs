@@ -4,13 +4,10 @@ from collections import UserDict
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven._markup import (
-    include_path,
-    markup_problem,
-    repository_path,
-)
 from exactdocs.ingestion.adapters.driven.markdown_chunker import _anchor
-from exactdocs.ingestion.adapters.driven.markdown_writer import slug
+from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
+from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import slug
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_MARKUP_REASON
 from exactdocs.ingestion.models import IncludeRefused
 

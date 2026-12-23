@@ -6,8 +6,8 @@ from textwrap import dedent
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
+from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.constants import (
     ARTICLE_SUFFIXES,
     ASCIIDOC_SUFFIXES,

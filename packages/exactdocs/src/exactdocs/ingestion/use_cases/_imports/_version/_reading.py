@@ -7,6 +7,7 @@ from pathlib import Path
 from exactdocs.ingestion.constants._use_cases import _CASE_CLASH
 from exactdocs.ingestion.errors import ImportTooLargeError
 from exactdocs.ingestion.models import (
+    NotThisMarkup,
     ParsedArticle,
     ProblemCode,
     converted_article,
@@ -109,6 +110,9 @@ class BatchReader:
             used += files.used
             if used > self.max_import_bytes:
                 raise ImportTooLargeError(self.max_import_bytes)
+            if isinstance(converted, NotThisMarkup):
+                result.append(Skip(code=ProblemCode.UNPARSABLE, reason=converted.reason))
+                continue
             key = converted_key(path, text, files.read_files, converter.version)
             result.append((path, key, converted_article(path, converted)))
         return result, used

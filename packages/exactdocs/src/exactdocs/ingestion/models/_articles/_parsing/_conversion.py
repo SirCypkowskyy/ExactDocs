@@ -4,7 +4,7 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from exactdocs.ingestion.constants import CONVERTED_SUFFIXES, RESTRUCTUREDTEXT_SUFFIXES
+from exactdocs.ingestion.constants import CONVERTED_SUFFIXES
 from exactdocs.ingestion.models._articles._parsing._article import (
     ParsedArticle,
     article_title,
@@ -14,7 +14,7 @@ from exactdocs.ingestion.models._articles._parsing._images import image_paths
 
 
 def needs_conversion(path: str) -> bool:
-    """Tell whether an article is in another markup (reStructuredText, AsciiDoc), not Markdown.
+    """Tell whether an article is in another markup (reST, AsciiDoc, DocBook), not Markdown.
 
     Args:
         path: The article's repository path.
@@ -23,18 +23,6 @@ def needs_conversion(path: str) -> bool:
         True when a ``MarkupConverter`` writes it as Markdown first.
     """
     return path.lower().endswith(CONVERTED_SUFFIXES)
-
-
-def is_restructuredtext(path: str) -> bool:
-    """Tell whether an article is reStructuredText (``.rst``, ``.txt``), not Markdown.
-
-    Args:
-        path: The article's repository path.
-
-    Returns:
-        True for a reStructuredText article.
-    """
-    return path.lower().endswith(RESTRUCTUREDTEXT_SUFFIXES)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -55,8 +43,20 @@ class ConvertedArticle:
     """What was not converted (unknown directives and roles, unread includes); imported anyway."""
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotThisMarkup:
+    """A file with a converter's suffix that is not in its markup (``pom.xml`` is no DocBook)."""
+
+    reason: str
+    """Why, in words for users (``not DocBook: root element <project>``); the file is skipped."""
+
+
+type Conversion = ConvertedArticle | NotThisMarkup
+"""What a ``MarkupConverter`` gives for one file: its Markdown, or why it is not in that markup."""
+
+
 def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
-    """Make the article of a converted file (reStructuredText, AsciiDoc): its title is its first H1.
+    """Make the article of a converted file (another markup): its title is its first H1.
 
     It has no front matter, tags or description; its problems are the conversion's.
 

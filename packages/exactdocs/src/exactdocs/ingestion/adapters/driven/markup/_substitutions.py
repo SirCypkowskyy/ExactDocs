@@ -4,7 +4,7 @@ from docutils import nodes
 from docutils.transforms import Transform
 from docutils.transforms.references import Substitutions
 
-from exactdocs.ingestion.adapters.driven._markup._repeats import Repeats
+from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
 from exactdocs.ingestion.constants._restructuredtext import _CONTEXT_SETTING, _SUBSTITUTION_COST
 
 

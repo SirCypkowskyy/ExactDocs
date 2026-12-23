@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused, ReadmeSummary
+from exactdocs.ingestion.models import Conversion, IncludeRefused, ReadmeSummary
 
 
 class IncludedFiles(Protocol):
@@ -24,7 +24,7 @@ class IncludedFiles(Protocol):
 
 
 class MarkupConverter(Protocol):
-    """Writes an article in another markup (reStructuredText, AsciiDoc) as Markdown to chunk."""
+    """Writes an article in another markup (reST, AsciiDoc, DocBook) as Markdown to chunk."""
 
     @property
     def version(self) -> str:
@@ -36,7 +36,7 @@ class MarkupConverter(Protocol):
         """The file suffixes (lowercase) of the articles it converts."""
         ...
 
-    def convert(self, path: str, source: str, files: IncludedFiles) -> ConvertedArticle:
+    def convert(self, path: str, source: str, files: IncludedFiles) -> Conversion:
         """Convert one file; never raises for what the file holds (a problem says what was lost).
 
         CPU-bound and synchronous: the import use case calls it through ``asyncio.to_thread``.
@@ -47,7 +47,7 @@ class MarkupConverter(Protocol):
             files: Reads the files its includes name.
 
         Returns:
-            The Markdown body and the problems.
+            The Markdown body and the problems, or why the file is not in this markup (skipped).
         """
         ...
 

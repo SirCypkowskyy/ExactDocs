@@ -945,7 +945,7 @@
     "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py]": 0.005357837000019572,
     "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py]": 0.006065095000053589,
     "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driven/postgres.py]": 0.0019147639999914645,
-    "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py]": 0.01783941900004038,
+    "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driven/markup/restructuredtext.py]": 0.01783941900004038,
     "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py]": 0.008651289000056295,
     "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driving/__init__.py]": 0.0014629350000632257,
     "packages/exactdocs/tests/architecture/test_no_duplicate_definitions.py::test_no_duplicate_definitions[exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py]": 0.007597851000014089,

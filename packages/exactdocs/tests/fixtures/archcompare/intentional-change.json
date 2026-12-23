@@ -1,19 +1,12 @@
 {
-  "reason": "The spend ledger's scope kinds are one SpendScope enum (#916): the scope of ScopeUsageOut (a plain string before), the scope of SpendHistoryOut and the scope parameter of the spend history endpoint refer to a new SpendScope component instead of an inline string or enum. Its values, their order, the default (instance) and the validation errors do not change; only ScopeUsageOut.scope narrows from any string to the four values it always held.",
+  "reason": "DocBook XML articles are imported (#753): the descriptions of the include_paths fields, and of context7_paths, now name the .sgml suffix among the files an empty list imports, and say that .xml files, like .txt files, are read only when a path names them. Only these description texts change; no field, type, default or validation does.",
   "fields": [
-    "openapi.components.schemas.ScopeUsageOut.properties.scope.$ref",
-    "openapi.components.schemas.ScopeUsageOut.properties.scope.title",
-    "openapi.components.schemas.ScopeUsageOut.properties.scope.type",
-    "openapi.components.schemas.SpendHistoryOut.properties.scope.$ref",
-    "openapi.components.schemas.SpendHistoryOut.properties.scope.enum",
-    "openapi.components.schemas.SpendHistoryOut.properties.scope.title",
-    "openapi.components.schemas.SpendHistoryOut.properties.scope.type",
-    "openapi.components.schemas.SpendScope",
-    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.$ref",
-    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.enum",
-    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.title",
-    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.type",
+    "openapi.components.schemas.AddLibraryCommand.properties.context7_paths.description",
+    "openapi.components.schemas.AddLibraryCommand.properties.include_paths.description",
+    "openapi.components.schemas.LibrarySettingsIn.properties.include_paths.description",
+    "openapi.components.schemas.PreviewRepositoryCommand.properties.include_paths.description",
+    "openapi.components.schemas.SourceLibrary.properties.include_paths.description",
     "openapi_bytes"
   ],
-  "sha256": "e56ad32393f5f5273462960d334e8e3743330f6e2910d759d7b7ec276e6280fd"
+  "sha256": "700fe5ec4c3e89be7d28cdbd34e36e24bd844a7662317038366ca7b02e909406"
 }

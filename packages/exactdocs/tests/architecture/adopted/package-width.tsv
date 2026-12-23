@@ -2,7 +2,6 @@ packages/exactdocs-kernel/src/exactdocs_kernel/__init__.py	package-width	modules
 packages/exactdocs/src/exactdocs/bootstrap/__init__.py	package-width	modules	52
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	10
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	package-width	modules	2
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/__init__.py	package-width	modules	1
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	31
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	9
