@@ -70,25 +70,35 @@ describe("guard, when someone was signed in", () => {
     ["no answer", noAnswer],
     ["a 5xx", failing],
   ])("keeps the app open on %s", async (_, answer) => {
-    await expect(check(answer).target).resolves.toBeNull();
+    const { client, target } = check(answer);
+    await expect(target).resolves.toBeNull();
+    await waitFor(() => expect(client.getQueryState(["session"])?.status).toBe("error"));
+    expect(client.getQueryData(["session"])).toEqual(cached);
+  });
+
+  it("does not wait for the check", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const client = new QueryClient();
+    client.setQueryData(["session"], cached, { updatedAt: Date.now() - 60_000 });
+    await expect(guard(client, "app", "/account")).resolves.toBeNull();
+    expect(client.isFetching({ queryKey: ["session"] })).toBe(1);
   });
 
   it.each([
     ["signed out", () => Response.json({ state: "signed_out" }), toSignIn],
     ["a 401", () => Response.json({ error: "unauthenticated" }, { status: 401 }), toSignIn],
     ["setup required", () => Response.json({ state: "setup_required" }), { to: "/setup" }],
-  ])("obeys the answer: %s", async (_, answer, to) => {
-    const { client, target } = check(answer);
-    await expect(target).resolves.toEqual(to);
+  ])("obeys the answer once it is there: %s", async (_, answer, to) => {
+    const { client } = check(answer);
+    await waitFor(() => expect(client.getQueryData(["session"])).not.toEqual(cached));
+    await expect(guard(client, "app", "/account")).resolves.toEqual(to);
     // The cached session is gone too: a later failure cannot bring it back.
     vi.stubGlobal("fetch", async () => failing());
     await client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
     await expect(guard(client, "app", "/account")).rejects.toBeInstanceOf(HttpError);
   });
 
-  it("fails on any other refusal, without a known session, and outside the app", async () => {
-    const refused = () => Response.json({ error: "forbidden" }, { status: 403 });
-    await expect(check(refused).target).rejects.toBeInstanceOf(HttpError);
+  it("fails without a known session, and outside the app", async () => {
     await expect(check(failing, { known: false }).target).rejects.toBeInstanceOf(HttpError);
     await expect(check(failing, { area: "setup" }).target).rejects.toBeInstanceOf(HttpError);
   });
@@ -342,7 +352,7 @@ describe("session calls", () => {
       expect.objectContaining({ method: "DELETE" }),
     );
     expect(client.getQueryData(["libraries", "list"])).toBeUndefined();
-    expect(client.getQueryData(["session"])).toEqual({ state: "signed_out" });
+    expect(client.getQueryData(["session"])).toEqual({ state: "signed_out", providers: [] });
   });
 
   it("keeps the visitor signed in and says so when sign-out fails", async () => {

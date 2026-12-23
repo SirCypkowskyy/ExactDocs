@@ -23,6 +23,20 @@ export function fetchSession(queryClient: QueryClient) {
   return queryClient.fetchQuery({ ...sessionQueryOptions(), staleTime: 5_000 });
 }
 
+/**
+ * Records what a request other than the check said about the session. A check asked before it may
+ * still be on its way: its older answer must not win. These requests do not name the providers.
+ */
+async function recordSession(queryClient: QueryClient, state: SessionState) {
+  await queryClient.cancelQueries({ queryKey: sessionKey });
+  const providers = queryClient.getQueryData<SessionState>(sessionKey)?.providers ?? [];
+  queryClient.setQueryData<SessionState>(sessionKey, { ...state, providers });
+}
+
+/** The server refused a request for want of a session (a 401). */
+export const expireSession = (queryClient: QueryClient) =>
+  recordSession(queryClient, { state: "signed_out" });
+
 /** Nothing fetched for one account may outlive it: sign-in, sign-out and expiry all clear it. */
 function forgetAccountData(queryClient: QueryClient) {
   queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
@@ -31,7 +45,7 @@ function forgetAccountData(queryClient: QueryClient) {
 export async function signIn(queryClient: QueryClient, credentials: Credentials) {
   const state = await sendJson<SessionState>("POST", "/v1/session", credentials);
   forgetAccountData(queryClient);
-  queryClient.setQueryData(sessionKey, state);
+  await recordSession(queryClient, state);
   return state;
 }
 
@@ -57,7 +71,7 @@ export function externalSignInHref(provider: string, next?: string) {
 export async function signOut(queryClient: QueryClient) {
   await sendJson<void>("DELETE", "/v1/session");
   forgetAccountData(queryClient);
-  queryClient.setQueryData<SessionState>(sessionKey, { state: "signed_out" });
+  await expireSession(queryClient);
 }
 
 /**
