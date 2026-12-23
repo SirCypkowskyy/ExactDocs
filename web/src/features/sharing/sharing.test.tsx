@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NetworkError } from "@/shared/lib/async/network-error";
@@ -290,7 +290,11 @@ describe("sharing page", () => {
     expect(role("bob")).toHaveValue("viewer");
     expect(role("bob")).toHaveAttribute("aria-busy", "true");
     // One change at a time, in the row's menu too.
-    expect(role("dave")).toBeDisabled();
+    expect(role("dave")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(role("dave"), { target: { value: "admin" } });
+    expect(role("dave")).toHaveValue("viewer");
+    // The one just changed keeps the keyboard's focus.
+    expect(role("bob")).toHaveFocus();
     await userEvent.click(row("dave").getByRole("button", { name: "More actions for dave" }));
     expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Remove…"]);
     await userEvent.keyboard("{Escape}");
@@ -300,7 +304,7 @@ describe("sharing page", () => {
     expect(document.getElementById("role-alert")).toHaveTextContent(
       "Couldn't change the role of bob. The server failed to answer (error 500).",
     );
-    expect(role("dave")).toBeEnabled();
+    expect(role("dave")).not.toHaveAttribute("aria-disabled");
   });
 
   it("keeps the table when a refresh fails", async () => {

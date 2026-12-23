@@ -4,6 +4,7 @@ import { createContext, type ReactNode, use, useMemo } from "react";
 import { select } from "@/shared/config/recipes";
 import { useDelayedLoading } from "@/shared/lib/async/use-delayed-loading";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Person } from "@/shared/ui/data-table/cells";
 import { DataTable } from "@/shared/ui/data-table/data-table";
@@ -89,10 +90,14 @@ function RoleCell({ grant }: { grant: Grant }) {
       <select
         aria-label={t.table.roleOf(grant.subject)}
         value={pending ?? grant.role}
-        disabled={changing !== undefined}
+        // Not `disabled`: that would drop the keyboard's focus. `onRole` ignores a change meanwhile.
+        aria-disabled={changing !== undefined || undefined}
         aria-busy={pending !== undefined || undefined}
         onChange={(e) => onRole(grant, e.target.value as GrantedRole)}
-        className={select}
+        className={cn(
+          select,
+          "aria-disabled:pointer-events-none aria-disabled:bg-muted aria-disabled:text-muted-foreground",
+        )}
       >
         {givableRoles(caller).map((role) => (
           <option key={role} value={role}>

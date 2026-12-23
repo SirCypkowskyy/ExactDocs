@@ -66,7 +66,7 @@ function AlertDialogDescription({
   return (
     <A.Description
       data-slot="alert-dialog-description"
-      className={cn("mt-2 text-body text-muted-foreground", className)}
+      className={cn("mt-2 text-body text-muted-foreground [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );

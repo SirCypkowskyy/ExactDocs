@@ -9,8 +9,9 @@ import type { Account, Credentials, SessionState } from "../model/session";
 export const sessionQueryOptions = () =>
   queryOptions({
     queryKey: sessionKey,
-    queryFn: ({ signal }) =>
-      getJson<SessionState>("/v1/session", { signal }).catch((error: unknown): SessionState => {
+    // No abort signal: with it, a component that unmounts would cancel the check a guard waits for.
+    queryFn: () =>
+      getJson<SessionState>("/v1/session").catch((error: unknown): SessionState => {
         // A 401 (from a proxy in front of the server) is an answer: it replaces a cached session.
         if (error instanceof HttpError && error.status === 401) return { state: "signed_out" };
         throw error;

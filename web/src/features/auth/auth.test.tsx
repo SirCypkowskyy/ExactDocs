@@ -98,6 +98,27 @@ describe("guard, when someone was signed in", () => {
     await expect(guard(client, "app", "/account")).rejects.toBeInstanceOf(HttpError);
   });
 
+  it("still gets its answer when a component that reads the session unmounts meanwhile", async () => {
+    let reply: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      (_: string, init?: RequestInit) =>
+        new Promise<Response>((done, refuse) => {
+          reply = done;
+          init?.signal?.addEventListener("abort", () => refuse(init.signal?.reason));
+        }),
+    );
+    const client = new QueryClient();
+    const target = guard(client, "app", "/account");
+    render(
+      <QueryClientProvider client={client}>
+        <SignOutButton onSignedOut={vi.fn()} />
+      </QueryClientProvider>,
+    ).unmount();
+    reply(Response.json({ state: "setup_required" }));
+    await expect(target).resolves.toEqual({ to: "/setup" });
+  });
+
   it("fails without a known session, and outside the app", async () => {
     await expect(check(failing, { known: false }).target).rejects.toBeInstanceOf(HttpError);
     await expect(check(failing, { area: "setup" }).target).rejects.toBeInstanceOf(HttpError);

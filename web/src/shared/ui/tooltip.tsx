@@ -57,7 +57,7 @@ export function Tooltip({
           sideOffset={6}
           collisionPadding={8}
           className={cn(
-            "z-60 flex max-w-64 origin-(--radix-tooltip-content-transform-origin) items-center gap-2 rounded-sm bg-tip px-2 py-1 text-small font-medium text-tip-foreground shadow-float select-none",
+            "z-60 flex max-w-64 origin-(--radix-tooltip-content-transform-origin) items-center gap-2 rounded-sm bg-tip px-2 py-1 text-small font-medium text-tip-foreground shadow-float select-none [overflow-wrap:anywhere]",
             "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:duration-(--dur-tip) data-[state=delayed-open]:ease-(--ease-out) motion-safe:data-[state=delayed-open]:zoom-in-[0.96]",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-(--dur-exit)",
           )}

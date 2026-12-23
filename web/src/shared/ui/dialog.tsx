@@ -45,7 +45,10 @@ export const DialogDescription = ({
   className,
   ...p
 }: React.ComponentProps<typeof Dialog.Description>) => (
-  <Dialog.Description className={cn("mt-2 text-body text-muted-foreground", className)} {...p} />
+  <Dialog.Description
+    className={cn("mt-2 text-body text-muted-foreground [overflow-wrap:anywhere]", className)}
+    {...p}
+  />
 );
 
 type AutoFocusHandlers = Pick<
@@ -101,14 +104,17 @@ export const ConfirmTitle = ({
   className,
   ...p
 }: React.ComponentProps<typeof AlertDialog.Title>) => (
-  <AlertDialog.Title className={cn("text-title font-semibold tracking-tight", className)} {...p} />
+  <AlertDialog.Title
+    className={cn("text-title font-semibold tracking-tight [overflow-wrap:anywhere]", className)}
+    {...p}
+  />
 );
 export const ConfirmDescription = ({
   className,
   ...p
 }: React.ComponentProps<typeof AlertDialog.Description>) => (
   <AlertDialog.Description
-    className={cn("mt-2 text-body text-muted-foreground", className)}
+    className={cn("mt-2 text-body text-muted-foreground [overflow-wrap:anywhere]", className)}
     {...p}
   />
 );
