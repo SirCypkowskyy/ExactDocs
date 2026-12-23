@@ -8,6 +8,10 @@
       more accurate than the other.
     - Grounded Docs gets there with fewer tool calls and in significantly less time; for
       `kimi-k3` also with fewer output and input tokens.
+    - A third, local model on 120 held-out questions also gains with both tools. Its judge put
+      ExactDocs 15 points ahead, but that gap rests on the judge's mistakes and does not settle
+      which tool is more accurate
+      ([the run](../agent/findings.md#a-local-model-on-120-held-out-questions-495-2026-12-22)).
     - The `context7` arm has not run, and no Context7 number is published (#493, #495).
 
 The agent benchmark (#348, #495) as it compares documentation arms. How it works, every table
