@@ -6,7 +6,6 @@ export const versionsMessages = defineMessages(
     description:
       "Each version is a branch, tag or commit imported as it was. The filled station is the default.",
     add: "Add a version",
-    adding: "Adding",
     addVersion: "Add version",
     /** The credential box when the library has one stored. */
     storedHint: {
@@ -96,7 +95,6 @@ export const versionsMessages = defineMessages(
     description:
       "Każda wersja to gałąź, tag lub commit zaimportowany w niezmienionej postaci. Wypełniona stacja oznacza wersję domyślną.",
     add: "Dodaj wersję",
-    adding: "Dodawanie",
     addVersion: "Dodaj wersję",
     storedHint: {
       token:

@@ -4,6 +4,7 @@ import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { lines } from "@/shared/lib/path-selection";
 import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { FieldError } from "@/shared/ui/states/field-error";
 import { fileCount } from "../constants";
 import { type Extra, type PreviewForm, usePreview } from "../hooks/use-preview";
 import { addMessages } from "../messages/add";
@@ -209,13 +210,12 @@ function PreviewButton({ pending, onClick }: { pending: boolean; onClick: () => 
     <Button
       variant="outline"
       pending={pending}
-      aria-disabled={pending}
       aria-describedby="preview-hint"
       onClick={onClick}
       className="w-fit"
     >
       <Eye aria-hidden="true" data-icon-motion="pop" />
-      {pending ? t.pending : t.button}
+      {t.button}
     </Button>
   );
 }
@@ -347,7 +347,7 @@ export function ExtraVersions({
               <JobLine jobId={x.jobId} label={`${libraryId} ${x.tag}`} />
             ) : x.error ? (
               <div className="flex flex-wrap items-center gap-x-3">
-                <p className="text-body text-destructive">{x.error}</p>
+                <FieldError id={`extra-${x.tag}`}>{x.error}</FieldError>
                 {x.retry && (
                   <Button
                     variant="ghost"

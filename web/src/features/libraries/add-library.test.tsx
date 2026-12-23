@@ -144,7 +144,9 @@ describe("add library model", () => {
     expect(explainCheckError(e(422, "not_a_git_repository")).field).toBe("url");
     expect(explainCheckError(e(401, "unauthenticated")).link?.href).toBe("/sign-in");
     expect(explainCheckError(e(403, "setup_required")).link?.href).toBe("/setup");
-    expect(explainCheckError(new TypeError("offline")).message).toMatch(/Can't reach the server/);
+    expect(explainCheckError(new TypeError("offline")).message).toMatch(
+      /^Couldn't check the repository\. /,
+    );
     expect(explainAddError(e(409, "library_id_taken"), null).field).toBe("id");
     const taken = explainCheckError(
       new HttpError(409, "/v1/repositories/check", {
@@ -335,7 +337,7 @@ describe("add library flow", () => {
     const link = screen.getByRole("link", { name: "Open /acme/payments" });
     expect(link).toHaveAttribute("href", "/libraries/acme/payments");
     expect(link.closest("p")).toHaveTextContent(message);
-    expect(screen.queryByText(/Something went wrong on the server/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't check the repository/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Library ID")).not.toBeInTheDocument();
 
     // Another address: the message and its link go with the old one.
@@ -498,6 +500,16 @@ describe("add library flow", () => {
     expect(screen.queryByText(/Skipped files/)).not.toBeInTheDocument();
   });
 
+  it("ends the steps as cancelled, not failed, when the import was cancelled", async () => {
+    serve({ job: () => job({ state: "cancelled", done: 1, cancelled_by: "ada" }) });
+    renderAdd();
+    await addDefault();
+    expect(await screen.findByRole("heading", { name: /^Import cancelled/ })).toBeInTheDocument();
+    const steps = screen.getByRole("navigation", { name: "Steps" });
+    expect(steps).toHaveTextContent(/cancelled/i);
+    expect(steps).not.toHaveTextContent(/failed/i);
+  });
+
   it("starts over for another library", async () => {
     serve();
     renderAdd();
@@ -608,13 +620,12 @@ describe("add library flow, review fixes", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderAdd();
     await checkRepo();
-    expect(screen.getByRole("button", { name: "Checking" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    const checking = screen.getByRole("button", { name: "Check repository" });
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    expect(checking).toHaveAttribute("aria-busy", "true");
     await userEvent.type(screen.getByLabelText("Repository address"), "2");
     const button = screen.getByRole("button", { name: "Check repository" });
-    expect(button).toHaveAttribute("aria-disabled", "false");
+    expect(button).not.toHaveAttribute("aria-disabled", "true");
     await userEvent.click(button);
     expect(await screen.findByLabelText("Library ID")).toHaveValue("/acme/other");
     release();
@@ -637,7 +648,10 @@ describe("add library flow, review fixes", () => {
     });
     renderAdd();
     await addDefault();
-    expect(screen.getByRole("button", { name: "Adding" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add library" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
 
     const address = screen.getByLabelText("Repository address");
     await userEvent.type(address, "x");
@@ -691,6 +705,16 @@ describe("add library flow, review fixes", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check repository" }));
     expect(await screen.findByText(/too long/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("brings a refusal that belongs to no field into view", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    serve({ create: () => err(500, "internal") });
+    renderAdd();
+    await addDefault();
+    const alert = await screen.findByText(/^Couldn't add the library\. .*error 500/);
+    expect(scroll.mock.contexts).toContain(alert.closest("[role=alert]"));
+    scroll.mockRestore();
   });
 
   it("does not blame the server for a refused form", async () => {

@@ -1,6 +1,6 @@
 import { CircleSlash, Copy, FileWarning, Info } from "lucide-react";
 import { useMemo } from "react";
-import { useMessages } from "@/shared/lib/i18n";
+import { formatNumber, useMessages } from "@/shared/lib/i18n";
 import { Badge } from "@/shared/ui/badge";
 import { StateBadge } from "@/shared/ui/data-table/cells";
 import { DataTable } from "@/shared/ui/data-table/data-table";
@@ -144,7 +144,7 @@ export function SkippedList({ summary }: { summary: ProblemSummary }) {
         <span>
           {leftOut ? t.title : t.notes}{" "}
           <span className="font-normal text-muted-foreground tabular-nums">
-            ({leftOut ? skippedLabel(summary) : notes.length})
+            ({leftOut ? skippedLabel(summary) : formatNumber(notes.length)})
           </span>
         </span>
       </h3>

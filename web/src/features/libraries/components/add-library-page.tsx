@@ -15,6 +15,7 @@ import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { RefPicker } from "@/shared/ui/ref-picker";
+import { FieldError } from "@/shared/ui/states/field-error";
 import { addLibrary, checkRepository, importJobQueryOptions } from "../api/add-library";
 import { librariesKeys } from "../api/libraries-query";
 import { ADD_ALERT_ID, FIELD_FOCUS } from "../constants";
@@ -49,7 +50,7 @@ function RepoFound({ checked }: { checked: Checked | undefined }) {
               data-icon-motion="draw"
               className="mt-0.5 size-4 shrink-0 text-route"
             />
-            <span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {t.foundOn(hosts[checked.host] ?? t.hosts.git)}{" "}
               {checked.default_branch ? t.defaultBranch(checked.default_branch) : t.noDefaultBranch}
             </span>
@@ -117,17 +118,13 @@ function PrivateAccess({
             />
           </div>
         ) : (
-          <p
-            id="credential"
-            tabIndex={-1}
-            className={
-              error
-                ? "fade-in text-body font-medium text-destructive outline-none"
-                : "fade-in text-body text-muted-foreground outline-none"
-            }
-          >
-            {error ?? t.privateNeedsAddress}
-          </p>
+          <div id="credential" tabIndex={-1} className="fade-in text-body outline-none">
+            {error ? (
+              <FieldError id="credential-error">{error}</FieldError>
+            ) : (
+              <p className="text-muted-foreground">{t.privateNeedsAddress}</p>
+            )}
+          </div>
         ))}
     </div>
   );
@@ -136,21 +133,14 @@ function PrivateAccess({
 /** `aria-disabled` while busy keeps focus on the button; the submit handler ignores repeats. */
 function SubmitButton({ pending, checked }: { pending: boolean; checked: boolean }) {
   const t = useMessages(addMessages);
-  const label = checked
-    ? pending
-      ? t.adding
-      : t.addLibrary
-    : pending
-      ? t.checking
-      : t.checkRepository;
   return (
-    <Button type="submit" pending={pending} aria-disabled={pending} className="min-w-36">
+    <Button type="submit" pending={pending} className="min-w-36">
       {checked ? (
         <Plus aria-hidden="true" data-icon-motion="turn" />
       ) : (
         <Search aria-hidden="true" data-icon-motion="tilt" />
       )}
-      {label}
+      {checked ? t.addLibrary : t.checkRepository}
     </Button>
   );
 }
@@ -286,7 +276,7 @@ function useAddPhase(added: AddedLibrary | undefined, checked: boolean): AddPhas
   }).data?.state;
   if (!added) return checked ? "choose" : "check";
   if (jobState === "succeeded") return "done";
-  return jobState === "failed" ? "failed" : "import";
+  return jobState === "failed" || jobState === "cancelled" ? jobState : "import";
 }
 
 function AddFrame({
@@ -468,6 +458,11 @@ export function AddLibraryPage() {
     } else {
       setErrors({});
       setProblem(p);
+      // It shows above the form: on a phone that is off screen from the button at its end.
+      focusAfterRender(() => {
+        document.getElementById(ADD_ALERT_ID)?.scrollIntoView({ block: "center" });
+        return null;
+      });
     }
   }
 

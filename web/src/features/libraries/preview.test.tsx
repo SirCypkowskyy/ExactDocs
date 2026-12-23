@@ -431,9 +431,7 @@ describe("add library preview", () => {
             },
           },
     );
-    expect(
-      await within(extras).findByText(/Something went wrong on the server \(500\)/),
-    ).toBeInTheDocument();
+    expect(await within(extras).findByText(/^Not queued\. .*error 500/)).toBeInTheDocument();
     fail = false;
     await userEvent.click(
       within(extras).getByRole("button", { name: "Try again to import v1.3.0" }),

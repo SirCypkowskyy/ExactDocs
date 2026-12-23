@@ -3,20 +3,26 @@ import { defineMessages } from "@/shared/lib/i18n";
 /** Why a request from a settings section was refused, in words (`model/settings.ts`). */
 export const errorMessages = defineMessages(
   {
-    offline: "Can't reach the server. Check your connection and try again.",
+    /** What failed, said before a reason that has no words of its own here. */
+    failed: {
+      save: "Couldn't save the changes.",
+      addVersion: "Couldn't add the version.",
+      sync: "Couldn't re-sync the library.",
+      reimport: "Couldn't queue the re-import.",
+      /** `what`: `library` or `version(ref)` of `remove`. */
+      remove: (what: string) => `Couldn't remove ${what}.`,
+    },
     sessionEnded: "Your session ended.",
     signIn: "Sign in",
     noAdmin: "This server has no admin yet.",
     setUp: "Set it up",
     notAllowed: "Your account isn't allowed to change libraries.",
-    generic: (status: number) =>
-      `Something went wrong on the server (${status}). Try again in a moment.`,
     gone: "This library no longer exists. It may have been removed in another window.",
     refusedValue: "The server refused that value.",
     refusedForm: "The server refused something in the form. Check it and try again.",
-    /** `words`: why the profiles could not be read, when that is known. */
-    profiles: (words: string | undefined) =>
-      `${words ?? "The AI profiles could not be read."} Overrides keep what they have; try again to change them.`,
+    /** `why`: a whole sentence. */
+    profiles: (why: string) =>
+      `The AI profiles could not be read, so overrides can't be changed now. ${why}`,
     addVersion: {
       /** `text`: the server's words, or `commitImported`. */
       sameText: (text: string) =>
@@ -74,18 +80,23 @@ export const errorMessages = defineMessages(
     },
   },
   {
-    offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+    failed: {
+      save: "Nie udało się zapisać zmian.",
+      addVersion: "Nie udało się dodać wersji.",
+      sync: "Nie udało się zsynchronizować biblioteki.",
+      reimport: "Nie udało się dodać importu do kolejki.",
+      remove: (what) => `Nie udało się usunąć ${what}.`,
+    },
     sessionEnded: "Twoja sesja wygasła.",
     signIn: "Zaloguj się",
     noAdmin: "Ten serwer nie ma jeszcze administratora.",
     setUp: "Skonfiguruj go",
     notAllowed: "Twoje konto nie ma uprawnień do zmieniania bibliotek.",
-    generic: (status) => `Wystąpił błąd serwera (${status}). Spróbuj ponownie za chwilę.`,
     gone: "Ta biblioteka już nie istnieje. Mogła zostać usunięta w innym oknie.",
     refusedValue: "Serwer odrzucił tę wartość.",
     refusedForm: "Serwer odrzucił część formularza. Sprawdź go i spróbuj ponownie.",
-    profiles: (words) =>
-      `${words ?? "Nie udało się odczytać profili AI."} Nadpisania zachowują dotychczasowe ustawienia; spróbuj ponownie, aby je zmienić.`,
+    profiles: (why) =>
+      `Nie udało się odczytać profili AI, więc nadpisań nie można teraz zmienić. ${why}`,
     addVersion: {
       sameText: (text) =>
         `${text.replace(/\.$/, "")}, więc druga wersja zawierałaby ten sam tekst.`,

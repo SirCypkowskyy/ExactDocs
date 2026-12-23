@@ -3,11 +3,12 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@/shared/lib/http";
 import { TestRouter } from "@/shared/lib/test-router";
 import { relativeTime } from "@/shared/lib/time";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { LibrariesPage } from "./index";
-import { syncOf } from "./model/library";
+import { explainSync, syncOf } from "./model/library";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const library = (over: Record<string, unknown> = {}) => {
@@ -418,7 +419,7 @@ describe("libraries slice", () => {
     renderPage();
 
     expect(await screen.findByText(/Couldn't load sync status/)).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Payments" })).toBeInTheDocument();
     expect(screen.getByText("Sync status unavailable")).toBeInTheDocument();
   });
@@ -432,6 +433,23 @@ describe("libraries slice", () => {
         "exactdocs add https://github.com/SirCypkowskyy/acme-payments --path docs/",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says when a failed sync's skipped files cannot be loaded, and loads them on Try again", async () => {
+    let healthy = false;
+    const answer = serve([library()], [job({ state: "failed", error: "boom", skipped: 2 })]);
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.includes("/v1/jobs/j1") && !healthy ? new Response("{}", { status: 500 }) : answer(url),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /Sync failed/ }));
+    const details = within(await screen.findByRole("dialog"));
+
+    expect(await details.findByText("Couldn't load the skipped files.")).toBeInTheDocument();
+    healthy = true;
+    await userEvent.click(details.getByRole("button", { name: "Try again" }));
+    expect(await details.findByText("docs/broken.md")).toBeInTheDocument();
+    expect(details.queryByText("Couldn't load the skipped files.")).not.toBeInTheDocument();
   });
 
   it("offers each library's actions in its menu and syncs one now", async () => {
@@ -560,5 +578,33 @@ describe("relativeTime", () => {
     ["2025-11-09T12:00:00Z", "11 months ago"],
   ])("%s is %s", (iso, text) => {
     expect(relativeTime(iso, now)).toBe(text);
+  });
+});
+
+describe("why a sync was refused", () => {
+  const why = (status: number, code = "x", language: "en" | "pl" = "en") =>
+    explainSync(
+      new HttpError(status, "/v1/x", { error: code, detail: "d", fields: [] }),
+      "/acme/payments",
+      language,
+    );
+
+  it("treats a running import as a wait, and everything else as an error", () => {
+    expect(why(409, "version_importing")).toEqual({
+      tone: "info",
+      message: "A version of /acme/payments is still importing. Sync it again once that finishes.",
+    });
+    for (const status of [401, 403, 404, 422, 500]) expect(why(status).tone).toBe("error");
+  });
+
+  it("names the library and the reason", () => {
+    expect(why(404).message).toBe("Couldn't sync /acme/payments. This library no longer exists.");
+    expect(why(403).message).toMatch(/Your role on this library/);
+    expect(why(422, "auth_failed").message).toMatch(/stored credentials were refused/);
+    expect(why(422, "host_key_changed").message).toMatch(/SSH host key/);
+    expect(why(422, "repo_unreachable").message).toMatch(/repository couldn't be read/);
+    expect(why(500).message).toMatch(/^Couldn't sync \/acme\/payments\. .*error 500/);
+    expect(why(404, "x", "pl").message).toMatch(/\/acme\/payments/);
+    expect(why(404, "x", "pl").message).not.toMatch(/Couldn't/);
   });
 });
