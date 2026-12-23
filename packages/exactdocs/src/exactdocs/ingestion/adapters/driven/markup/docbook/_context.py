@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from xml.etree.ElementTree import Element  # ruff: ignore[suspicious-xml-etree-import] - a type
 
+from exactdocs.ingestion.constants._markup import _MAX_EXPANDED
+
 
 @dataclass(
     slots=True, kw_only=True
@@ -18,3 +20,8 @@ class Context:
     """Footnote texts in order, as Markdown; ``[^n]`` refers to the n-th."""
     notes: list[str] = field(default_factory=list)
     """What was not converted, in words for users."""
+    blocks: dict[Element, bool] = field(default_factory=dict)
+    """Whether each element looked at so far is a block of its own (see ``is_block``)."""
+    budget: int = _MAX_EXPANDED
+    """Characters that entities and cross reference titles may still add: one budget for both,
+    so text written more than once cannot multiply the article."""

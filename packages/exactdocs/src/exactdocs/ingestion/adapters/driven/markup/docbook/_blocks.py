@@ -33,6 +33,7 @@ from exactdocs.ingestion.constants._markup import (
     _QUOTES,
     _SPACE,
     _SYNOPSES,
+    _SYNTAX_MARKS,
     _TABLES,
     _TERM_LISTS,
     _TITLED,
@@ -56,7 +57,7 @@ def blocks(element: Element, context: Context, skip: str = "") -> list[str]:
     for child in element:
         if child.tag == skip:
             pass
-        elif is_block(child):
+        elif is_block(child, context):
             written.extend(_paragraph(run))
             written.extend(block(child, context))
             run = []
@@ -83,11 +84,12 @@ def block(element: Element, context: Context) -> list[str]:
     if tag in _VERBATIM:
         return [fence("".join(_verbatim(element)).strip("\n"), element.get("language", ""))]
     if tag in _SYNOPSES:
-        return [fence(plain(element), "")]
+        return [fence(command_line(element) if tag == "cmdsynopsis" else plain(element), "")]
     if tag in _ADMONITIONS:
         return _alert(element, context)
     if tag in _LISTS:
-        return _titled(element, context, items(element, context, blocks))
+        before = blocks(element, context, skip=_LISTS[tag])  # an introduction, as in a procedure
+        return _titled(element, context, [*before, *items(element, context, blocks)])
     return _container(element, context)
 
 
@@ -191,6 +193,8 @@ def _names(element: Element, context: Context) -> list[str]:
 def _verbatim(element: Element) -> Iterator[str]:
     """Yield a verbatim element's text exactly, index terms left out (their tails kept).
 
+    An ``optional`` part is put in ``[ ]``, as DocBook shows it.
+
     Args:
         element: The element.
 
@@ -199,9 +203,72 @@ def _verbatim(element: Element) -> Iterator[str]:
     """
     yield element.text or ""
     for child in element:
-        if child.tag not in _DROPPED:
+        if child.tag == "optional":
+            yield from ("[", *_verbatim(child), "]")
+        elif child.tag not in _DROPPED:
             yield from _verbatim(child)
         yield child.tail or ""
+
+
+def command_line(element: Element) -> str:
+    """Write a ``cmdsynopsis`` as the command line it describes, one line per ``sbr``.
+
+    An ``arg`` or ``group`` is marked as DocBook shows it: ``[ ]`` optional (an ``arg``'s
+    default), ``{ }`` required, ``|`` between a group's choices and ``...`` when repeated.
+
+    Args:
+        element: The ``cmdsynopsis``.
+
+    Returns:
+        Its lines.
+    """
+    return "\n".join(" ".join(line.split()) for line in _syntax(element).split("\n")).strip()
+
+
+def _syntax(element: Element) -> str:
+    """Write a synopsis element's content: its words, its arguments and groups marked.
+
+    Args:
+        element: The element.
+
+    Returns:
+        Its text, a line break where an ``sbr`` is.
+    """
+    parts = [element.text or ""]
+    for child in element:
+        if child.tag == "sbr":
+            parts.append("\n")
+        elif child.tag in {"arg", "group"}:
+            parts.append(f" {_choice(child, in_group=element.tag == 'group')} ")
+        elif child.tag not in _DROPPED:
+            words = _syntax(child)
+            parts.append(f" {words} " if element.tag == "cmdsynopsis" else words)
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def _choice(element: Element, *, in_group: bool) -> str:
+    """Write an ``arg`` or ``group``, marked by its ``choice`` and ``rep``.
+
+    Args:
+        element: The ``arg`` or ``group``.
+        in_group: Whether it is one of a group's choices (unmarked unless it says otherwise).
+
+    Returns:
+        Its text.
+    """
+    if element.tag == "group":
+        members = [c for c in element if c.tag not in _DROPPED and c.tag != "sbr"]
+        written = (
+            _choice(c, in_group=True) if c.tag in {"arg", "group"} else _syntax(c) for c in members
+        )
+        inner = " | ".join(" ".join(w.split()) for w in written)
+    else:
+        inner = " ".join(_syntax(element).split())
+    default = "plain" if in_group else "opt"
+    opening, closing = _SYNTAX_MARKS.get(element.get("choice", default), ("", ""))
+    repeated = "..." if element.get("rep") == "repeat" else ""
+    return f"{opening}{inner}{repeated}{closing}"
 
 
 def _paragraph(run: list[str]) -> list[str]:

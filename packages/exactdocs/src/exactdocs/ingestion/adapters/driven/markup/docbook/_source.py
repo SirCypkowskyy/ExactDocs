@@ -13,6 +13,7 @@ import re
 from xml.etree import ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import] - see parsed
 from xml.sax.saxutils import escape as xml_escape
 
+from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.docbook._expansion import Expansion
 from exactdocs.ingestion.constants._markup import (
     _DECLARATION_OPENING,
@@ -20,6 +21,7 @@ from exactdocs.ingestion.constants._markup import (
     _DOCTYPE_START,
     _ENTITY_DECLARATION,
     _FRAGMENT,
+    _MAX_ELEMENT_DEPTH,
     _MAX_ENTITY_DEPTH,
     _MAX_EXPANDED,
     _NAMESPACE,
@@ -33,12 +35,13 @@ from exactdocs.ingestion.constants._markup import (
 from exactdocs.ingestion.models import NotThisMarkup
 
 
-def parsed(source: str, notes: list[str]) -> ET.Element | NotThisMarkup:
+def parsed(source: str, context: Context) -> ET.Element | NotThisMarkup:
     """Parse a DocBook file, its entities expanded and its element names without a namespace.
 
     Args:
         source: The file's text.
-        notes: What was not converted, in words for users; appended to.
+        context: The conversion's context: its notes get what was not converted, its budget
+            what expansion left.
 
     Returns:
         The root element (for a file of several, an element holding them), or why the file is
@@ -68,9 +71,28 @@ def parsed(source: str, notes: list[str]) -> ET.Element | NotThisMarkup:
     if len(tops) == 1 and not loose:
         root = tops[0]
     if expansion.undefined:
-        notes.append(f"undefined entities left as written: {', '.join(expansion.undefined)}")
-    notes.extend(expansion.limits)
+        undefined = ", ".join(expansion.undefined)
+        context.notes.append(f"undefined entities left as written: {undefined}")
+    context.notes.extend(expansion.limits)
+    context.budget = expansion.budget
     return root
+
+
+def too_deep(root: ET.Element) -> bool:
+    """Tell whether elements nest more than ``_MAX_ELEMENT_DEPTH`` deep, without recursing.
+
+    Args:
+        root: The parsed file.
+
+    Returns:
+        True when some element is deeper.
+    """
+    level = [root]
+    for _ in range(_MAX_ELEMENT_DEPTH):
+        level = [child for element in level for child in element]
+        if not level:
+            return False
+    return True
 
 
 def _without_doctype(source: str) -> tuple[str, Expansion]:

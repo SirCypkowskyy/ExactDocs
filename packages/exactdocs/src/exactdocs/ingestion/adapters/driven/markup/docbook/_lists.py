@@ -24,6 +24,8 @@ type Render = Callable[[Element, Context], list[str]]
 def items(element: Element, context: Context, render: Render) -> list[str]:
     """Write a bulleted or numbered list (``itemizedlist``, ``orderedlist``, ``procedure``...).
 
+    An item's own title (a ``step``'s) is written in bold before its content.
+
     Args:
         element: The list.
         context: The conversion's context.
@@ -41,7 +43,11 @@ def items(element: Element, context: Context, render: Render) -> list[str]:
     for item in (c for c in element if c.tag == _LISTS[element.tag]):
         marker = f"{number}. " if ordered else "- "
         number += 1
-        content = "\n\n".join(render(item, context))
+        rendered = render(item, context)
+        title = item.find("title")
+        if title is not None and (text := inline(title, context)):
+            rendered = inline_first(rendered, f"**{text}**")
+        content = "\n\n".join(rendered)
         written.append(prefixed(content, marker, " " * len(marker)) if content else marker.strip())
     return [joined(written)] if written else []
 

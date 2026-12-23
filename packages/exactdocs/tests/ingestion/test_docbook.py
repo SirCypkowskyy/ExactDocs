@@ -16,8 +16,10 @@ from exactdocs.ingestion.constants import ARTICLE_SUFFIXES, CONVERTED_SUFFIXES, 
 from exactdocs.ingestion.constants._markup import (
     _DOCBOOK_SUFFIXES,
     _MARKUP_NAMES,
+    _MAX_ELEMENT_DEPTH,
     _MAX_ENTITY_DEPTH,
     _MAX_EXPANDED,
+    _MAX_WRITTEN,
 )
 from exactdocs.ingestion.errors import NoArticlesError
 from exactdocs.ingestion.models import (
@@ -57,6 +59,52 @@ def skipped(source: str, path: str = PAGE) -> str:
     result = DocBookConverter().convert(path, dedent(source).strip() + "\n", Files())
     assert isinstance(result, NotThisMarkup), result
     return result.reason
+
+
+def test_an_optional_part_keeps_its_brackets() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <para><function>regexp_match</function>(<parameter>string</parameter>
+          <type>text</type><optional
+          >, <parameter>flags</parameter> <type>text</type></optional>)</para>
+          <synopsis>regexp_match(string text<optional>, flags text</optional>)</synopsis>
+          <para><literal>NULLS<optional> FIRST</optional></literal></para>
+        </sect1>
+    """)
+
+    assert "`regexp_match`(`string` `text`\\[, `flags` `text`\\])" in written
+    assert "```\nregexp_match(string text[, flags text])\n```" in written
+    assert "`NULLS[ FIRST]`" in written
+
+
+def test_a_command_synopsis_keeps_its_brackets_choices_and_repeats() -> None:
+    written = body("""
+        <refentry id="app-vacuumdb"><refnamediv><refname>vacuumdb</refname></refnamediv>
+        <refsynopsisdiv><cmdsynopsis><command>vacuumdb</command
+        ><arg rep="repeat"><replaceable>option</replaceable></arg
+        ><group choice="plain"><arg choice="plain"><option>-a</option></arg
+        ><arg choice="plain"><option>--all</option></arg></group><sbr/><arg choice="req"
+        ><option>-t</option> <replaceable>table</replaceable></arg
+        ><group><arg>-v</arg><arg choice="opt">-q</arg></group></cmdsynopsis></refsynopsisdiv>
+        </refentry>
+    """)
+
+    assert "```\nvacuumdb [option...] -a | --all\n{-t table} [-v | [-q]]\n```" in written
+
+
+def test_superscripts_subscripts_keys_and_menus_keep_their_meaning() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <para>2<superscript>32</superscript> rows, H<subscript>2</subscript>O.</para>
+          <para>Press <keycombo><keycap>Control</keycap><keycap>C</keycap></keycombo> or
+          <keycombo action="seq"><keycap>Esc</keycap><keycap>x</keycap></keycombo>.</para>
+          <para><menuchoice><guimenu>File</guimenu><guimenuitem>Open</guimenuitem></menuchoice></para>
+        </sect1>
+    """)
+
+    assert "2<sup>32</sup> rows, H<sub>2</sub>O." in written
+    assert "Press `Control+C` or `Esc x`." in written
+    assert "File > Open" in written
 
 
 def test_the_converter_names_its_suffixes_and_version() -> None:
@@ -255,6 +303,23 @@ def test_a_starting_number_that_is_not_ascii_digits_starts_at_one(start: str) ->
     assert "1. a" in written
 
 
+def test_a_step_s_title_and_a_list_s_introduction_are_kept() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <procedure><title>Upgrade</title>
+            <para>Do these in order.</para>
+            <step><title>Stop the server</title><para>Run pg_ctl stop.</para></step>
+            <step><para>Run pg_upgrade.</para></step>
+          </procedure>
+          <itemizedlist><para>Choose one:</para><listitem><para>a</para></listitem></itemizedlist>
+        </sect1>
+    """)
+
+    assert "**Upgrade**: Do these in order.\n\n1. **Stop the server**: Run pg_ctl stop." in written
+    assert "2. Run pg_upgrade." in written
+    assert "Choose one:\n\n- a" in written
+
+
 def test_admonitions_become_alerts_with_their_title() -> None:
     written = body("""
         <sect1><title>T</title>
@@ -429,9 +494,8 @@ def test_a_file_that_is_no_docbook_is_not_converted(source: str, reason: str) ->
     [
         "<chapter><title>Old SGML<para>unclosed</chapter>",
         "<!DOCTYPE a><!DOCTYPE b><chapter><title>T</title></chapter>",
-        "<chapter>" * 50_000 + "</chapter>" * 50_000,
     ],
-    ids=["sgml", "two-doctypes", "deep"],
+    ids=["sgml", "two-doctypes"],
 )
 def test_a_file_that_is_not_well_formed_is_kept_verbatim(source: str) -> None:
     converted = DocBookConverter().convert(PAGE, source, Files())
@@ -479,6 +543,64 @@ def test_the_linear_scans_find_what_the_regular_expressions_did(text: str) -> No
 
     assert _protected_spans(text) == [m.span() for m in protected.finditer(text)]
     assert _only_declarations(without) == (not declaration.sub("", without).strip().strip("\ufeff"))
+
+
+@pytest.mark.parametrize("depth", [_MAX_ELEMENT_DEPTH + 1, 50_000])
+def test_a_file_nested_too_deep_is_kept_verbatim(depth: int) -> None:
+    source = "<chapter>" + "<blockquote>" * depth + "x" + "</blockquote>" * depth + "</chapter>"
+    started = time.perf_counter()
+    converted = DocBookConverter().convert(PAGE, source, Files())
+
+    assert time.perf_counter() - started < 2
+    assert isinstance(converted, ConvertedArticle)
+    assert converted.body.startswith("```xml\n")
+    assert converted.problems == (
+        f"elements nested more than {_MAX_ELEMENT_DEPTH} deep; imported as plain text",
+    )
+
+
+def test_many_nested_elements_docbook_does_not_name_are_read_in_linear_time() -> None:
+    nested = ("<x>" * 30 + "y" + "</x>" * 30) * 10_000
+    started = time.perf_counter()
+    written = body(f"<chapter><title>T</title><para>{nested}</para></chapter>")
+
+    assert time.perf_counter() - started < 2  # each element was looked at once per level
+    assert written.count("y") == 10_000
+
+
+def test_sixteen_levels_like_postgresql_s_deepest_page_still_convert() -> None:
+    nested = "<blockquote>" * 14 + "<para>deep</para>" + "</blockquote>" * 14
+    written = body(f"<chapter><title>T</title>{nested}</chapter>")
+
+    assert "> " * 14 + "deep" in written
+
+
+def test_cross_reference_titles_share_the_expansion_budget() -> None:
+    title = "t" * 38_000
+    refs = '<xref linkend="s"/> ' * 1_000
+    source = f'<chapter><sect1 id="s"><title>{title}</title><para>{refs}</para></sect1></chapter>'
+    started = time.perf_counter()
+    converted = convert(source)
+
+    assert time.perf_counter() - started < 5
+    assert len(converted.body) < 2 * _MAX_EXPANDED + len(source)
+    assert converted.body.count(title) <= _MAX_EXPANDED // len(title) + 1  # + the heading
+    assert converted.body.rstrip().endswith(" s")  # past the budget: its id, not linked
+    assert any(f"past {_MAX_EXPANDED} characters are not linked" in p for p in converted.problems)
+
+
+def test_markdown_longer_than_the_limit_is_kept_verbatim() -> None:
+    lines = "x\n" * 400_000
+    nested = (
+        "<blockquote>" * 30 + f"<programlisting>{lines}</programlisting>" + "</blockquote>" * 30
+    )
+    converted = DocBookConverter().convert(PAGE, f"<chapter>{nested}</chapter>", Files())
+
+    assert isinstance(converted, ConvertedArticle)
+    assert len(converted.body) < 2 * len(nested)
+    assert converted.problems == (
+        f"longer than {_MAX_WRITTEN} characters as Markdown; imported as plain text",
+    )
 
 
 def test_the_problem_line_is_capped() -> None:

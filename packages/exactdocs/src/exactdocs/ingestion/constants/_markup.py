@@ -48,6 +48,11 @@ _MAX_EXPANDED: Final[int] = 2 * 2**20
 written, so entities that name each other cannot multiply the text."""
 _MAX_ENTITY_DEPTH: Final[int] = 8
 """How deep an entity's text may name other entities before the rest stays as written."""
+_MAX_ELEMENT_DEPTH: Final[int] = 32
+"""How deeply a file's elements may nest (PostgreSQL's deepest page: 16); a deeper file is
+imported as plain text, so the writing stays linear."""
+_MAX_WRITTEN: Final[int] = 4 * 2**20
+"""The most characters a file's Markdown may have; a longer one is imported as plain text."""
 _MAX_COLUMNS: Final[int] = 64
 """The widest table written as a pipe table; a wider one is written as its rows' text."""
 _MAX_START_DIGITS: Final[int] = 9
@@ -82,36 +87,14 @@ _NAMESPACE: Final[re.Pattern[str]] = re.compile(r"^\{[^}]*\}")
 _SPACE: Final[re.Pattern[str]] = re.compile(r"[ \t\r\n]+")
 """A run of XML white space, one space in running text (a no-break space is a character)."""
 
-_ROOTS: Final[frozenset[str]] = frozenset(
-    {
-        "appendix",
-        "article",
-        "bibliography",
-        "book",
-        "chapter",
-        "colophon",
-        "glossary",
-        "index",
-        "part",
-        "partintro",
-        "preface",
-        "refentry",
-        "reference",
-        "refsect1",
-        "refsect2",
-        "refsect3",
-        "refsection",
-        "sect1",
-        "sect2",
-        "sect3",
-        "sect4",
-        "sect5",
-        "section",
-        "set",
-        "setindex",
-        "simplesect",
-    }
-)
+# fmt: off
+_ROOTS: Final[frozenset[str]] = frozenset({
+    "appendix", "article", "bibliography", "book", "chapter", "colophon", "glossary", "index",
+    "part", "partintro", "preface", "refentry", "reference", "refsect1", "refsect2", "refsect3",
+    "refsection", "sect1", "sect2", "sect3", "sect4", "sect5", "section", "set", "setindex",
+    "simplesect",
+})
+# fmt: on
 """Root elements of a DocBook file; a file with another root is no DocBook and is skipped."""
 _SECTIONS: Final[frozenset[str]] = _ROOTS - {"partintro"} | {"refsynopsisdiv", "glossdiv"}
 """Elements whose title becomes a heading: one level deeper than the section around them."""
@@ -145,6 +128,8 @@ _VERBATIM: Final[frozenset[str]] = frozenset(
     {"programlisting", "screen", "synopsis", "literallayout", "address", "funcsynopsisinfo"}
 )
 """Elements whose text is kept exactly, as a fenced code block."""
+_SYNTAX_MARKS: Final[dict[str, tuple[str, str]]] = {"opt": ("[", "]"), "req": ("{", "}")}
+"""How a command synopsis marks an ``arg`` or ``group`` by its ``choice``; ``plain``: unmarked."""
 _SYNOPSES: Final[frozenset[str]] = frozenset({"cmdsynopsis", "funcsynopsis"})
 """Structured synopses, written as a code block of their words."""
 _ADMONITIONS: Final[dict[str, str]] = {
@@ -267,6 +252,7 @@ _INLINE: Final[frozenset[str]] = (
         "link",
         "manvolnum",
         "menuchoice",
+        "optional",
         "orgname",
         "personname",
         "phrase",
