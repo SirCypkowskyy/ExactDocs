@@ -5,7 +5,7 @@ import { usePhoneLayout } from "@/shared/lib/use-media-query";
 import { cn } from "@/shared/lib/utils";
 import { messages } from "../messages";
 import { Skeleton } from "../skeleton";
-import { stateOf, type TableStates } from "../states/table-state";
+import { RefreshFailed, stateOf, type TableStates } from "../states/table-state";
 import {
   Table,
   TableBody,
@@ -24,9 +24,8 @@ import type { DataTableModel } from "./use-data-table";
 /*
  * DataTable v2 (blocks-map §2.2), after the free shadcnblocks Data Table 1 (`data-table1`) for its
  * structure and Data Table 4 (`data-table4`) for the horizontal scroll, on the shadcn/ui table
- * primitives. The rows of one page in a hairline frame; the states (loading, empty, no match,
- * error) in the same place; below `md` each row becomes a card (title, two or three meta cells by
- * `meta.priority`, the kebab on the right), so the main lists never scroll sideways.
+ * primitives. The rows of one page in a hairline frame, its states in the same place; below `md`
+ * each row is a card (title, two or three meta cells by `meta.priority`, the kebab on the right).
  *
  * Page changes swap rows at once; only rows that arrive while a page is shown (a polled list) fade
  * in (`row-in`). `aria-rowcount` and `aria-rowindex` place the page within the whole list.
@@ -89,6 +88,7 @@ export function DataTable<T extends RowData>({
   };
   return (
     <div ref={model.frameRef} className="scroll-mt-20">
+      <RefreshFailed model={model} />
       {stateOf(model, states) ?? (phone ? <PhoneRows {...rows} /> : <DesktopRows {...rows} />)}
     </div>
   );
