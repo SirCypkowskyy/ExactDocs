@@ -1,8 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@/shared/lib/http";
 import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 
@@ -111,6 +112,9 @@ function mount(path: string) {
   let ended = false;
   let checks = 0;
   const refused: string[] = [];
+  let slow = false;
+  /** Sends the answer the server gave to each article request while `slow`, in order. */
+  const held: (() => void)[] = [];
   const refuse = (error: string) =>
     Response.json({ error, detail: "refused", fields: [] }, { status: 401 });
   vi.stubGlobal(
@@ -128,14 +132,19 @@ function mount(path: string) {
         ended = false;
         return Response.json(signedIn);
       }
-      if (ended && pathname.includes("/v1/")) {
-        refused.push(pathname + search);
-        return refuse("not_authenticated");
-      }
-      const answer = answers.find(([suffix]) => pathname.endsWith(suffix));
-      return answer
-        ? Response.json(answer[1])
-        : Response.json({ error: "not_found", detail: "x", fields: [] }, { status: 404 });
+      const reply = () => {
+        if (ended && pathname.includes("/v1/")) {
+          refused.push(pathname + search);
+          return refuse("not_authenticated");
+        }
+        const answer = answers.find(([suffix]) => pathname.endsWith(suffix));
+        return answer
+          ? Response.json(answer[1])
+          : Response.json({ error: "not_found", detail: "x", fields: [] }, { status: 404 });
+      };
+      const response = reply();
+      if (!slow || !pathname.endsWith("/article")) return response;
+      return new Promise<Response>((send) => held.push(() => send(response)));
     }),
   );
   const client = createQueryClient();
@@ -151,6 +160,10 @@ function mount(path: string) {
     client,
     router,
     refused,
+    held,
+    slowArticles: () => {
+      slow = true;
+    },
     /** Every address the app went to after the first. */
     visits,
     /** How often the app asked who is signed in. */
@@ -218,6 +231,55 @@ describe("a session that ends while a page shows cached content", () => {
     await signIn();
     expect(await content()).toBeVisible();
     expect(app.router.state.location.href).toBe(href);
+  });
+
+  it("keeps the new session when a request of the old one is refused late", async () => {
+    const app = mount("/libraries/acme/payments?version=v1.4.0&path=docs%2Fretries.md");
+    const content = () => screen.findByText("Wait before you try again.");
+    await content();
+    app.slowArticles();
+    app.end();
+    // Not `refresh`: it waits for every answer, and the article's is held.
+    void app.client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "session" });
+    await signIn();
+    // The article is asked for again under the same key, and both answers are still on their way.
+    await waitFor(() => expect(app.held).toHaveLength(2));
+    await act(async () => app.held[0]?.());
+    await settled();
+    expect(app.client.getQueryData(["session"])).toMatchObject({ state: "signed_in" });
+    expect(app.router.state.location.pathname).toBe("/libraries/acme/payments");
+    await act(async () => app.held[1]?.());
+    expect(await content()).toBeVisible();
+    await settled();
+    expect(app.router.state.location.pathname).toBe("/libraries/acme/payments");
+  });
+
+  it("keeps the new session even when the late request could not be aborted", async () => {
+    const app = mount("/account");
+    await screen.findByRole("heading", { name: "Account" });
+    // No abort signal and no page: only clearing the cache can silence this one.
+    const asked: { answer: (text: string) => void; refuse: (error: Error) => void }[] = [];
+    const ask = () =>
+      app.client.fetchQuery({
+        queryKey: ["unaborted"],
+        queryFn: () =>
+          new Promise<string>((answer, refuse) => {
+            asked.push({ answer, refuse });
+          }),
+      });
+    ask().catch(() => undefined);
+    app.end();
+    await app.refresh();
+    await signIn();
+    await screen.findByRole("heading", { name: "Account" });
+    const again = ask();
+    expect(asked).toHaveLength(2);
+    await act(async () => asked[0]?.refuse(new HttpError(401, "/v1/late")));
+    await settled();
+    expect(app.client.getQueryData(["session"])).toMatchObject({ state: "signed_in" });
+    expect(app.router.state.location.pathname).toBe("/account");
+    asked[1]?.answer("new");
+    await expect(again).resolves.toBe("new");
   });
 
   it("leaves a table that polls, with nobody at the window, and stops polling", async () => {
