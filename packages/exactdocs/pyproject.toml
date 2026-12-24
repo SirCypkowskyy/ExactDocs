@@ -115,7 +115,7 @@ mongodb = ["pymongo==4.20.1"]
 libsql = ["libsql==0.1.11"]
 # ExactDocs' own database on a libSQL server (#474, EXACTDOCS_DATABASE_URL=libsql://host): Turso's
 # DB-API driver for SQL over HTTP, pure Python on the standard library (no dependency, so every
-# platform), imported only by `bootstrap/storage/libsql.py`, and only once the URL names libSQL.
+# platform), imported only by `bootstrap/storage/libsql`, and only once the URL names libSQL.
 # Not in the images. Exact pin: 0.1.0 (2026-07-27) is the first and latest release; tested against
 # `ghcr.io/tursodatabase/libsql-server` (deploy/libsql-test-server.sh).
 libsql-database = ["turso-serverless==0.1.0"]

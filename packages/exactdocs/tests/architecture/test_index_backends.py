@@ -60,7 +60,10 @@ def importers(workspace: Index) -> dict[str, set[Path]]:
 
 
 def test_the_scanner_finds_importers(importers: dict[str, set[Path]]) -> None:
-    assert _module_path("exactdocs.bootstrap.storage.database") in importers["sqlalchemy"]
+    assert (
+        _module_path("exactdocs.bootstrap.storage.database._engines._open")
+        in importers["sqlalchemy"]
+    )
     assert _module_path("exactdocs.bootstrap.ai.models_sdk._access") in importers["azure.identity"]
 
 

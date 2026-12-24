@@ -27,15 +27,16 @@ from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.constants import BUSY_TIMEOUT_MS, MIGRATION_TURN_SUFFIX, MIGRATIONS
 from exactdocs.bootstrap.storage.database import (
+    _turn,
     current_revision,
     database_file,
     migrate,
     open_database,
     open_spend_ledger_database,
 )
+from exactdocs.bootstrap.storage.database._engines import _sqlite
 from exactdocs.bootstrap.storage.revisions import alembic_config
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.dtos import GetLibraryQuery, ListLibrariesQuery
@@ -383,7 +384,7 @@ async def test_a_process_waits_for_another_migration_longer_than_sqlite_waits_fo
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A busy machine: the other process's migration outlasts SQLite's own wait (#320).
-    monkeypatch.setattr(database, "BUSY_TIMEOUT_MS", 50)
+    monkeypatch.setattr(_sqlite, "BUSY_TIMEOUT_MS", 50)
     location = add_revision(tmp_path, SLOW_REVISION)
     engines = [open_database(Settings()) for _ in range(3)]
     try:
@@ -405,14 +406,14 @@ def turn_taken(monkeypatch: pytest.MonkeyPatch) -> asyncio.Event:
     """An event set as soon as a migration takes the turn (it then names itself in the file)."""
     taken = asyncio.Event()
     # Written the moment the flock is held.
-    write = database._write_turn_holder  # ruff: ignore[private-member-access]
+    write = _turn._write_turn_holder  # ruff: ignore[private-member-access]
 
     def noting(descriptor: int, holder: str) -> None:
         write(descriptor, holder)
         if holder:
             taken.set()
 
-    monkeypatch.setattr(database, "_write_turn_holder", noting)
+    monkeypatch.setattr(_turn, "_write_turn_holder", noting)
     return taken
 
 
@@ -458,10 +459,10 @@ class _TurnWarnings(logging.Handler):
 async def test_a_long_wait_for_another_migration_is_logged_again_naming_the_lock_and_holder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(database, "MIGRATION_TURN_NOTICE_SECONDS", 0.05)
-    monkeypatch.setattr(database, "MIGRATION_TURN_REPEAT_SECONDS", 0.1)
+    monkeypatch.setattr(_turn, "MIGRATION_TURN_NOTICE_SECONDS", 0.05)
+    monkeypatch.setattr(_turn, "MIGRATION_TURN_REPEAT_SECONDS", 0.1)
     warnings = _TurnWarnings()
-    database.logger.addHandler(warnings)
+    _turn.logger.addHandler(warnings)
     engine = open_database(Settings())
     turn = migration_turn(engine)
     holder = os.open(turn, os.O_RDWR | os.O_CREAT, 0o600)
@@ -478,7 +479,7 @@ async def test_a_long_wait_for_another_migration_is_logged_again_naming_the_lock
         assert all(str(turn) in m and "pid 4242 on elsewhere" in m for m in warnings.messages)
         assert not turn.read_text()  # a finished migration names no holder
     finally:
-        database.logger.removeHandler(warnings)
+        _turn.logger.removeHandler(warnings)
         if holder >= 0:
             os.close(holder)
         await engine.dispose()
@@ -487,7 +488,7 @@ async def test_a_long_wait_for_another_migration_is_logged_again_naming_the_lock
 async def test_a_host_name_that_is_not_utf8_never_fails_the_migration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(database.socket, "gethostname", lambda: "host\udcff")
+    monkeypatch.setattr(_turn.socket, "gethostname", lambda: "host\udcff")
     engine = open_database(Settings())
     try:
         await migrate(engine)

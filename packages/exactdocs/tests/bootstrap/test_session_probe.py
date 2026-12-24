@@ -20,9 +20,9 @@ from sqlalchemy.pool import QueuePool
 import integration
 from databases import SECRET_KEY, postgres_database, through_pgbouncer
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.constants import SESSION_PROBE
 from exactdocs.bootstrap.storage.database import (
+    _startup,
     migrate,
     open_database,
     shown_url,
@@ -177,7 +177,7 @@ async def test_a_probe_that_fails_while_the_start_is_cancelled_raises(
     direct: AsyncEngine, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The error replaced the CancelledError of a stop: the stop must go on, not be logged away.
-    monkeypatch.setattr(database, "being_cancelled", lambda: True)
+    monkeypatch.setattr(_startup, "being_cancelled", lambda: True)
 
     with (
         _refusing_set_config(direct, RuntimeError("connection dropped")),

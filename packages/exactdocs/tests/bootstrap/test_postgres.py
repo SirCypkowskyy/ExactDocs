@@ -31,13 +31,13 @@ from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.database import (
     WriteTurnTimeoutError,
     current_revision,
     migrate,
     open_database,
 )
+from exactdocs.bootstrap.storage.database._engines import _postgres
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.kinds import SlotState
@@ -470,7 +470,7 @@ async def test_collation_keeps_a_column_s_type_and_skips_what_generated_columns_
 async def test_a_writer_that_waits_too_long_for_its_turn_fails_clearly(
     engines: tuple[AsyncEngine, AsyncEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(database, "WRITE_LOCK_TIMEOUT_MS", 200)
+    monkeypatch.setattr(_postgres, "WRITE_LOCK_TIMEOUT_MS", 200)
     first, second = engines
     async with first.execution_options(begin_immediate=True).begin() as holder:
         await holder.execute(text("SELECT 1"))

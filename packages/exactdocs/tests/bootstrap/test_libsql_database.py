@@ -28,7 +28,8 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_libsql, is_postgres, open_database, shown_url
-from exactdocs.bootstrap.storage.libsql import _Connection, auth_token, server_url
+from exactdocs.bootstrap.storage.libsql import auth_token, server_url
+from exactdocs.bootstrap.storage.libsql._connection import Connection
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 
 SERVER_URL = "libsql://db.example.com:8443?authToken=not-a-real-token"
@@ -132,7 +133,7 @@ class _FakeConnection:
 def test_a_statement_outside_a_transaction_is_sent_again_once_its_stream_expired() -> None:
     inner = _FakeConnection(turso_serverless.OperationalError(EXPIRED))
 
-    _Connection(inner).execute("SELECT 1")
+    Connection(inner).execute("SELECT 1")
 
     assert [sql for sql, _ in inner.sent] == ["SELECT 1", "SELECT 1"]
 
@@ -141,7 +142,7 @@ def test_inside_a_transaction_an_expired_stream_is_an_error() -> None:
     inner = _FakeConnection(turso_serverless.OperationalError(EXPIRED), in_transaction=True)
 
     with pytest.raises(sqlite3.OperationalError, match="expired"):
-        _Connection(inner).execute("INSERT INTO t VALUES (1)")
+        Connection(inner).execute("INSERT INTO t VALUES (1)")
 
     assert len(inner.sent) == 1  # the server rolled the transaction back: never sent again
 
@@ -150,20 +151,20 @@ def test_the_drivers_errors_are_sqlite3s() -> None:
     inner = _FakeConnection(turso_serverless.IntegrityError("UNIQUE constraint failed: t.id"))
 
     with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
-        _Connection(inner).execute("INSERT INTO t VALUES (1)")
+        Connection(inner).execute("INSERT INTO t VALUES (1)")
 
 
 def test_blobs_are_sent_as_bytes() -> None:
     inner = _FakeConnection()
 
-    _Connection(inner).execute("INSERT INTO t VALUES (?, :named)", [memoryview(b"\x00\x01")])
-    _Connection(inner).execute("INSERT INTO t VALUES (:blob)", {"blob": memoryview(b"\x02")})
+    Connection(inner).execute("INSERT INTO t VALUES (?, :named)", [memoryview(b"\x00\x01")])
+    Connection(inner).execute("INSERT INTO t VALUES (:blob)", {"blob": memoryview(b"\x02")})
 
     assert [values for _, values in inner.sent] == [[b"\x00\x01"], {"blob": b"\x02"}]
 
 
 def test_sqlalchemys_functions_are_accepted_and_others_refused() -> None:
-    connection = _Connection(_FakeConnection())
+    connection = Connection(_FakeConnection())
 
     connection.create_function("regexp", 2, lambda *_: True, deterministic=True)
     connection.create_function("floor", 1, round, deterministic=True)
