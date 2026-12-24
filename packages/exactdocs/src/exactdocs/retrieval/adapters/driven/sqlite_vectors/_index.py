@@ -16,13 +16,13 @@ from exactdocs.retrieval.adapters.driven.sqlite_vectors._extension import (
     load_extension,
     sqlite_vec_path,
 )
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._queries import for_space
 from exactdocs.retrieval.adapters.driven.sqlite_vectors._rows import pack
 from exactdocs.retrieval.adapters.driven.vector_tables import (
     chunk_ids,
     iso,
     space_from_row,
     spaces_table,
-    vector_table,
 )
 from exactdocs.retrieval.constants._indexes._sqlite import TAG_CONDITIONS
 from exactdocs.retrieval.constants._indexes._vectors import (
@@ -151,7 +151,7 @@ class SqliteVectorIndex:
             )
             space_id = EmbeddingSpaceId(int(space_id or 0))
             await connection.exec_driver_sql(
-                _VECTOR_CREATE.format(table=vector_table(space_id), size=4 * spec.dimensions)
+                for_space(_VECTOR_CREATE, space_id, size=4 * spec.dimensions)
             )
             row = (
                 await connection.execute(select(spaces_table).where(spaces_table.c.id == space_id))
@@ -196,7 +196,7 @@ class SqliteVectorIndex:
                 .where(spaces_table.c.id == space_id)
                 .values(state=SpaceState.RETIRED.value)
             )
-            await connection.exec_driver_sql(_VECTOR_DROP.format(table=vector_table(space_id)))
+            await connection.exec_driver_sql(for_space(_VECTOR_DROP, space_id))
 
     async def upsert(
         self, space_id: EmbeddingSpaceId, vectors: Mapping[ChunkKey, Sequence[float]]
@@ -216,9 +216,7 @@ class SqliteVectorIndex:
             ids = await chunk_ids(connection, list(blobs))
             rows = [{"key": ids[k], "embedding": blobs[k]} for k in blobs if k in ids]
             if rows:
-                await connection.execute(
-                    text(_VECTOR_UPSERT.format(table=vector_table(space_id))), rows
-                )
+                await connection.execute(text(for_space(_VECTOR_UPSERT, space_id)), rows)
         return len(rows)
 
     async def delete(self, space_id: EmbeddingSpaceId, keys: Collection[ChunkKey]) -> int:
@@ -234,7 +232,7 @@ class SqliteVectorIndex:
         async with self._write() as connection:
             await self._live(connection, space_id)
             ids = list((await chunk_ids(connection, list(set(keys)))).values())
-            statement = text(_VECTOR_DELETE.format(table=vector_table(space_id))).bindparams(
+            statement = text(for_space(_VECTOR_DELETE, space_id)).bindparams(
                 bindparam("keys", expanding=True)
             )
             gone = 0
@@ -255,7 +253,7 @@ class SqliteVectorIndex:
         Returns:
             Each vector found, by chunk.
         """
-        statement = text(_VECTOR_READ.format(table=vector_table(space_id))).bindparams(
+        statement = text(for_space(_VECTOR_READ, space_id)).bindparams(
             bindparam("keys", expanding=True)
         )
         async with self.engine.connect() as connection:
@@ -295,7 +293,7 @@ class SqliteVectorIndex:
         """
         tags = TAG_CONDITIONS[tag_filter.match if tag_filter.tags else None]
         nearest = _LIBSQL_VECTOR_NEAREST if self.native else _VECTOR_NEAREST
-        statement = text(nearest.format(table=vector_table(space_id), tags=tags))
+        statement = text(for_space(nearest, space_id, tags=tags))
         async with self.engine.connect() as connection:
             dimensions = await self._dimensions(connection, space_id)
             params: dict[str, object] = {
@@ -324,7 +322,7 @@ class SqliteVectorIndex:
         Returns:
             The counts.
         """
-        statement = text(_VECTOR_COVERAGE.format(table=vector_table(space_id)))
+        statement = text(for_space(_VECTOR_COVERAGE, space_id))
         async with self.engine.connect() as connection:
             await self._live(connection, space_id)
             row = (await connection.execute(statement, {"manifest": manifest_id})).one()
@@ -344,7 +342,7 @@ class SqliteVectorIndex:
         """
         if not manifest_ids:
             return {}
-        statement = text(_VECTOR_COVERAGE_MANY.format(table=vector_table(space_id))).bindparams(
+        statement = text(for_space(_VECTOR_COVERAGE_MANY, space_id)).bindparams(
             bindparam("manifests", expanding=True)
         )
         async with self.engine.connect() as connection:
@@ -367,7 +365,7 @@ class SqliteVectorIndex:
         Returns:
             The keys.
         """
-        statement = text(_VECTOR_MISSING.format(table=vector_table(space_id)))
+        statement = text(for_space(_VECTOR_MISSING, space_id))
         async with self.engine.connect() as connection:
             await self._live(connection, space_id)
             rows = await connection.execute(statement, {"manifest": manifest_id, "limit": limit})
@@ -383,7 +381,7 @@ class SqliteVectorIndex:
         Returns:
             The count.
         """
-        statement = text(_VECTOR_MISSING_COUNT.format(table=vector_table(space_id)))
+        statement = text(for_space(_VECTOR_MISSING_COUNT, space_id))
         async with self.engine.connect() as connection:
             await self._live(connection, space_id)
             return int(
@@ -404,7 +402,7 @@ class SqliteVectorIndex:
         """
         if not manifest_ids:
             return PendingChunks(chunks=0, characters=0)
-        missing = "" if space_id is None else _VECTOR_ABSENT.format(table=vector_table(space_id))
+        missing = "" if space_id is None else for_space(_VECTOR_ABSENT, space_id)
         statement = text(_VECTOR_PENDING.format(missing=missing)).bindparams(
             bindparam("manifests", expanding=True)
         )
