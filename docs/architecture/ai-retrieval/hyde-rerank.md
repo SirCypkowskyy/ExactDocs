@@ -234,7 +234,10 @@ on the profile's one guarded `httpx2` client with the profile's URL and key, nev
 `SYSTEM_ONE_BASE_URL` or `SYSTEM_ONE_API_KEY`. It is a `DecisionModel`: it fills typed fields and
 writes no text, so `list[Rating]` with its `str` IDs cannot be asked of it. `ai_judge_sdk.judge`
 tells it apart behind the instrumentation wrapper (`decides`) and asks another way, still in one
-request and with the same `agent_limits`:
+request and with the same `agent_limits`, except the step's `LLM_TOKEN_LIMIT`. Ollama reports the
+prompt once per question, about 400,000 input tokens for 32 candidates, so that limit refused answers
+that had already arrived (#1101). `judge_window` bounds the one request, and the budgets still count
+every token reported:
 
 - **The state** is `decision_state` (`ai_judge_sdk/_inputs.py`): the query and the candidates by positional ID, cut
   to `MAX_JUDGE_*_CHARS`, sent as JSON (a `StructuredContent` prompt), so nothing is escaped.
