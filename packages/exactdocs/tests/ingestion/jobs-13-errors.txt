@@ -157,6 +157,7 @@ exactdocs.identity.errors._sign_in.UnknownGrantError
 exactdocs.identity.errors._sign_in.UnknownSignInProviderError
 exactdocs.identity.errors._sign_in.UsernameUnavailableError
 exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError
+exactdocs.ingestion.adapters.driven.git_cli._too_big.OutputTooBigError
 exactdocs.ingestion.errors.AmbiguousRefError
 exactdocs.ingestion.errors.AutoImportFailedError
 exactdocs.ingestion.errors.CheckoutUnreadableError

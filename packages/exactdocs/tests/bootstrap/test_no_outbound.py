@@ -19,7 +19,7 @@ What is *observed* and what is only *pinned*:
   ``os.system``) and asserts what git was *told*: only git/ssh-keygen run, no ssh URL, the only
   URL is the fixture server, ``GIT_ALLOW_PROTOCOL`` is the restricted set, no proxy variable.
 - git follows an HTTP redirect on its first request (``http.followRedirects=initial``) and honours
-  proxy variables when they are set; the test clears the latter. See ``git_cli.py``.
+  proxy variables when they are set; the test clears the latter. See ``git_cli``.
 - With a proxy configured (#538), nothing bypasses it: ``test_with_a_proxy_configured_...`` runs
   the loop again with ``HTTP(S)_PROXY`` naming a loopback forward proxy and the repository under a
   ``.test`` name only that proxy knows. The import succeeds only through it, the guard sees no

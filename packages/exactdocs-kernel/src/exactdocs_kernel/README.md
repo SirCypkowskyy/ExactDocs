@@ -19,7 +19,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `errors.py` | Error vocabulary shared by all domains. |
 | `limits.py` | Input caps and shapes every domain's tools and routes agree on (one ID, one rule). |
 | `listing.py` | Sorting, filtering and cursors shared by every list endpoint: ``sort`` plus a sort-aware cursor. |
-| `network.py` | Outbound network settings (#538): which proxy a connection goes through, and which CA it trusts. |
+| `network/` | Outbound network settings (#538): which proxy a connection goes through, and which CA it trusts. |
 | `notice.py` | The untrusted-content notice every MCP result carries (prompt-injection defence). |
 | `pagination.py` | Keyset pagination shared by every list endpoint: ``limit`` plus an opaque ``cursor``. |
 | `paths.py` | The one meaning of a directory filter on article paths, shared by the catalog and retrieval. |

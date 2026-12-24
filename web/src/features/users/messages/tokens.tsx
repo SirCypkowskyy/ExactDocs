@@ -1,0 +1,88 @@
+import { defineMessages, plural } from "@/shared/lib/i18n";
+
+/** The strings of the page of every account's tokens. */
+export const tokensMessages = defineMessages(
+  {
+    /** Every account's API tokens (operators). */
+    tokens: {
+      documentTitle: "All API tokens",
+      description:
+        "Every account's API tokens, expired ones not yet removed included; never their secrets. Disabling an account or resetting its password revokes its tokens.",
+      count: (n: number) => plural.en(n, { one: "# token", other: "# tokens" }),
+      find: "Find a token",
+      findPlaceholder: "Token name",
+      label: "API tokens of every account",
+      columns: {
+        name: "Name",
+        owner: "Owner",
+        token: "Token",
+        libraries: "Libraries",
+        created: "Created",
+        expires: "Expires",
+        used: "Last used",
+      },
+      prefix: "token prefix",
+      allLibraries: "All their libraries",
+      noLibraries: "No libraries",
+      moreLibraries: (n: number, name: string) =>
+        `${plural.en(n, { one: "# more library", other: "# more libraries" })} for ${name}`,
+      librariesOf: (name: string) => `Libraries for ${name}`,
+      noExpiry: "Never",
+      expired: "Expired",
+      neverUsed: "Never",
+      expiry: "Expiry",
+      expiries: { expired: "Expired", valid: "Still valid" },
+      use: "Use",
+      uses: { unused: "Never used", used: "Used" },
+      owner: "Owner",
+      ownerTokens: "Show this person's tokens",
+      row: (name: string, owner: string) => `${name} (${owner})`,
+      emptyTitle: "No API tokens",
+      emptyBody: "Tokens show up here once someone creates one under Account → API tokens.",
+      emptyAction: "Go to your API tokens",
+      noMatchTitle: "No tokens match",
+      loadFailed: "Couldn't load the tokens.",
+    },
+  },
+  {
+    tokens: {
+      documentTitle: "Wszystkie tokeny API",
+      description:
+        "Tokeny API wszystkich kont, łącznie z wygasłymi, których jeszcze nie usunięto; nigdy ich sekrety. Wyłączenie konta lub zresetowanie jego hasła unieważnia jego tokeny.",
+      count: (n) => plural.pl(n, { one: "# token", few: "# tokeny", many: "# tokenów" }),
+      find: "Znajdź token",
+      findPlaceholder: "Nazwa tokenu",
+      label: "Tokeny API wszystkich kont",
+      columns: {
+        name: "Nazwa",
+        owner: "Właściciel",
+        token: "Token",
+        libraries: "Biblioteki",
+        created: "Utworzono",
+        expires: "Wygasa",
+        used: "Ostatnie użycie",
+      },
+      prefix: "prefiks tokenu",
+      allLibraries: "Wszystkie biblioteki właściciela",
+      noLibraries: "Brak bibliotek",
+      moreLibraries: (n, name) =>
+        `${plural.pl(n, { one: "Jeszcze # biblioteka", few: "Jeszcze # biblioteki", many: "Jeszcze # bibliotek" })} tokenu ${name}`,
+      librariesOf: (name) => `Biblioteki tokenu ${name}`,
+      noExpiry: "Nigdy",
+      expired: "Wygasł",
+      neverUsed: "Nigdy",
+      expiry: "Ważność",
+      expiries: { expired: "Wygasłe", valid: "Ważne" },
+      use: "Użycie",
+      uses: { unused: "Nigdy nieużyte", used: "Użyte" },
+      owner: "Właściciel",
+      ownerTokens: "Pokaż tokeny tej osoby",
+      row: (name, owner) => `${name} (${owner})`,
+      emptyTitle: "Brak tokenów API",
+      emptyBody: "Tokeny pojawią się tutaj, gdy ktoś utworzy token w sekcji Konto → Tokeny API.",
+      emptyAction: "Przejdź do swoich tokenów API",
+      noMatchTitle: "Żaden token nie pasuje",
+      loadFailed: "Nie udało się wczytać tokenów.",
+    },
+  },
+);

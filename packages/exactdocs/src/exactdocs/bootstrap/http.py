@@ -21,6 +21,7 @@ from exactdocs.bootstrap._routes.identity import (
     protected_router,
 )
 from exactdocs.bootstrap._routes.ingestion import include_library_routers, include_sync_triggers
+from exactdocs.bootstrap._routes.retrieval import include_ai_router, include_mode_routers
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.serving import rest
@@ -94,47 +95,6 @@ def _include_reading_routers(
             get_usage_settings=container.usage.get_usage_settings,
             caller=caller,
         )
-    )
-
-
-def _include_mode_routers(
-    protected: APIRouter,
-    container: Container,
-    *,
-    caller: Callable[..., Awaitable[str]],
-    session_caller: identity_http.CurrentCaller,
-) -> None:
-    """Add the routes of an account's own retrieval mode and of the mode rules (#731).
-
-    An account's own mode is its own to set, by session or API token. The rules are a signed-in
-    operator's, like the rest of ``/ai``.
-
-    Args:
-        protected: The router of the routes that need a caller.
-        container: The wired domains.
-        caller: The dependency naming the request's account (session or API token).
-        session_caller: The dependency that requires a signed-in session.
-    """
-    protected.include_router(
-        retrieval_http.build_account_retrieval_router(
-            get_account_retrieval=container.retrieval.get_account_retrieval,
-            set_account_retrieval=container.retrieval.set_account_retrieval,
-            caller=caller,
-        )
-    )
-    protected.include_router(
-        retrieval_http.build_mode_rules_router(
-            list_mode_rules=container.retrieval.list_mode_rules,
-            save_mode_rule=container.retrieval.save_mode_rule,
-            remove_mode_rule=container.retrieval.remove_mode_rule,
-        ),
-        dependencies=[
-            Depends(
-                identity_http.build_operator(
-                    caller=session_caller, action="manages the retrieval mode rules"
-                )
-            )
-        ],
     )
 
 
@@ -254,37 +214,8 @@ def create_app(container: Container) -> FastAPI:
         await session_caller(request, request.cookies.get(SESSION_COOKIE))
 
     _include_reading_routers(protected, container, caller=caller_id)
-    protected.include_router(
-        retrieval_http.build_library_retrieval_router(
-            get_library_retrieval=container.retrieval.get_library_retrieval,
-            set_library_retrieval=container.set_library_retrieval,
-        )
-    )
-    _include_mode_routers(protected, container, caller=caller_id, session_caller=session_caller)
-    # Instance-wide settings and spend (provider keys and URLs, every library's budgets): for a
-    # signed-in operator only, as ``/users`` is. A library role is no reason to reach them.
-    protected.include_router(
-        retrieval_http.build_ai_router(
-            list_providers=container.retrieval.administration.list_providers,
-            get_provider=container.retrieval.administration.get_provider,
-            save_provider=container.save_provider,
-            delete_provider=container.retrieval.administration.delete_provider,
-            check_provider=container.retrieval.administration.check_provider,
-            list_roles=container.retrieval.administration.list_roles,
-            set_role_thinking=container.retrieval.administration.set_role_thinking,
-            estimate_embedding=container.retrieval.estimate_embedding,
-            get_embedding_progress=container.retrieval.get_embedding_progress,
-            get_ai_usage=container.retrieval.get_ai_usage,
-            get_spend_history=container.retrieval.get_spend_history,
-        ),
-        dependencies=[
-            Depends(
-                identity_http.build_operator(
-                    caller=session_caller, action="manages the instance's AI settings"
-                )
-            )
-        ],
-    )
+    include_mode_routers(protected, container, caller=caller_id, session_caller=session_caller)
+    include_ai_router(protected, container, session_caller)
     include_library_routers(
         protected, container, current_caller=current_caller, require_session=require_session
     )

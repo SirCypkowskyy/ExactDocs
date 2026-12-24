@@ -48,6 +48,7 @@ from exactdocs.retrieval.models import (
     ChunkHeading,
     ChunkId,
     DocTarget,
+    IndexedManifest,
     ManifestStatus,
     SearchableVersion,
     SourceHost,
@@ -1253,3 +1254,19 @@ async def test_every_manifest_holding_a_stored_chunk_is_found(world: World) -> N
     ]
     assert {c.chunk.content for c in found} == {"text of shared two"}
     assert await world.chunks.holding([]) == []
+
+
+async def test_a_manifest_without_chunks_is_stored_and_asking_for_nothing_answers_nothing(
+    world: World,
+) -> None:
+    empty = IndexedManifest(manifest_id="m1", version_id="v1", library=PAYMENTS, indexed_at=T0)
+
+    assert await world.chunks.add(empty, {}, []) == 0
+    assert await world.chunks.add(empty, {}, []) is None
+    found = await world.chunks.find_manifests(
+        manifest_id="m1", library=PAYMENTS, indexed_before=None
+    )
+    assert list(found) == [empty]
+    assert await world.chunks.counts("m1") == VersionCounts(articles=0, chunks=0)
+    assert await world.chunks.get_across({}) == {}
+    assert await world.chunks.set_tags("m1", {}) == 0
