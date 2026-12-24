@@ -59,7 +59,7 @@ function Body({
   const [kind, setKind] = useState<SubjectKind>("user");
   const [role, setRole] = useState<GrantedRole>("viewer");
   const [errors, setErrors] = useState<{ subject?: string }>({});
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<{ message: string; cause: unknown }>();
   const [pending, setPending] = useState(false);
   useDialogBusy(pending);
 
@@ -89,7 +89,7 @@ function Body({
         setErrors({ subject: explainSharingError(error, language) });
         document.getElementById("share-subject")?.focus();
       } else {
-        setProblem(explainSharingError(error, language));
+        setProblem({ message: explainSharingError(error, language), cause: error });
       }
     } finally {
       setPending(false);
@@ -105,7 +105,7 @@ function Body({
       <DialogTitle>{t.share.title(libraryId)}</DialogTitle>
       <DialogDescription>{t.share.description}</DialogDescription>
       <div className="mt-5">
-        <FormAlert id="share-alert" message={problem} />
+        <FormAlert id="share-alert" {...problem} />
       </div>
       <div className="flex flex-col gap-4">
         <fieldset className="flex flex-col gap-2">

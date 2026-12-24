@@ -198,7 +198,7 @@ function AddVersionForm({
     <form onSubmit={submit} noValidate>
       <h3 className="text-section font-semibold">{t.add}</h3>
       <div className="mt-4">
-        <FormAlert id="add-version-alert" message={problem?.message} link={problem?.link} />
+        <FormAlert id="add-version-alert" {...problem} />
       </div>
       <div className="flex flex-col gap-5">
         {showCredential && kind && (
@@ -299,9 +299,7 @@ export function VersionsSection(props: Props) {
       refreshLibraries(queryClient);
     },
     onError: (error, version) => {
-      setProblem(
-        explainRemove(error, errorMessages[language].remove.version(version.ref), language),
-      );
+      setProblem(explainRemove(error, errorMessages[language].remove.version(version.ref)));
       refreshLibraries(queryClient);
     },
   });
@@ -385,6 +383,7 @@ export function VersionsSection(props: Props) {
         confirmLabel={t.confirm}
         pending={remove.isPending}
         error={problem?.message}
+        cause={problem?.cause}
         errorTone={problem?.tone}
         errorLink={problem?.link}
         onConfirm={() => removing && remove.mutate(removing)}

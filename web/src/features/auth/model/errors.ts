@@ -7,6 +7,8 @@ import type { FieldErrors } from "./session";
 export interface FormProblem {
   /** Shown in the alert above the form. */
   message?: string;
+  /** The error, for its request ID. */
+  cause?: unknown;
   fields?: FieldErrors;
   /** A way out of the problem: a plain link after the message. */
   link?: { href: "/sign-in" | "/setup"; label: string };
@@ -77,7 +79,8 @@ export function explainError(error: unknown, language: Language = currentLanguag
   if (error instanceof AdminCreated) {
     return { message: t.adminCreated, link: { href: "/sign-in", label: t.signIn } };
   }
-  if (!(error instanceof HttpError)) return { message: failureReason(error, language) };
+  if (!(error instanceof HttpError))
+    return { message: failureReason(error, language), cause: error };
   if (error.code === "invalid_credentials") {
     return { message: t.invalidCredentials };
   }
@@ -100,5 +103,5 @@ export function explainError(error: unknown, language: Language = currentLanguag
     }
     if (Object.keys(fields).length > 0) return { fields };
   }
-  return { message: failureReason(error, language) };
+  return { message: failureReason(error, language), cause: error };
 }

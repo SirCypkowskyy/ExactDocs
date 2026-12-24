@@ -14,6 +14,7 @@ export interface SyncStates {
   running: number;
   /** True when the jobs could not be loaded; the list itself is fine. */
   failedToLoad: boolean;
+  error: unknown;
   /** True until the first answer; counts of failures are not known before. */
   loading: boolean;
   retry: () => unknown;
@@ -38,7 +39,7 @@ export function useSyncStates(): SyncStates {
     }
     importing.current = now;
   }, [query.data, queryClient]);
-  const { data, isError, refetch } = query;
+  const { data, error, isError, refetch } = query;
   const syncs = useMemo(() => {
     const byLibrary = new Map<string, LatestJob[]>();
     for (const j of data ?? []) byLibrary.set(j.library, [...(byLibrary.get(j.library) ?? []), j]);
@@ -55,6 +56,7 @@ export function useSyncStates(): SyncStates {
     failed: kinds.filter((k) => k === "failed").length,
     running: kinds.filter((k) => k === "running").length,
     failedToLoad: isError && !data,
+    error,
     loading: !data && !isError,
     retry: refetch,
   };

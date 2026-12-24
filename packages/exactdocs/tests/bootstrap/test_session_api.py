@@ -14,6 +14,7 @@ from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.identity.dtos import CreateFirstAdminCommand
+from request_ids import same_but_for_id
 
 HORSE = "correct horse battery staple"
 LOGIN = {"username": "ada", "password": HORSE}
@@ -162,7 +163,7 @@ async def test_wrong_password_and_unknown_user_are_the_same_response(
     for response in (wrong, unknown, invalid_name):
         assert response.status_code == 401
         assert "set-cookie" not in response.headers
-    assert wrong.json() == unknown.json() == invalid_name.json()
+    assert same_but_for_id(wrong) == same_but_for_id(unknown) == same_but_for_id(invalid_name)
     assert wrong.json()["error"] == "invalid_credentials"
 
 

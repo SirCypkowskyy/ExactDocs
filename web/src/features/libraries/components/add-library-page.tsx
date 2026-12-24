@@ -639,7 +639,7 @@ export function AddLibraryPage() {
           {/* One child of the form's gap: each message brings its own space below. */}
           <div>
             <AddedNotice added={addedEarlier} />
-            <FormAlert id={ADD_ALERT_ID} message={problem?.message} link={problem?.link} />
+            <FormAlert id={ADD_ALERT_ID} {...problem} />
           </div>
           <AddressStep
             url={url}

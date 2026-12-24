@@ -51,8 +51,8 @@ interface Props {
 /** Who may read, change and manage one library; its admins share it, its creator hands it over. */
 export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
   const t = useMessages(messages);
-  const c = useMessages(common);
   const language = useLanguage();
+  const c = useMessages(common);
   const heading = usePageTitle(t.page.documentTitle(title || libraryId));
   const queryClient = useQueryClient();
   const summary = useQuery(sharingSummaryQueryOptions(owner, repo));
@@ -174,11 +174,10 @@ export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
 
       <FormAlert
         id="role-alert"
-        message={
-          change.isError
-            ? t.done.roleFailed(change.variables.grant, explainSharingError(change.error, language))
-            : undefined
-        }
+        {...(change.isError && {
+          message: t.done.roleFailed(change.variables.grant, explainSharingError(change.error)),
+          cause: change.error,
+        })}
       />
       <GrantsBody summary={summary} shareAction={shareButton}>
         {(callerRole) => (
@@ -262,7 +261,8 @@ export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
         }
         confirmLabel={c.remove}
         pending={remove.isPending}
-        error={remove.isError ? explainSharingError(remove.error, language) : undefined}
+        error={remove.isError ? explainSharingError(remove.error) : undefined}
+        cause={remove.error}
         onConfirm={() => {
           if (removing && !remove.isPending) remove.mutate(removing);
         }}
@@ -291,7 +291,6 @@ function GrantsBody({
   children: (caller: GrantList["caller_role"]) => ReactNode;
 }) {
   const t = useMessages(messages);
-  const language = useLanguage();
   if (summary.isPending) return <GrantsSkeleton />;
   if (summary.error instanceof HttpError && summary.error.status === 403) {
     return (
@@ -303,8 +302,8 @@ function GrantsBody({
   if (summary.isLoadingError) {
     return (
       <TableError
-        message={`${t.table.loadFailed} ${explainSharingError(summary.error, language)}`}
-        onRetry={summary.refetch}
+        message={`${t.table.loadFailed} ${explainSharingError(summary.error)}`}
+        query={summary}
       />
     );
   }

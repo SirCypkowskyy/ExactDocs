@@ -2,6 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ExactDocs REST API",
+    "description": "Every response has an `X-Request-Id` header with a random ID the server gave the request. An error repeats it in `request_id`.",
     "version": "1"
   },
   "paths": {
@@ -17048,6 +17049,11 @@
             "title": "Detail",
             "description": "What went wrong, for a person. Its wording may change between releases."
           },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "The ID the server gave this request, also in the `X-Request-Id` header. The server's log\nentry of an unexpected error has it, so quote it when you report one."
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/FieldError"
@@ -17106,6 +17112,7 @@
         "required": [
           "error",
           "detail",
+          "request_id",
           "fields",
           "close_matches",
           "library_id",

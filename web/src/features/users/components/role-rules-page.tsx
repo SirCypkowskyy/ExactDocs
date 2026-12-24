@@ -109,7 +109,7 @@ export function RoleRulesPage() {
       {list.isLoadingError ? (
         <TableError
           message={`${t.list.loadFailed} ${explainRuleError(list.error, language)}`}
-          onRetry={list.refetch}
+          query={list}
         />
       ) : list.data?.rules.length === 0 ? (
         <EmptyState
@@ -196,6 +196,7 @@ export function RoleRulesPage() {
         confirmLabel={c.remove}
         pending={remove.isPending}
         error={remove.isError ? explainRuleError(remove.error, language) : undefined}
+        cause={remove.error}
         onConfirm={() => {
           if (removing && !remove.isPending) remove.mutate(removing);
         }}

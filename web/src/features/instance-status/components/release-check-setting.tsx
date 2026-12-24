@@ -3,14 +3,18 @@ import { CircleAlert } from "lucide-react";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { PreferenceToggle } from "@/shared/ui/interface-settings";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import { releaseCheckQueryOptions, setReleaseCheck } from "../api/instance-status";
 import { messages } from "../messages";
 
-const Problem = ({ text }: { text: string }) => (
+const Problem = ({ text, cause }: { text: string; cause: unknown }) => (
   <p className="flex items-start gap-1.5 font-medium text-destructive-ink">
     <CircleAlert aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-    {text}
+    <span className="min-w-0">
+      {text}
+      <RequestId error={cause} />
+    </span>
   </p>
 );
 
@@ -43,13 +47,19 @@ export function ReleaseCheckSetting() {
           {data?.configured && <p className="mt-2">{t.configured}</p>}
           {check.isLoadingError && (
             <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Problem text={`${t.loadFailed} ${failureReason(check.error, language)}`} />
+              <Problem
+                text={`${t.loadFailed} ${failureReason(check.error, language)}`}
+                cause={check.error}
+              />
               <RetryButton onRetry={check.refetch} />
             </div>
           )}
           {change.isError && (
             <div role="alert" className="mt-2">
-              <Problem text={`${t.failed} ${failureReason(change.error, language)}`} />
+              <Problem
+                text={`${t.failed} ${failureReason(change.error, language)}`}
+                cause={change.error}
+              />
             </div>
           )}
         </>

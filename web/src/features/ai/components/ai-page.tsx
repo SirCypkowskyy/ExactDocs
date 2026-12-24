@@ -81,7 +81,7 @@ function ProvidersSection() {
         {roles.data ? (
           <RoleList roles={roles.data} />
         ) : roles.isError ? (
-          <Problem onRetry={roles.refetch}>
+          <Problem cause={roles.error} onRetry={roles.refetch}>
             {load.roles} {explainAiError(roles.error, language)}
           </Problem>
         ) : (
@@ -90,7 +90,7 @@ function ProvidersSection() {
         {providers.isPending ? (
           <CardSkeleton label={t.providers.loading} />
         ) : providers.isLoadingError ? (
-          <Problem onRetry={providers.refetch}>
+          <Problem cause={providers.error} onRetry={providers.refetch}>
             {load.providers} {explainAiError(providers.error, language)}
           </Problem>
         ) : providers.data.length === 0 ? (
@@ -171,9 +171,8 @@ function RoleThinking({ role, name }: { role: AiRole; name: "llm" | "judge" }) {
   const chosen = save.isPending ? save.variables : role.own_thinking;
   const inherited = role.thinking && !role.own_thinking ? t.thinkingLevels[role.thinking] : null;
   const hint = role.thinking_configured ? t.thinking.configured(name) : t.thinking.hint;
-  const warning = role.thinking_unsupported
-    ? t.thinking.unsupported(role.thinking_unsupported)
-    : undefined;
+  const unsupported = role.thinking_unsupported;
+  const warning = unsupported ? t.thinking.unsupported(unsupported) : undefined;
   return (
     <div className="mt-2 max-w-sm">
       <SelectField
@@ -185,6 +184,7 @@ function RoleThinking({ role, name }: { role: AiRole; name: "llm" | "judge" }) {
         error={
           save.isError ? `${failed.thinking} ${explainAiError(save.error, language)}` : warning
         }
+        cause={save.error}
         onChange={(e) => save.mutate((e.target.value || null) as ThinkingLevel | null)}
       >
         <option value="">
@@ -266,7 +266,7 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
           <p className="pending-in mb-2 text-muted-foreground">{words.running(p.name)}</p>
         )}
         {check.isError && (
-          <ErrorLine>
+          <ErrorLine cause={check.error}>
             {words.failed(p.name)} {explainAiError(check.error, language)}
           </ErrorLine>
         )}
@@ -324,7 +324,7 @@ function EmbeddingSection() {
       {progress.isPending ? (
         <CardSkeleton label={t.embedding.loading} />
       ) : progress.isLoadingError ? (
-        <Problem onRetry={progress.refetch}>
+        <Problem cause={progress.error} onRetry={progress.refetch}>
           {load.embedding} {explainAiError(progress.error, language)}
         </Problem>
       ) : (

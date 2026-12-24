@@ -9,6 +9,8 @@ interface SelectFieldProps extends Omit<React.ComponentProps<"select">, "id"> {
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
+  /** The failure behind `error`, when saving the choice failed. */
+  cause?: unknown;
 }
 
 /** A labelled native select whose hint and error are announced with it. */
@@ -17,6 +19,7 @@ export function SelectField({
   label,
   hint,
   error,
+  cause,
   className,
   children,
   ...props
@@ -48,7 +51,11 @@ export function SelectField({
           {hint}
         </p>
       )}
-      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+      {error && (
+        <FieldError id={`${id}-error`} cause={cause}>
+          {error}
+        </FieldError>
+      )}
     </div>
   );
 }

@@ -167,6 +167,19 @@ describe("route errors", () => {
     expect(await screen.findByRole("heading", { name: "Libraries" })).toBeInTheDocument();
   });
 
+  it("names the failed request, on a page and on a form", async () => {
+    const boom = { error: "internal_error", detail: "boom", request_id: "9f2c4e6a8b0d1f35" };
+    mount("/", (url) => (url.includes("/libraries?") ? json(boom, 500) : json(signedIn)));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Request ID: 9f2c4e6a8b0d1f35");
+    expect(screen.getByRole("button", { name: "Copy request ID" })).toBeVisible();
+    cleanup();
+    mount("/sign-in", (_, init) => (init?.method === "POST" ? json(boom, 500) : json(signedOut)));
+    await userEvent.type(await screen.findByLabelText("Username"), "ada");
+    await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("9f2c4e6a8b0d1f35")).toBeVisible();
+  });
+
   it("asks for the session again from an unknown address", async () => {
     let healthy = false;
     mount("/nothing/here", () => (healthy ? json(signedIn) : json({ error: "internal" }, 500)));

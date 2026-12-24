@@ -181,10 +181,10 @@ def step_bad_pushes(context: Context) -> None:
     ]
 
 
-@then("each answer is 401 with the same body")
+@then("each answer is 401 with the same body but for its request ID")
 def step_same_401(context: Context) -> None:
     assert {a.status_code for a in context.answers} == {HTTPStatus.UNAUTHORIZED}
-    bodies = {a.content for a in context.answers}
+    bodies = {a.text.replace(a.headers["X-Request-Id"], "") for a in context.answers}
     assert len(bodies) == 1, bodies
     assert context.answers[0].json()["error"] == "invalid_signature"
 

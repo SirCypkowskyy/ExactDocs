@@ -35,6 +35,8 @@ type Shared = {
   legend: string;
   hint?: string | undefined;
   error?: string | undefined;
+  /** The failure behind `error`, when saving the choice failed. */
+  cause?: unknown;
   /** Every mode with whether it can run and whether this account may use it. */
   modes: readonly ModeStatus[];
   /** Shown, not changeable (the instance's mode, set in the configuration). */
@@ -221,7 +223,7 @@ export function ModePicker(props: Single | Multiple) {
         })}
       </ul>
       {error && (
-        <FieldError id={`${id}-error`} className="mt-2">
+        <FieldError id={`${id}-error`} cause={props.cause} className="mt-2">
           {error}
         </FieldError>
       )}

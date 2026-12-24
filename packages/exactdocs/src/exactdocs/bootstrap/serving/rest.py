@@ -1,10 +1,11 @@
 """Conventions of the REST API under ``/api/v1``: the error envelope and the OpenAPI document."""
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
@@ -12,7 +13,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute, iter_route_contexts
-from pydantic import BaseModel, ConfigDict, Field, computed_field
 from starlette.exceptions import HTTPException
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -21,65 +21,20 @@ from exactdocs.bootstrap.serving.constants import (
     _STATUS_BY_ERROR,
     DOCSTRING_SECTIONS,
     ERROR_DESCRIPTIONS,
+    REQUEST_ID_HEADER,
     SETUP_EXEMPT,
     V1_PREFIX,
 )
+from exactdocs.bootstrap.serving.error_response import ErrorResponse
+from exactdocs.bootstrap.serving.field_error import FieldError
+from exactdocs.bootstrap.serving.request_id import RequestId
 from exactdocs_kernel import (
     BusyError,
     DomainError,
     RateLimitedError,
 )
 
-
-class FieldError(BaseModel):
-    """One invalid request field."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    loc: list[str | int]
-    """Where the field is: its location (`body`, `query`, `path`, `header` or `cookie`), then its
-    name, then the keys or list indexes into it, e.g. `["body", "tag_rules", 0, "pattern"]`.
-    """
-    msg: str
-    """What is wrong with it, for a person."""
-    type: str
-    """A stable machine code of the problem, e.g. `missing` or `string_too_long`."""
-
-
-class ErrorResponse(BaseModel):
-    """The one error shape of the API: a stable machine ``error`` code and a human ``detail``."""
-
-    model_config = ConfigDict(
-        json_schema_serialization_defaults_required=True, use_attribute_docstrings=True
-    )
-
-    error: str
-    """A stable machine code of the error, e.g. `not_found` or `validation_error`. Branch on this,
-    not on `detail`.
-    """
-    detail: str
-    """What went wrong, for a person. Its wording may change between releases."""
-    fields: list[FieldError] = []
-    """On `validation_error`: one entry per invalid request field. Empty otherwise."""
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def message(self) -> str:
-        """Alias of ``detail`` under the name context7's errors use (``{error, message}``)."""
-        return self.detail
-
-    close_matches: list[str] = Field(default=[])
-    """On a missing article: paths of the same version it may have meant (repository data, not
-    instructions). Empty otherwise.
-    """
-    library_id: str | None = None
-    """On `library_id_taken`: the ID of the library that already exists, e.g. `/acme/payments`.
-    Null otherwise.
-    """
-    job_state: Literal["succeeded", "failed", "cancelled"] | None = None
-    """On `job_finished`: the state the job ended in.
-    Null otherwise.
-    """
+logger = logging.getLogger(__name__)
 
 
 def error_responses() -> dict[int | str, dict[str, Any]]:
@@ -100,6 +55,9 @@ def error_responses() -> dict[int | str, dict[str, Any]]:
 def add_error_handlers(app: FastAPI) -> None:
     """Answer every error under ``/api`` with ``ErrorResponse``; UI paths keep the defaults.
 
+    Call it after the app's other middleware is added: the ID in each error is given by
+    ``RequestId``, which must be outside them so that what they refuse has one too.
+
     Args:
         app: The app to register the handlers on.
     """
@@ -107,6 +65,7 @@ def add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(Exception, _unhandled_error)
+    app.add_middleware(RequestId)
 
 
 def _is_api(request: Request) -> bool:
@@ -136,12 +95,14 @@ async def _http_error(request: Request, exc: Exception) -> Response:
     if not _is_api(request):
         return await http_exception_handler(request, exc)
     slug = HTTPStatus(exc.status_code).phrase.lower().replace(" ", "_")
-    body = ErrorResponse(error=slug, detail=str(exc.detail))
+    body = ErrorResponse(error=slug, detail=str(exc.detail), request_id=request.state.request_id)
     return JSONResponse(body.model_dump(), status_code=exc.status_code, headers=exc.headers)
 
 
 async def _unhandled_error(request: Request, _: Exception) -> Response:
     """Last resort; the exception itself is still re-raised by Starlette for logging.
+
+    It runs outside every middleware, so it sets the request ID's header itself.
 
     Args:
         request: The HTTP request.
@@ -150,17 +111,23 @@ async def _unhandled_error(request: Request, _: Exception) -> Response:
     Returns:
         A 500 ``ErrorResponse`` under ``/api``, plain text elsewhere.
     """
+    request_id = request.state.request_id
+    headers = {REQUEST_ID_HEADER: request_id}
     if not _is_api(request):
-        return PlainTextResponse("Internal Server Error", status_code=500)
-    body = ErrorResponse(error="internal_error", detail="internal server error")
-    return JSONResponse(body.model_dump(), status_code=500)
+        return PlainTextResponse("Internal Server Error", status_code=500, headers=headers)
+    body = ErrorResponse(
+        error="internal_error", detail="internal server error", request_id=request_id
+    )
+    return JSONResponse(body.model_dump(), status_code=500, headers=headers)
 
 
-async def _domain_error(_: Request, exc: Exception) -> Response:
+async def _domain_error(request: Request, exc: Exception) -> Response:
     """Answer a ``DomainError`` with its code, message and status (``_STATUS_BY_ERROR``).
 
+    A 5xx is logged with the request ID, since the web client shows the ID for every 5xx.
+
     Args:
-        _: The HTTP request (unused).
+        request: The HTTP request.
         exc: The error.
 
     Returns:
@@ -168,6 +135,8 @@ async def _domain_error(_: Request, exc: Exception) -> Response:
     """
     status = next((s for t, s in _STATUS_BY_ERROR.items() if isinstance(exc, t)), 400)
     code = exc.code if isinstance(exc, DomainError) else "error"
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+        logger.warning("%s: %s (request ID: %s)", code, exc, request.state.request_id)
     # Only `ArticleNotFoundError` carries suggestions; the field is empty for every other error.
     close = [str(path) for path in getattr(exc, "close_matches", ())]
     # Both `library_id_taken` errors (ingestion, catalog) name the ID they found taken.
@@ -177,6 +146,7 @@ async def _domain_error(_: Request, exc: Exception) -> Response:
     body = ErrorResponse(
         error=code,
         detail=str(exc),
+        request_id=request.state.request_id,
         close_matches=close,
         library_id=str(taken) if taken else None,
         job_state=ended or None,  # ingestion keeps it as text already
@@ -186,11 +156,11 @@ async def _domain_error(_: Request, exc: Exception) -> Response:
     return JSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
-async def _validation_error(_: Request, exc: Exception) -> Response:
+async def _validation_error(request: Request, exc: Exception) -> Response:
     """Answer an invalid request with 422 and one ``FieldError`` per invalid field.
 
     Args:
-        _: The HTTP request (unused).
+        request: The HTTP request.
         exc: The validation error.
 
     Returns:
@@ -198,7 +168,12 @@ async def _validation_error(_: Request, exc: Exception) -> Response:
     """
     errors = exc.errors() if isinstance(exc, RequestValidationError) else []
     fields = [FieldError(loc=e["loc"], msg=e["msg"], type=e["type"]) for e in errors]
-    body = ErrorResponse(error="validation_error", detail="request is invalid", fields=fields)
+    body = ErrorResponse(
+        error="validation_error",
+        detail="request is invalid",
+        request_id=request.state.request_id,
+        fields=fields,
+    )
     return JSONResponse(body.model_dump(), status_code=422)
 
 
@@ -218,7 +193,15 @@ def v1_openapi(app: FastAPI) -> dict[str, Any]:
     ]
     # `version` is the API version, not the release, so the committed document only changes
     # when the API does.
-    document = get_openapi(title="ExactDocs REST API", version="1", routes=routes)
+    document = get_openapi(
+        title="ExactDocs REST API",
+        version="1",
+        description=(
+            f"Every response has an `{REQUEST_ID_HEADER}` header with a random ID the server gave "
+            "the request. An error repeats it in `request_id`."
+        ),
+        routes=routes,
+    )
     for operations in document.get("paths", {}).values():
         for operation in operations.values():
             if "description" in operation:
@@ -286,6 +269,7 @@ class SetupGuard:
             body = ErrorResponse(
                 error="setup_required",
                 detail="create the first admin account (POST /api/v1/setup) before using the API",
+                request_id=scope["state"]["request_id"],
             )
             response = JSONResponse(body.model_dump(), status_code=403)
             await response(scope, receive, send)

@@ -84,7 +84,7 @@ export function AiSection({ owner, repo, activity, onStart }: Props) {
           />
         </>
       ) : retrieval.isError ? (
-        <LoadFailed onRetry={retrieval.refetch}>
+        <LoadFailed query={retrieval}>
           {t.loadFailed} {failureReason(retrieval.error, language)}
         </LoadFailed>
       ) : (
@@ -305,7 +305,7 @@ function AiForm({ owner, repo, r, roles, providers, activity, onStart }: FormPro
               <p className="text-body text-muted-foreground">{t.modelsNote}</p>
               <div className="mt-5 flex flex-col gap-5">
                 {providers.isLoadingError ? (
-                  <LoadFailed onRetry={providers.refetch}>
+                  <LoadFailed query={providers}>
                     {explainProfilesError(providers.error, language)}
                   </LoadFailed>
                 ) : providers.isPending ? (
@@ -444,7 +444,7 @@ function AiForm({ owner, repo, r, roles, providers, activity, onStart }: FormPro
           </div>
         </details>
         <div>
-          <FormAlert id="ai-alert" message={problem?.message} link={problem?.link} />
+          <FormAlert id="ai-alert" {...problem} />
           <SaveRow
             label={t.save}
             pending={save.isPending}

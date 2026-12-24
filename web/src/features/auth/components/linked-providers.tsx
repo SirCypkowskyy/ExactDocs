@@ -122,13 +122,13 @@ export function LinkedProviders({
   const explained = explainProblem(problem, language);
   return (
     <Section id="providers" title={t.title} icon={<Link2 />} description={t.description}>
-      <FormAlert id={PROVIDERS_ALERT_ID} message={explained?.message} link={explained?.link} />
+      <FormAlert id={PROVIDERS_ALERT_ID} {...explained} />
       {query.isPending ? (
         <ProvidersSkeleton label={t.loading} rows={session?.providers?.length || 2} />
       ) : query.isLoadingError ? (
         <TableError
           message={`${t.loadFailed} ${failureReason(query.error, language)}`}
-          onRetry={query.refetch}
+          query={query}
         />
       ) : (
         <ul
@@ -172,7 +172,6 @@ function UnlinkDialog({
   list: RefObject<HTMLUListElement | null>;
 }) {
   const t = useMessages(messages).providers;
-  const language = useLanguage();
   const queryClient = useQueryClient();
   const focusAfter = useRef<string>(undefined);
   const remove = useMutation({
@@ -201,9 +200,8 @@ function UnlinkDialog({
       confirmLabel={t.confirm}
       icon={<Unlink aria-hidden="true" data-icon-motion="warn" />}
       pending={remove.isPending}
-      error={
-        remove.isError ? explainProviderError(remove.error, name, language).message : undefined
-      }
+      error={remove.isError ? explainProviderError(remove.error, name).message : undefined}
+      cause={remove.error}
       onConfirm={() => target && remove.mutate(target)}
       onCloseAutoFocus={(event) => {
         const gone = focusAfter.current;

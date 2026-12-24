@@ -35,6 +35,7 @@ from app_lifespan import serving
 from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
+from exactdocs.bootstrap.serving.request_id import RequestId
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.bootstrap.telemetry.constants import SDK_MODULE
 from exactdocs.bootstrap.telemetry.otel import redact_query, scrub, without_prompts
@@ -217,6 +218,7 @@ def metrics_client(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     def build(token: str | None) -> TestClient:
         app = FastAPI()
+        app.add_middleware(RequestId)
         app.include_router(build_metrics_router(token=SecretStr(token) if token else None))
         return TestClient(app)
 

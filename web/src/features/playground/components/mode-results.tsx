@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import { playgroundSearchQueryOptions } from "../api/playground-queries";
 import { MODE_ICONS, resultCard, resultList } from "../constants";
@@ -78,6 +79,7 @@ export function ModeResults({
           {error instanceof HttpError && error.code === "mode_unavailable"
             ? t.results.unavailable(error.message)
             : `${t.results.failed} ${failureReason(error, language)}`}
+          <RequestId error={error} />
         </Notice>
       )}
       {!isLoadingError && !data && (

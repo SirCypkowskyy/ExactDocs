@@ -4,6 +4,7 @@ import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import { messages } from "../messages";
 
@@ -31,6 +32,7 @@ export function Failed({
     >
       {refName && `${t.version(refName)} `}
       {failureReason(error, language)}
+      <RequestId error={error} />
     </EmptyState>
   );
 }

@@ -392,10 +392,8 @@ export function UsersPage({
       {toggle.isError && !disabling && (
         <FormAlert
           id="users-alert"
-          message={t.enableFailed(
-            toggle.variables.user.username,
-            explainUserError(toggle.error, language),
-          )}
+          message={t.enableFailed(toggle.variables.user.username, explainUserError(toggle.error))}
+          cause={toggle.error}
         />
       )}
       <div data-tour="users-table">
@@ -459,6 +457,7 @@ export function UsersPage({
         icon={<UserX aria-hidden="true" data-icon-motion="warn" />}
         pending={toggle.isPending}
         error={toggle.isError && disabling ? explainUserError(toggle.error, language) : undefined}
+        cause={toggle.error}
         onConfirm={() => {
           if (disabling && !toggle.isPending) toggle.mutate({ user: disabling, disabled: true });
         }}

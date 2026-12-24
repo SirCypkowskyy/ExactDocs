@@ -1,6 +1,7 @@
 import { CircleAlert } from "lucide-react";
 import { useLanguage } from "@/shared/lib/i18n";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 
 /** A block that failed to load: what failed and why, inside the block, with a way to retry. */
@@ -23,6 +24,7 @@ export function BlockProblem({
         <CircleAlert aria-hidden="true" className="mt-0.5 size-4 flex-none" />
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <span className="font-medium">{message}</span> {failureReason(error, language)}
+          <RequestId error={error} />
         </span>
       </p>
       <RetryButton variant="ghost" onRetry={onRetry} />

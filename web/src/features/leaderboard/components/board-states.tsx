@@ -5,6 +5,7 @@ import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import { leaderboardMessages } from "../messages";
 import type { Board, Leaderboard } from "../model/leaderboard";
@@ -39,6 +40,7 @@ export function BoardProblem({
       }
     >
       {!off && failureReason(error, language)}
+      <RequestId error={error} />
     </EmptyState>
   );
 }
@@ -57,6 +59,7 @@ export function PeopleUnknown({ error, onRetry }: { error: unknown; onRetry: () 
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <span className="font-medium">{t.people.unknown}</span>{" "}
           <span className="text-muted-foreground">{failureReason(error, language)}</span>
+          <RequestId error={error} />
         </span>
       </p>
       <RetryButton onRetry={onRetry} />

@@ -1,7 +1,7 @@
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
-import { failureReason } from "@/shared/ui/states/failure";
+import { explained, failureReason } from "@/shared/ui/states/failure";
 import { listMessages } from "../messages/list";
 
 export type Library = components["schemas"]["LibrarySummary"];
@@ -20,12 +20,13 @@ export function explainReimport(
   language: Language = currentLanguage(),
 ): {
   message: string;
+  cause?: unknown;
   tone?: "info";
   final?: boolean;
 } {
   const t = listMessages[language].reimport;
   const kept = (why: string) => `${why} ${t.kept}`;
-  const failed = { message: `${t.failed} ${failureReason(error, language)}` };
+  const failed = explained(t.failed, error, language);
   if (!(error instanceof HttpError)) return failed;
   if (error.status === 401) return { message: t.sessionEnded };
   if (error.status === 403) return { message: t.forbidden };

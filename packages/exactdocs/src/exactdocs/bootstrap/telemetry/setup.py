@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 from opentelemetry import metrics, trace
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.serving.rest import ErrorResponse
+from exactdocs.bootstrap.serving.error_response import ErrorResponse
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry.constants import (
     ERROR_TYPE_ATTRIBUTE,
@@ -116,12 +116,10 @@ def build_metrics_router(*, token: SecretStr | None = None) -> APIRouter:
                 body = ErrorResponse(
                     error="unauthenticated",
                     detail="send EXACTDOCS_METRICS_TOKEN as a bearer token to scrape /metrics",
+                    request_id=request.state.request_id,
                 )
-                return JSONResponse(
-                    body.model_dump(),
-                    status_code=HTTPStatus.UNAUTHORIZED,
-                    headers={"WWW-Authenticate": "Bearer"},
-                )
+                headers = {"WWW-Authenticate": "Bearer"}
+                return JSONResponse(body.model_dump(), HTTPStatus.UNAUTHORIZED, headers)
         body, content_type = importlib.import_module(SDK_MODULE).exposition()
         return Response(content=body, media_type=content_type)
 

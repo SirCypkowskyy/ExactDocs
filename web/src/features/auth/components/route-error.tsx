@@ -8,6 +8,7 @@ import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { Button } from "@/shared/ui/button";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { StatusScreen } from "@/shared/ui/status-screen";
 import { expireSession } from "../api/session-query";
 import { messages } from "../messages";
@@ -80,6 +81,7 @@ export function RouteError({
       }
     >
       <p>{failureReason(error, language)}</p>
+      <RequestId error={error} />
     </StatusScreen>
   );
 }

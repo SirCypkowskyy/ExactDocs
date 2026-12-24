@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "../button";
 import { messages } from "../messages";
 import { Skeleton } from "../skeleton";
+import { type FailedQuery, RequestId } from "../states/load-failed";
 import { stateMessages } from "../states/messages";
 import { RetryButton } from "../states/retry-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../table";
@@ -156,11 +157,11 @@ export function TableNoMatch({
  */
 export function TableError({
   message,
-  onRetry,
+  query,
   retryLabel,
 }: {
   message?: ReactNode;
-  onRetry: () => unknown;
+  query: FailedQuery;
   retryLabel?: ReactNode;
 }) {
   const t = useMessages(messages).dataTable;
@@ -168,8 +169,13 @@ export function TableError({
     <TableMessage
       role="alert"
       icon={CircleAlert}
-      title={message ?? t.loadFailed}
-      action={<RetryButton onRetry={onRetry}>{retryLabel}</RetryButton>}
+      title={
+        <>
+          {message ?? t.loadFailed}
+          <RequestId error={query.error} />
+        </>
+      }
+      action={<RetryButton onRetry={query.refetch}>{retryLabel}</RetryButton>}
     />
   );
 }

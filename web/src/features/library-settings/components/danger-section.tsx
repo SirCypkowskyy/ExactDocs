@@ -98,6 +98,7 @@ export function DangerSection({
         confirmLabel={t.danger.confirm}
         pending={remove.isPending}
         error={problem?.message}
+        cause={problem?.cause}
         errorTone={problem?.tone}
         errorLink={problem?.link}
         onConfirm={() => remove.mutate()}

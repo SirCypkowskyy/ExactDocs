@@ -68,6 +68,14 @@ describe("the token table", () => {
     vi.unstubAllGlobals();
   });
 
+  it("names the failed request when the list cannot be loaded", async () => {
+    const boom = { error: "internal_error", detail: "boom", request_id: "9f2c4e6a8b0d1f35" };
+    vi.stubGlobal("fetch", async () => Response.json(boom, { status: 500 }));
+    renderSection();
+    expect(await screen.findByText("9f2c4e6a8b0d1f35")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Copy request ID" })).toBeVisible();
+  });
+
   it("keeps only what the table knows from a hand-edited URL", () => {
     expect(
       parseTokensView({

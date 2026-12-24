@@ -175,7 +175,7 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
 
   return (
     <form ref={form} onSubmit={submit} onInput={correct} noValidate className="max-w-md">
-      <FormAlert id={PASSWORD_ALERT_ID} message={problem.message} link={problem.link} />
+      <FormAlert id={PASSWORD_ALERT_ID} {...problem} />
       <div className="flex flex-col gap-5">
         <PasswordInput {...box("current")} autoComplete="current-password" />
         <PasswordInput

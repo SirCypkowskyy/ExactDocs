@@ -401,7 +401,6 @@ def create_app(container: Container) -> FastAPI:
         # up an SDK (none otherwise, so none are made). It never adds exporters of its own.
         telemetry={"exclude": is_untraced, "auto_configure": False},
     )
-    rest.add_error_handlers(app)
 
     async def setup_required() -> bool:
         """Tell whether the instance still needs its first admin.
@@ -421,6 +420,7 @@ def create_app(container: Container) -> FastAPI:
     )
     # The probes answer any Host (with no details for an untrusted one); everything else checks it.
     app.add_middleware(ProbeAwareHostCheck.wrap, trusted_hosts=settings.trusted_hosts)
+    rest.add_error_handlers(app)  # last: its request ID is outside every check above
 
     api = APIRouter(prefix="/api")
 

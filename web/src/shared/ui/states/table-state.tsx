@@ -39,7 +39,13 @@ export function stateOf<T extends RowData>(
   { empty, noMatch, errorMessage, retryLabel }: TableStates,
 ): ReactNode {
   if (model.status === "error") {
-    return <TableError message={errorMessage} onRetry={model.retry} retryLabel={retryLabel} />;
+    return (
+      <TableError
+        message={errorMessage}
+        query={{ error: model.error, refetch: model.retry }}
+        retryLabel={retryLabel}
+      />
+    );
   }
   if (model.status !== "ready" || model.rows.length > 0 || model.busy) return null;
   if (model.filtered) {

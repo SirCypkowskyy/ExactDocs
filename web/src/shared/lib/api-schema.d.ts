@@ -3939,6 +3939,12 @@ export interface components {
              */
             readonly detail: string;
             /**
+             * Request Id
+             * @description The ID the server gave this request, also in the `X-Request-Id` header. The server's log
+             *     entry of an unexpected error has it, so quote it when you report one.
+             */
+            readonly request_id: string;
+            /**
              * Fields
              * @description On `validation_error`: one entry per invalid request field. Empty otherwise.
              * @default []

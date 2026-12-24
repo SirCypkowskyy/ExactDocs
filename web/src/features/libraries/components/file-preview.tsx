@@ -292,7 +292,7 @@ export function SelectionPreview({ url, version, include, exclude }: SelectionPr
           {t.selectionHint(version ? <span className="font-mono text-mono">{version}</span> : null)}
         </p>
       </div>
-      <FormAlert id="preview-alert" message={problem?.message} link={problem?.link} />
+      <FormAlert id="preview-alert" {...problem} />
       <p role="status" className="sr-only">
         {shown && !preview.pending ? previewCountText(shown.result, language) : ""}
       </p>
