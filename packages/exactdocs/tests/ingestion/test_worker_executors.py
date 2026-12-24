@@ -16,14 +16,13 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from dbos import DBOS
 
-from exactdocs.ingestion.adapters.driving import dbos_worker
-from exactdocs.ingestion.adapters.driving.dbos_worker import (
-    DbosJobWorker,
-    sort_workflows,
-    tick_retention,
-)
+from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, _halting
+from exactdocs.ingestion.adapters.driving.dbos_worker._upkeep import sort_workflows, tick_retention
+from exactdocs.ingestion.constants._jobs import SCHEDULE_WORKFLOW
 from exactdocs.ingestion.kinds import SlotState
+from replace_dbos import replace_dbos
 
 LIVE = ["ENQUEUED", "PENDING", "DELAYED"]
 
@@ -136,8 +135,8 @@ async def test_the_workflows_are_listed_and_replaced_in_one_turn(
         assert resuming is not None
         await resuming()
 
-    monkeypatch.setattr(dbos_worker.DBOS, "list_workflows_async", listed)
-    monkeypatch.setattr(dbos_worker.DBOS, "delete_workflows_async", delete)
+    monkeypatch.setattr(DBOS, "list_workflows_async", listed)
+    monkeypatch.setattr(DBOS, "delete_workflows_async", delete)
 
     subject = replace(worker(slots), recover_jobs=recover)
     await subject._recover("exactdocs-0")  # ruff: ignore[private-member-access]
@@ -167,8 +166,8 @@ async def test_a_free_slot_is_adopted_only_once_it_stayed_free(
         assert queue_name == "q"
         resumed.append(ids)
 
-    monkeypatch.setattr(dbos_worker.DBOS, "list_workflows_async", pending)
-    monkeypatch.setattr(dbos_worker.DBOS, "resume_workflows_async", resume)
+    monkeypatch.setattr(DBOS, "list_workflows_async", pending)
+    monkeypatch.setattr(DBOS, "resume_workflows_async", resume)
     slots = FakeSlots(dead={"exactdocs-1"})
     subject = worker(slots, now=now)
 
@@ -191,8 +190,8 @@ async def test_a_slot_taken_back_in_time_is_not_adopted(monkeypatch: pytest.Monk
     async def resume(ids: list[str], **_: object) -> None:
         resumed.append(ids)
 
-    monkeypatch.setattr(dbos_worker.DBOS, "list_workflows_async", pending)
-    monkeypatch.setattr(dbos_worker.DBOS, "resume_workflows_async", resume)
+    monkeypatch.setattr(DBOS, "list_workflows_async", pending)
+    monkeypatch.setattr(DBOS, "resume_workflows_async", resume)
     slots = FakeSlots(dead={"exactdocs-1"})
     subject = worker(slots, now=now)
 
@@ -229,8 +228,8 @@ def no_dbos(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         def destroy(self) -> None:
             calls.append("client closed")
 
-    monkeypatch.setattr(dbos_worker.DBOS, "destroy", destroy)
-    monkeypatch.setattr(dbos_worker, "DBOSClient", Client)
+    monkeypatch.setattr(DBOS, "destroy", destroy)
+    monkeypatch.setattr(_halting, "DBOSClient", Client)
     return calls
 
 
@@ -318,7 +317,7 @@ async def test_a_halt_whose_dbos_hangs_still_stops_the_process_at_halt_timeout(
         no_dbos.append("destroy")
         unblock.wait(5)
 
-    monkeypatch.setattr(dbos_worker.DBOS, "destroy", hanging_destroy)
+    monkeypatch.setattr(DBOS, "destroy", hanging_destroy)
     lost: list[str] = []
     slots = FakeSlots(states=[SlotState.LOST])
     subject = worker(slots, lost)
@@ -339,7 +338,7 @@ async def test_a_stop_cancelled_again_does_not_wait_for_a_job_that_delays_its_ca
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
     released = asyncio.Event()
     started = asyncio.Event()
     jobs: list[asyncio.Task[None]] = []
@@ -416,7 +415,7 @@ async def test_a_second_stop_during_stop_grace_still_cancels_every_task_before_d
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
     cancelled: list[str] = []
     running = asyncio.Event()
     forgetting = asyncio.Event()
@@ -512,7 +511,7 @@ async def test_a_retaken_slot_whose_jobs_were_adopted_meanwhile_counts_as_lost(
     async def status(job_id: str) -> Any:
         return workflow(job_id, "exactdocs-3", "PENDING")  # another process runs it now
 
-    monkeypatch.setattr(dbos_worker.DBOS, "get_workflow_status_async", status)
+    monkeypatch.setattr(DBOS, "get_workflow_status_async", status)
     lost: list[str] = []
     slots = FakeSlots(states=[SlotState.RETAKEN])
     subject = worker(slots, lost)
@@ -529,7 +528,7 @@ async def test_a_retaken_slot_with_its_jobs_still_its_own_goes_on(
     async def status(job_id: str) -> Any:
         return workflow(job_id, "exactdocs-0", "PENDING")
 
-    monkeypatch.setattr(dbos_worker.DBOS, "get_workflow_status_async", status)
+    monkeypatch.setattr(DBOS, "get_workflow_status_async", status)
     lost: list[str] = []
     slots = FakeSlots(states=[SlotState.RETAKEN])
     subject = worker(slots, lost)
@@ -556,7 +555,7 @@ async def test_a_retaken_slot_whose_job_check_hangs_is_given_up_within_one_check
         await asyncio.sleep(60)
         return workflow(job_id, "exactdocs-0", "PENDING")
 
-    monkeypatch.setattr(dbos_worker.DBOS, "get_workflow_status_async", hanging_status)
+    monkeypatch.setattr(DBOS, "get_workflow_status_async", hanging_status)
     loop = asyncio.get_running_loop()
     stopped: list[float] = []
     slots = SlowRetake()
@@ -619,12 +618,12 @@ async def test_old_ended_ticks_are_pruned_and_recent_ones_kept(
     async def delete(ids: list[str]) -> None:
         deleted.append(ids)
 
-    monkeypatch.setattr(dbos_worker.DBOS, "list_workflows_async", listed)
-    monkeypatch.setattr(dbos_worker.DBOS, "delete_workflows_async", delete)
+    monkeypatch.setattr(DBOS, "list_workflows_async", listed)
+    monkeypatch.setattr(DBOS, "delete_workflows_async", delete)
 
     await worker(FakeSlots()).prune_ticks()
 
-    assert asked["name"] == dbos_worker.SCHEDULE_WORKFLOW
+    assert asked["name"] == SCHEDULE_WORKFLOW
     assert "end_time" in asked  # only those created before the retention
     assert deleted == [["sched-x-1"]]
 
@@ -682,7 +681,7 @@ async def test_a_slot_lost_during_a_slow_startup_is_given_up_counting_from_the_c
     stopped_at: list[float] = []
     stopping = asyncio.Event()
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
 
     async def slow_recovery(**_: object) -> None:
         now[0] += 6  # the startup outlasts the give-up time (5 s here)...
@@ -715,7 +714,7 @@ async def test_a_slot_lost_while_the_recovery_runs_stops_the_worker_before_adopt
     stopped_at: list[float] = []
     recovered: list[float] = []
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
 
     async def endless_recovery(**_: object) -> None:
         for _step in range(40):  # 20 s: twice the adoption grace (10 s here)
@@ -755,7 +754,7 @@ async def test_a_slot_held_after_a_long_claim_still_waits_out_an_outage(
     lost: list[str] = []
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
     monkeypatch.setattr(StartingDbos, "launched", False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
     # The slot left pending jobs: the claim waited its grace, longer than the give-up time (5 s).
     slots = OutageFromLaunch(clock=now, claim_takes=15)
     subject = worker(slots, lost, now=now)
@@ -785,7 +784,7 @@ async def test_a_restarted_worker_counts_a_slot_free_only_from_what_it_saw(
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
     monkeypatch.setattr(StartingDbos, "list_workflows_async", staticmethod(pending))
     monkeypatch.setattr(StartingDbos, "resume_workflows_async", staticmethod(resume), raising=False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
     slots = FakeSlots(dead={"exactdocs-2"})
     subject = worker(slots, [], now=now)
 
@@ -821,7 +820,7 @@ async def test_a_slot_lost_while_dbos_fails_to_stop_still_stops_the_process(
         lost.append("stop")
         stopping.set()
 
-    monkeypatch.setattr(dbos_worker, "DBOS", FailingToStop)
+    replace_dbos(monkeypatch, FailingToStop)
     slots = FakeSlots(states=[SlotState.HELD, SlotState.HELD, SlotState.HELD, SlotState.LOST])
     subject = replace(worker(slots), on_slot_lost=stop, slot_check_interval=0.01)
 
@@ -840,7 +839,7 @@ async def test_a_slot_taken_before_dbos_launches_fails_the_start_before_launch(
     lost: list[str] = []
     monkeypatch.setattr(StartingDbos, "stopped", [], raising=False)
     monkeypatch.setattr(StartingDbos, "launched", False)
-    monkeypatch.setattr(dbos_worker, "DBOS", StartingDbos)
+    replace_dbos(monkeypatch, StartingDbos)
     # The slot's connection died during the claim's grace, and another process took the slot.
     slots = FakeSlots(states=[SlotState.LOST])
     subject = worker(slots, lost)
@@ -883,7 +882,7 @@ class FailingStartup:
             message = "the recovery failed"
             raise ValueError(message)
 
-        monkeypatch.setattr(dbos_worker, "DBOS", SlowToStop)
+        replace_dbos(monkeypatch, SlowToStop)
         slots = FakeSlots(states=[SlotState.HELD, SlotState.LOST])
         return replace(worker(slots, []), recover_jobs=failing_recovery)
 

@@ -1,9 +1,8 @@
 """Constants of ``exactdocs.ingestion``: every fixed value its modules share.
 
 Each is ``Final`` and documented (see docs/architecture/conventions.md). The topic modules hold
-them. This package re-exports the names read outside the domain, and those that modules over the
-size limit read from it: the two ``_unsplit`` modules #885 and #886 are cutting, ``http.py`` and
-``dbos_worker.py``. Modules inside the domain import the others from their topic module
+them. This package re-exports the names read outside the domain, and some that only the domain
+and the tests read. Modules inside the domain import the others from their topic module
 (docs/decisions/domain-constants.md).
 """
 
@@ -17,7 +16,6 @@ from exactdocs.ingestion.constants._chunker import (
     MERGED_HEADINGS_VERSION,
     PARSER_VERSION,
 )
-from exactdocs.ingestion.constants._dtos import SET_AUTO_SYNC_DESCRIPTION
 from exactdocs.ingestion.constants._git import (
     ALLOWED_PROTOCOLS,
     CHECKED_KINDS,
@@ -46,7 +44,6 @@ from exactdocs.ingestion.constants._jobs import (
     DEFAULT_STATS_DAYS,
     EMBED_ATTEMPTS,
     EMBED_RETRY_SECONDS,
-    EVERY_MINUTE,
     JOB_SORT_FIELDS,
     LEGACY_CODES,
     MAX_CHECK_ERROR,
@@ -61,7 +58,6 @@ from exactdocs.ingestion.constants._jobs import (
     PERMANENT_IMPORT_FAILURES,
     QUEUE,
     SCHEDULE,
-    SCHEDULE_WORKFLOW,
     STEPS_VERSION,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
@@ -126,7 +122,6 @@ from exactdocs.ingestion.constants._use_cases import (
 from exactdocs.ingestion.constants._webhooks import (
     GITHUB_SIGNATURE_HEADER,
     MAX_DELIVERY_ID,
-    MAX_WEBHOOK_BYTES,
     SIGNATURE_SCHEME,
     WEBHOOK_DELIVERY_TTL,
     WEBHOOK_SECRET_BYTES,
@@ -157,7 +152,6 @@ __all__ = [
     "DEFAULT_STATS_DAYS",
     "EMBED_ATTEMPTS",
     "EMBED_RETRY_SECONDS",
-    "EVERY_MINUTE",
     "FLAT_HOSTS",
     "GITHUB_SIGNATURE_HEADER",
     "GLOB_CHARS",
@@ -212,7 +206,6 @@ __all__ = [
     "MAX_TAG_RULES",
     "MAX_TREE_LISTING_BYTES",
     "MAX_WANTED_IMAGES",
-    "MAX_WEBHOOK_BYTES",
     "MERGED_HEADINGS_VERSION",
     "MIN_INTERVAL_MINUTES",
     "MIN_LOGO_SIDE",
@@ -230,8 +223,6 @@ __all__ = [
     "SAVE_EVERY_FILES",
     "SAVE_EVERY_SECONDS",
     "SCHEDULE",
-    "SCHEDULE_WORKFLOW",
-    "SET_AUTO_SYNC_DESCRIPTION",
     "SIGNATURE_SCHEME",
     "SOURCE_MISMATCH",
     "STEPS_VERSION",

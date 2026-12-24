@@ -13,6 +13,7 @@ from exactdocs.bootstrap.bridges._ingestion._catalog_version_publisher import (
     CatalogVersionPublisher,
 )
 from exactdocs.bootstrap.bridges._ingestion._library import (
+    CatalogKnownLibrary,
     CatalogLibraryIds,
     CatalogLibraryLogos,
     CatalogLibrarySettings,
@@ -33,6 +34,7 @@ __all__ = [
     "CatalogCreationIds",
     "CatalogImportedTags",
     "CatalogKnownLibraries",
+    "CatalogKnownLibrary",
     "CatalogLibraryIds",
     "CatalogLibraryLogos",
     "CatalogLibrarySettings",
