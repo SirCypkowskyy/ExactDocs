@@ -45,7 +45,6 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_gra
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_grant	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_grant_values	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_role_rules.py	class-helper	_set_roles	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
-packages/exactdocs/src/exactdocs/identity/adapters/driving/http.py	module-size	lines	1110
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessAssertionAsBearer	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
