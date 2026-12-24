@@ -17,8 +17,7 @@ from behave import given, then, when
 from behave.runner import Context
 from sqlalchemy.exc import PendingRollbackError
 
-from exactdocs.bootstrap import container as container_module
-from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.container import Container, _upkeep
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.dtos import QueuedEmbedding, QueueEmbeddingCommand
 
@@ -90,9 +89,9 @@ def step_server_stops(context: Context) -> None:
     records = Records()
     log = logging.getLogger("exactdocs")
     log.addHandler(records)
-    bounds = container_module.UPKEEP_STOP_SECONDS, container_module.UPKEEP_RECANCEL_SECONDS
-    container_module.UPKEEP_STOP_SECONDS = BOUND
-    container_module.UPKEEP_RECANCEL_SECONDS = RECANCEL_BOUND
+    bounds = _upkeep.UPKEEP_STOP_SECONDS, _upkeep.UPKEEP_RECANCEL_SECONDS
+    _upkeep.UPKEEP_STOP_SECONDS = BOUND
+    _upkeep.UPKEEP_RECANCEL_SECONDS = RECANCEL_BOUND
 
     async def serve_then_stop(data: Path) -> None:
         built = Container.build(Settings(data_dir=data))
@@ -110,7 +109,7 @@ def step_server_stops(context: Context) -> None:
         with tempfile.TemporaryDirectory(prefix="exactdocs-upkeep-") as data:
             asyncio.run(asyncio.wait_for(serve_then_stop(Path(data)), timeout=DEADLINE))
     finally:
-        container_module.UPKEEP_STOP_SECONDS, container_module.UPKEEP_RECANCEL_SECONDS = bounds
+        _upkeep.UPKEEP_STOP_SECONDS, _upkeep.UPKEEP_RECANCEL_SECONDS = bounds
         log.removeHandler(records)
     context.warnings = records.messages
 

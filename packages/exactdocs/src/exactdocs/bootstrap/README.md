@@ -51,7 +51,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `cli/` | The ``exactdocs`` command line and what its commands do. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
 | `constants.py` | Constants of ``exactdocs.bootstrap`` that its root modules read. |
-| `container.py` | Compose the application's adapters, domain modules and background services. |
+| `container/` | Compose the application's adapters, domain modules and background services. |
 | `errors.py` | Errors any part of the composition root raises. |
 | `http.py` | Build the HTTP application and its REST, MCP and web routes. |
 | `_indexes.py` | Choose the database search and vector adapters. |

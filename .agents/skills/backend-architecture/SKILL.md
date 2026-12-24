@@ -84,7 +84,7 @@ Then build it in bootstrap (pick its driven adapters) and expose it in `bootstra
 `bootstrap/connections/`. Bootstrap has no flat `_x.py` modules: every other module goes into
 the subpackage whose docstring names its job (`access/`, `ai/`, `cli/`, `indexes/`, `network/`,
 `operations/`, `secrets/`, `serving/`, `storage/`, `telemetry/`), each with at most nine modules.
-A use case that needs two domains goes into `bootstrap/operations/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
+A use case that needs two domains goes into `bootstrap/operations/`. Keep `bootstrap/container/` to composing those pieces: the debt check
 fails a PR that adds imports to it. The architecture tests pick the new folder up
 automatically.
 
