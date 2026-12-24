@@ -153,7 +153,7 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
 
     In process, tests only.
 
-??? info "`azure_search`: `azure_search_index.py`"
+??? info "`azure_search`: the `azure_search_index` package"
 
     - A document per chunk and version, in `<index>` and one `<index>-space<id>` per space, made
       when missing (a schema mismatch is refused, naming the index).
