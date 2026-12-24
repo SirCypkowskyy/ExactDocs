@@ -6,7 +6,8 @@ import {
   articlesPageQueryOptions,
   type VersionArgs,
 } from "../api/browse-queries";
-import { type ArticleSummary, ancestorsOf, buildRows } from "../model/browse";
+import type { ArticleSummary } from "../model/browse";
+import { ancestorsOf, buildRows } from "../model/tree-rows";
 
 /** What the listings of one folder (`""` is the whole version) say so far. */
 interface Scope {

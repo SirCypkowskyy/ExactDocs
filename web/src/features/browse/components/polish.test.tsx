@@ -6,13 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { keptNotice } from "../model/article-tags";
-import {
-  type Article,
-  type ArticleSummary,
-  buildRows,
-  type LibraryDetail,
-  type Version,
-} from "../model/browse";
+import type { Article, ArticleSummary, LibraryDetail, Version } from "../model/browse";
+import { buildRows } from "../model/tree-rows";
 import { ArticleView } from "./article-view";
 import { BrowsePage } from "./browse-page";
 import { FileTree } from "./file-tree";

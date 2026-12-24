@@ -29,7 +29,8 @@ import {
   shortSha,
   type Version,
 } from "../model/browse";
-import { ArticleView, CommitLinks } from "./article-view";
+import { CommitLinks } from "./article/commit-links";
+import { ArticleView } from "./article-view";
 import { ArticlesTable } from "./articles-table";
 import { FilesAside } from "./files-aside";
 import { JobsLink } from "./states/jobs-link";
