@@ -25,7 +25,8 @@ CREATE GUARD <replaceable class="parameter">name</replaceable> ON <replaceable c
   <title>Description</title>
   <para>
    <command>CREATE GUARD</command> defines a row guard: a condition every row
-   must meet to be visible.
+   must meet to be visible. See <xref linkend="rowsecurity-modes"/> for
+   what &productname; &acmemajor; does with the other rows.
   </para>
  </refsect1>
 
@@ -38,7 +39,7 @@ CREATE GUARD <replaceable class="parameter">name</replaceable> ON <replaceable c
      <para>The name of the guard, unique per table.</para>
     </listitem>
    </varlistentry>
-   <varlistentry>
+   <varlistentry id="sql-createrule-condition" xreflabel="guard condition">
     <term><replaceable class="parameter">condition</replaceable></term>
     <listitem>
      <para>A boolean expression evaluated for each row.</para>

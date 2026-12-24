@@ -64,6 +64,20 @@ _ENTITY_DECLARATION: Final[re.Pattern[str]] = re.compile(
     r"<!ENTITY\s+([A-Za-z_][\w.-]*)\s+(?:\"([^\"]*)\"|'([^']*)')\s*>"
 )
 """An internal general entity: ``<!ENTITY name "text">``; ``SYSTEM`` and ``%`` ones do not match."""
+_DECLARATION: Final[re.Pattern[str]] = re.compile(
+    r"<!ENTITY\s+(?P<parameter>%\s+)?(?P<name>[A-Za-z_][\w.-]*)\s+"
+    r"(?:(?:SYSTEM|PUBLIC\s+(?:\"[^\"]*\"|'[^']*'))\s+(?P<file>\"[^\"]*\"|'[^']*')"
+    r"|(?P<value>\"[^\"]*\"|'[^']*'))\s*>|%(?P<reference>[A-Za-z_][\w.-]*);"
+)
+"""Any entity declaration (an unparsed one, ``NDATA``, excepted) or parameter entity reference."""
+_DOCTYPE_ROOT: Final[re.Pattern[str]] = re.compile(r"\s+(?:[\w.-]+:)?([\w.-]+)")
+"""The root element a DOCTYPE names, after ``<!DOCTYPE``."""
+_MAX_INDEXED: Final[int] = 64 * 2**20
+"""Characters a version's entities, and its elements with an ``id``, may each take in the index."""
+_INDEXED_NAME: Final[int] = 100
+"""What a name costs in the index besides its text, for each folder it is found from."""
+_MAX_FOLDERS: Final[int] = 32
+"""How many folders above a file, counted from the root, its names are looked for in."""
 _DECLARATION_OPENING: Final[re.Pattern[str]] = re.compile(r"<!ENTITY\s")
 """Where any entity declaration (internal, external, parameter) starts: a file of only these and
 parameter entity references (PostgreSQL's ``filelist.sgml``) is no DocBook."""

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from exactdocs.ingestion.models import ArticleChunk, ImportSource
 from exactdocs.ingestion.ports.driven import Chunker
+from exactdocs.ingestion.use_cases._imports._reading._converters import VersionConverters
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -27,6 +28,8 @@ class BatchInput:
     """The chunker's ``config_hash``."""
     chunker: Chunker
     """Cuts with the chunking the import read first."""
+    converters: VersionConverters
+    """Write the version's articles in other markups as Markdown."""
     library: str
     """The library ID."""
     ref: str

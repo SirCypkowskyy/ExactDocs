@@ -122,6 +122,11 @@ Details:
       with the re-chunk).
     - A text it cannot tell (a front matter that loaded to nothing before a block YAML refuses, or
       invisible characters the parser stripped, #228) is parsed anyway.
+- An article in another markup is converted at every import, and its chunks are found by
+  `converted_key`: its path, text, includes and converter version. DocBook files also take entities
+  and titles from each other through an index of the version, built before the first of them is
+  converted. What an article took joins its key
+  ([decision](../../decisions/docbook-index.md)).
 - Importing a commit again changes nothing a reader can see.
 
 ## The README (#887)

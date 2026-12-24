@@ -2,7 +2,12 @@
 
 from exactdocs.ingestion.kinds import JobKind  # importable here before the split too
 from exactdocs.ingestion.ports.driven._executors import ExecutorSlots, LiveJobs
-from exactdocs.ingestion.ports.driven._markup import IncludedFiles, MarkupConverter, ReadmeParser
+from exactdocs.ingestion.ports.driven._markup import (
+    IncludedFiles,
+    MarkupConverter,
+    MarkupIndexer,
+    ReadmeParser,
+)
 from exactdocs.ingestion.ports.driven._unsplit import (
     AccessPolicy,
     AutoSyncStore,
@@ -73,6 +78,7 @@ __all__ = [
     "LiveJobs",
     "ManualTagStore",
     "MarkupConverter",
+    "MarkupIndexer",
     "NewLibraries",
     "ReadmeParser",
     "RecoveryHook",

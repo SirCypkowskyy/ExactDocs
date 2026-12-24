@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from exactdocs.ingestion.ports.driven import MarkupConverter, ReadmeParser
+from exactdocs.ingestion.ports.driven import MarkupConverter, MarkupIndexer, ReadmeParser
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -13,6 +13,9 @@ class MarkupReaders:
     readme: ReadmeParser
     """Summarizes the root README (#887): every import reads one, so it has no default."""
     converters: Sequence[MarkupConverter] = ()
-    """Write articles in other markups as Markdown: reStructuredText (#435), AsciiDoc (#752),
-    DocBook (#753); an article no converter takes is skipped, and so is a file its converter
-    says is not in its markup."""
+    """Write articles in other markups as Markdown: reStructuredText (#435), AsciiDoc (#752); an
+    article no converter takes is skipped, and so is a file its converter says is not in its
+    markup."""
+    indexers: Sequence[MarkupIndexer] = ()
+    """Read all of a version's articles in a markup whose files refer to each other, and give its
+    converter: DocBook (#753, #1094, #863)."""

@@ -3,19 +3,20 @@
 from exactdocs.ingestion import MarkupReaders
 from exactdocs.ingestion.adapters.driven.markup import (
     AsciiDocConverter,
-    DocBookConverter,
+    DocBookIndexer,
     RestructuredTextConverter,
 )
 from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 
 
 def markup_readers() -> MarkupReaders:
-    """Choose the markup adapters: reST, AsciiDoc and DocBook converters, a Markdown README.
+    """Choose the markup adapters: reST and AsciiDoc converters, DocBook's indexer, a README parser.
 
     Returns:
         The readers every import gets.
     """
     return MarkupReaders(
-        converters=(RestructuredTextConverter(), AsciiDocConverter(), DocBookConverter()),
+        converters=(RestructuredTextConverter(), AsciiDocConverter()),
+        indexers=(DocBookIndexer(),),
         readme=MarkdownReadmeParser(),
     )

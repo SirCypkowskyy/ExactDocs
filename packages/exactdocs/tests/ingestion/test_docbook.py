@@ -8,10 +8,8 @@ import pytest
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter
-from exactdocs.ingestion.adapters.driven.markup.docbook._source import (
-    _only_declarations,
-    _protected_spans,
-)
+from exactdocs.ingestion.adapters.driven.markup.docbook._index._scan import protected_spans
+from exactdocs.ingestion.adapters.driven.markup.docbook._source import _only_declarations
 from exactdocs.ingestion.constants import ARTICLE_SUFFIXES, CONVERTED_SUFFIXES, MAX_MARKUP_REASON
 from exactdocs.ingestion.constants._markup import (
     _DOCBOOK_SUFFIXES,
@@ -639,7 +637,7 @@ def test_the_linear_scans_find_what_the_regular_expressions_did(text: str) -> No
     declaration = re.compile(r"<!ENTITY\s(?:[^\"'>]|\"[^\"]*\"|'[^']*')*>|%[A-Za-z_][\w.-]*;")
     without = protected.sub("", text)
 
-    assert _protected_spans(text) == [m.span() for m in protected.finditer(text)]
+    assert protected_spans(text) == [m.span() for m in protected.finditer(text)]
     assert _only_declarations(without) == (not declaration.sub("", without).strip().strip("\ufeff"))
 
 

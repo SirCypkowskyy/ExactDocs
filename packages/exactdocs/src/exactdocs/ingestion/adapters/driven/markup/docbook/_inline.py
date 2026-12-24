@@ -218,11 +218,7 @@ def _marked(element: Element, context: Context) -> str:
 
 
 def _link(element: Element, context: Context) -> str:
-    """Write a cross reference or a link: to a section of this file, to a URL, or its words.
-
-    A cross reference to another file shows its target's ``id`` (#753 leaves titles to a
-    follow-up). The titles and anchors cross references repeat are charged to the context's
-    budget; past it a reference shows its own words, or its target's ``id``, without a link.
+    """Write a cross reference or a link: to an element with an ``id``, to a URL, or its words.
 
     Args:
         element: An ``xref``, ``link``, ``ulink`` or ``email``.
@@ -233,25 +229,52 @@ def _link(element: Element, context: Context) -> str:
     """
     attributes = {_NAMESPACE.sub("", k): v for k, v in element.attrib.items()}
     text = inline(element, context)
-    target = attributes.get("linkend", "")
-    if target:
-        title, anchor = context.anchors.get(target, ("", ""))
-        cost = len(anchor) + (0 if text else len(title))
-        if cost > context.budget:
-            limit = f"cross references past {_MAX_EXPANDED} characters are not linked"
-            if limit not in context.notes:
-                context.notes.append(limit)
-            title, anchor = "", ""
-        else:
-            context.budget -= cost
-        shown = text or escape(title or target)
-        return f"[{shown}](#{anchor})" if anchor else shown
+    if attributes.get("linkend"):
+        return _cross_reference(attributes["linkend"], attributes.get("endterm", ""), text, context)
     url = attributes.get("url") or attributes.get("href") or ""
     if element.tag == "email":
         url = f"mailto:{plain(element)}"
     if not url or any(c in url for c in " <>()"):
         return text or escape(url)
     return f"[{text or escape(url)}]({url})"
+
+
+def _cross_reference(target: str, endterm: str, text: str, context: Context) -> str:
+    """Write a cross reference: a link to its target's section, in this file or another one.
+
+    It shows its own words, else the ``endterm`` element's, else its target's title. The titles
+    and links cross references repeat are charged to the context's budget; past it a reference
+    shows its own words, or its target's ``id``, without a link, as one to an unknown ``id`` does.
+
+    Args:
+        target: The target's ``id``.
+        endterm: The ``id`` of the element whose words it shows, if any.
+        text: The reference's own words, as Markdown.
+        context: The conversion's context.
+
+    Returns:
+        The Markdown.
+    """
+    title, anchor = context.anchors.get(target, ("", ""))
+    link = f"#{anchor}" if anchor else ""
+    words = "" if text else context.lookup.words(endterm)
+    taken = bool(words)
+    if not link:
+        title, link = context.lookup.reference(target)
+        taken = taken or bool(title or link)
+        if not taken and context.lookup.index.targets.full:
+            context.notes.append("not every id of the version is indexed")
+    title = words or title
+    cost = len(link.removeprefix("#")) + (0 if text else len(title))
+    if cost > context.budget:
+        context.notes.append(f"cross references past {_MAX_EXPANDED} characters are not linked")
+        return text or escape(target)
+    context.budget -= cost
+    shown = text or escape(title or target)
+    written = f"[{shown}]({link})" if link else shown
+    if taken:
+        context.lookup.used.setdefault(f"reference {written}")
+    return written
 
 
 def image(element: Element) -> str:

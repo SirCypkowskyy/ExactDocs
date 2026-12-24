@@ -32,3 +32,9 @@ def step_branch(context: Context, branch: str) -> None:
 def step_skipped_because(context: Context, path: str, reason: str) -> None:
     listed = [(p["path"], p["code"], p["reason"], p["is_skip"]) for p in context.job["problems"]]
     assert (path, "unparsable", reason, True) in listed, listed
+
+
+@then('no markup problem of the job names "{name}"')
+def step_no_problem_names(context: Context, name: str) -> None:
+    listed = [(p["path"], p["reason"]) for p in context.job["problems"] if p["code"] == "markup"]
+    assert not [reason for _, reason in listed if name in reason], listed
