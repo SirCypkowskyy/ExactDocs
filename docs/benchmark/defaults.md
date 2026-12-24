@@ -17,6 +17,9 @@
       `jina-reranker-v3` and an LLM judge both reach 97.7% recall@5 (+4.5, p 0.016), under the
       5-point margin, so reranking stays off by default (#735). Hosted embedding models, HyDE and
       agentic search are not measured yet; for them the local recommendation applies.
+    - **Decision model:** not recommended. The open `nimble` ranks as well as
+      `gte-reranker-modernbert-base` and takes about 30 times longer on the same GPU (#1101).
+      TypeSafe's Jev is not measured.
     - **Result size:** with a reranker a search returns 3 results (`query-docs`: 1,000 tokens),
       about 970 tokens and 28% of ten BM25 chunks, with no quality metric worse. Without one,
       `query-docs` returns 3,000 tokens (about 2,400) and `search_docs` 5 results (#734).
@@ -141,6 +144,12 @@ Keep **BM25 at `default`**.
       the default model `exactdocs models pull` fetches stays MiniLM. No default changed, so no
       decision record was written.
 
+- **A decision model as the judge (#1101)** is not recommended on your own GPU. `nimble` (9B, in
+  Ollama) over 24 candidates puts the answer first for 88.5% of the 313 questions (+10.9, p < 0.001)
+  and in the first five for 96.5% (+2.6, p 0.012). That does not differ significantly from
+  `gte-reranker-modernbert-base` (p 0.76 and 0.25), and a search takes 7.2 s (p50) against 0.22 s
+  ([An open decision model](retrieval/variants.md#an-open-decision-model-in-ollama-1101)).
+
 ## Hosted models
 
 The `hosted` row of the table above is still empty: it comes from the recorded retrieval run, and
@@ -167,8 +176,9 @@ Neither becomes a default: 4.5 points of recall@5 is under the 5-point margin, t
 the local reranker off too. The judge's lead at rank 1 (92.5% against 87.2% for Jina's and 83.5%
 for `gte-reranker-modernbert-base`) is not a reason to prefer it yet: each reranker was tested
 against BM25 only, not against the others, and agents wrote the golden cases, so a language-model
-judge may be helped by agreeing with how the expected sections were chosen. The System One
-decision model (#738) has no scores yet.
+judge may be helped by agreeing with how the expected sections were chosen. TypeSafe's Jev, the
+hosted System One decision model (#738), has no scores: a run needs a key. The open model measured
+through the same API ([above](#local-models)) says nothing about how Jev ranks.
 
 !!! warning "Not measured yet"
     No hosted embedding model, HyDE or agentic configuration has run on the golden set. A run of

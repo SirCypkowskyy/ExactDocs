@@ -243,6 +243,7 @@ def ai_for(config: BenchConfig, models: Models) -> AiSettings | str:
             )
     elif config.rerank is RerankWith.JUDGE:
         judge, llm = hosted.judge, hosted.llm if llm.model is None else llm
+        reranker = RerankerSettings(top_n=hosted.reranker.top_n)  # the judge's depth too
         needs += [] if judge.model or llm.model else ["EXACTDOCS_AI__JUDGE__MODEL"]
     if needs:
         return f"needs a hosted model: {', '.join(needs)} is not set"
