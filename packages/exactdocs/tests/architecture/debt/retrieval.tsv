@@ -1,5 +1,5 @@
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	5
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	9
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	8
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
@@ -153,24 +153,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	c
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	class-helper	vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opentelemetry.py	extra-class	OpenTelemetryAgentReads	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opentelemetry.py	extra-class	OpenTelemetrySearchTracer	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_answering	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_flag	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_number	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_parse_id	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_reason	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_sparse	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_tag_conditions	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_term_index	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_text	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_unit	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_vector_id	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	_version_prefix	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	entry_terms	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	pinecone_options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	extra-class	PineconeHybridVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	extra-class	PineconeVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/pinecone_index.py	module-size	lines	533
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/postgres_vectors/_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.chunk_ids	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/postgres_vectors.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/postgres_vectors/_queries.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.vector_table	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/postgres_vectors.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/postgres_vectors/_spaces.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.iso	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/postgres_vectors.py
