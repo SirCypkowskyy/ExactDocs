@@ -1,55 +1,29 @@
-"""Qdrant as the vector backend (#355): ``EXACTDOCS_VECTOR_BACKEND=qdrant``.
-
-Each embedding space is one collection, ``<collection>_space<id>``, created on the space's first
-write with the space's dimensions and cosine distance, and keyword indexes on the payload fields
-every search filters on (``manifest_id``, ``library``, ``tags``). A point is one chunk of one
-version (its ID is derived from the manifest and chunk IDs), so a search filtered to a version's
-manifest never sees another version's chunks. With the ``hybrid`` option, each point also carries
-a sparse vector of its words (BM25 term weights; Qdrant applies the IDF), and ``hybrid`` asks
-Qdrant once, fusing the sparse and dense prefetches with reciprocal rank fusion.
-
-Everything here is derived data: ``exactdocs index rebuild`` writes it again from the database.
-Its client, ``qdrant-client``, is the ``qdrant`` extra; only this module imports it.
-"""
+"""The vector backend: points written to a space's collection, and the search."""
 
 import asyncio
-import hashlib
-import uuid
-from collections import Counter
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from pathlib import Path
-from typing import Any
 
 from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from qdrant_client.http.models import QueryResponse
 
-from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
+from exactdocs.retrieval.adapters.driven.qdrant_index._errors import reason_for
+from exactdocs.retrieval.adapters.driven.qdrant_index._points import point_id, words_vector
+from exactdocs.retrieval.adapters.driven.qdrant_index._queries import distance_of, search_filter
 from exactdocs.retrieval.constants._vector_databases import (
     QDRANT_BACKEND,
-    QDRANT_BM25_AVERAGE_WORDS,
-    QDRANT_BM25_B,
-    QDRANT_BM25_K1,
-    QDRANT_COLLECTION_NAME,
     QDRANT_DEFAULT_COLLECTION,
-    QDRANT_DEFAULT_TIMEOUT_SECONDS,
     QDRANT_DENSE_VECTOR,
     QDRANT_FACET_LIMIT,
-    QDRANT_FALSE,
-    QDRANT_HEADING_WEIGHT,
     QDRANT_INDEXED_FIELDS,
-    QDRANT_OPTIONS,
-    QDRANT_POINT_NAMESPACE,
     QDRANT_SPACE_SUFFIX,
     QDRANT_SPARSE_VECTOR,
-    QDRANT_TRUE,
     QDRANT_UPSERT_BATCH,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
-    BackendHit,
     BackendNeighbour,
     ChunkId,
     EmbeddingSpace,
@@ -58,142 +32,10 @@ from exactdocs.retrieval.models import (
     IndexedManifest,
     IndexEntry,
     TagFilter,
-    TagMatch,
-    TextQuery,
-    VectorMetric,
-    identifier_tokens,
 )
-from exactdocs_kernel import OutboundNetwork
-
-__all__ = [
-    "QdrantHybridVectorBackend",
-    "QdrantVectorBackend",
-    "point_id",
-    "query_words",
-    "vector_backend",
-    "words_vector",
-]
 
 type Connect = Callable[[], AsyncQdrantClient]
 """Makes a new client; called by each ``open()`` (a client is bound to the event loop it ran in)."""
-
-
-def point_id(manifest_id: str, chunk_id: str) -> str:
-    """Return the ID of a chunk's point in a version: the same every time it is written.
-
-    Args:
-        manifest_id: The version's manifest.
-        chunk_id: The chunk.
-
-    Returns:
-        A UUID (v5), as Qdrant takes point IDs.
-    """
-    return str(uuid.uuid5(QDRANT_POINT_NAMESPACE, f"{manifest_id}\n{chunk_id}"))
-
-
-def _term_index(term: str) -> int:
-    """Map a term to its dimension in the sparse vectors (a stable 32-bit hash).
-
-    Args:
-        term: One of ``identifier_tokens``.
-
-    Returns:
-        The dimension.
-    """
-    return int.from_bytes(hashlib.blake2b(term.encode(), digest_size=4).digest(), "big")
-
-
-def words_vector(heading_path: Sequence[str], content: str) -> models.SparseVector:
-    """Weigh a chunk's words as BM25 does, before IDF (Qdrant's ``idf`` modifier adds that).
-
-    The words are ``identifier_tokens``, as every search index of ExactDocs splits them; a word
-    of the headings counts ``QDRANT_HEADING_WEIGHT`` times.
-
-    Args:
-        heading_path: The chunk's headings.
-        content: The chunk's text.
-
-    Returns:
-        The sparse vector; empty for a chunk without words.
-    """
-    counts = Counter(identifier_tokens(content).split())
-    for term in identifier_tokens(" ".join(heading_path)).split():
-        counts[term] += QDRANT_HEADING_WEIGHT
-    length = sum(counts.values())
-    norm = QDRANT_BM25_K1 * (1 - QDRANT_BM25_B + QDRANT_BM25_B * length / QDRANT_BM25_AVERAGE_WORDS)
-    weights: dict[int, float] = {}
-    for term, count in counts.items():
-        index = _term_index(term)
-        weights[index] = weights.get(index, 0.0) + count * (QDRANT_BM25_K1 + 1) / (count + norm)
-    return models.SparseVector(indices=list(weights), values=list(weights.values()))
-
-
-def query_words(terms: Collection[str]) -> models.SparseVector:
-    """Make the sparse vector of a query: each term once.
-
-    Args:
-        terms: The query's terms.
-
-    Returns:
-        The sparse vector.
-    """
-    indices = list(dict.fromkeys(_term_index(t) for t in terms))
-    return models.SparseVector(indices=indices, values=[1.0] * len(indices))
-
-
-def distance_of(metric: VectorMetric) -> models.Distance:
-    """Map a space's metric to Qdrant's distance.
-
-    Args:
-        metric: The space's metric.
-
-    Returns:
-        Qdrant's distance of the same name.
-    """
-    match metric:
-        case VectorMetric.COSINE:
-            return models.Distance.COSINE
-
-
-def search_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> models.Filter:
-    """Filter a search to these versions and the tag filter (applied before ranking).
-
-    Args:
-        manifest_ids: The versions searched.
-        tag_filter: Which tags a chunk's article must carry.
-
-    Returns:
-        The Qdrant filter.
-    """
-    must: list[models.Condition] = [
-        models.FieldCondition(key="manifest_id", match=models.MatchAny(any=list(manifest_ids)))
-    ]
-    if tag_filter.tags and tag_filter.match is TagMatch.ALL:
-        must += [
-            models.FieldCondition(key="tags", match=models.MatchValue(value=t))
-            for t in tag_filter.tags
-        ]
-    elif tag_filter.tags:
-        must.append(
-            models.FieldCondition(key="tags", match=models.MatchAny(any=list(tag_filter.tags)))
-        )
-    return models.Filter(must=must)
-
-
-def reason_for(error: Exception) -> str:
-    """Say briefly why Qdrant did not answer, never with a credential or a response body.
-
-    Args:
-        error: What the client raised.
-
-    Returns:
-        The HTTP status, or the type of the transport error.
-    """
-    if isinstance(error, UnexpectedResponse):
-        return f"HTTP {error.status_code} {error.reason_phrase}".strip()
-    if isinstance(error, ResponseHandlingException):
-        return type(error.source).__name__
-    return type(error).__name__
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
@@ -668,207 +510,3 @@ class QdrantVectorBackend:
             return await call
         except (UnexpectedResponse, ResponseHandlingException, OSError) as error:
             raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
-
-
-@dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class QdrantHybridVectorBackend(QdrantVectorBackend):
-    """Implements ``VectorBackend`` and ``NativeHybrid``: words and vectors fused by Qdrant.
-
-    The ``hybrid`` option: every point also carries its words as a BM25-weighted sparse vector
-    (with the IDF Qdrant computes), and ``hybrid`` is one Qdrant query whose dense and sparse
-    prefetches, both filtered to the versions and tags, are fused with reciprocal rank fusion.
-    """
-
-    hybrid_words: bool = True
-    """Write each point's sparse vector of words: what the sparse prefetch ranks."""
-
-    async def hybrid(
-        self,
-        space: EmbeddingSpace,
-        manifest_ids: Sequence[str],
-        query: TextQuery,
-        vector: Sequence[float],
-        tag_filter: TagFilter,
-        limit: int,
-    ) -> Sequence[BackendHit]:
-        """Fuse the versions' sparse (words) and dense (vector) rankings in one Qdrant query.
-
-        Args:
-            space: The space.
-            manifest_ids: The versions searched.
-            query: The query and its terms (a query without terms ranks by its vector alone).
-            vector: The query's vector.
-            tag_filter: Which chunks may be returned; applied in both prefetches.
-            limit: The most hits.
-
-        Returns:
-            The fused hits, best first.
-        """
-        if not manifest_ids or limit < 1:
-            return []
-        where = search_filter(manifest_ids, tag_filter)
-        depth = max(limit, RRF_DEPTH)
-        prefetch = [
-            models.Prefetch(
-                query=[float(v) for v in vector],
-                using=QDRANT_DENSE_VECTOR,
-                filter=where,
-                limit=depth,
-            )
-        ]
-        if query.terms:
-            prefetch.append(
-                models.Prefetch(
-                    query=query_words(query.terms),
-                    using=QDRANT_SPARSE_VECTOR,
-                    filter=where,
-                    limit=depth,
-                )
-            )
-        found = await self._points(
-            self._name(space.id),
-            lambda client, collection: client.query_points(
-                collection,
-                prefetch=prefetch,
-                query=models.RrfQuery(rrf=models.Rrf(k=RRF_K)),
-                query_filter=where,
-                limit=limit,
-                with_payload=["manifest_id", "chunk_id"],
-            ),
-        )
-        wanted = set(manifest_ids)
-        return [
-            BackendHit(
-                manifest_id=str(payload["manifest_id"]),
-                chunk_id=ChunkId(str(payload["chunk_id"])),
-                score=point.score,
-            )
-            for point in found
-            if (payload := point.payload or {}).get("manifest_id") in wanted
-        ]
-
-
-def switch(options: Mapping[str, object], name: str) -> bool:
-    """Read an on/off option (TOML booleans, or text from the environment).
-
-    Args:
-        options: The options.
-        name: The option.
-
-    Returns:
-        Its value; off when unset.
-
-    Raises:
-        ValueError: It is neither.
-    """
-    value = options.get(name, False)
-    if isinstance(value, bool):
-        return value
-    text = str(value).strip().lower()
-    if text in QDRANT_TRUE:
-        return True
-    if text in QDRANT_FALSE:
-        return False
-    message = f"{name} must be true or false (got {value!r})"
-    raise ValueError(message)
-
-
-def api_key_of(options: Mapping[str, object]) -> str | None:
-    """Read the API key from ``api_key`` (the environment) or the file ``api_key_file`` names.
-
-    Args:
-        options: The options.
-
-    Returns:
-        The key, or ``None`` when neither is set.
-
-    Raises:
-        ValueError: Both are set, or the file cannot be read or is empty.
-    """
-    key, path = options.get("api_key"), options.get("api_key_file")
-    if key and path:
-        message = "set api_key or api_key_file, not both"
-        raise ValueError(message)
-    if path:
-        try:
-            key = Path(str(path)).expanduser().read_text("utf-8").strip()
-        except OSError as error:
-            message = f"api_key_file {str(path)!r} cannot be read ({type(error).__name__})"
-            raise ValueError(message) from error
-        if not key:
-            message = f"api_key_file {str(path)!r} is empty"
-            raise ValueError(message)
-    return (str(key).strip() or None) if key else None
-
-
-def vector_backend(
-    options: Mapping[str, object], *, network: OutboundNetwork | None = None
-) -> QdrantVectorBackend:
-    """Build the Qdrant vector backend from its ``[index_backends.qdrant]`` options.
-
-    Options: ``url`` (required: ``http(s)://host[:port]``, port 6333 when none), ``collection``
-    (the collections' prefix, ``exactdocs``), ``api_key`` (from the environment only) or
-    ``api_key_file``, ``timeout`` (seconds, 10), ``hybrid`` (native hybrid search, off),
-    ``on_disk`` (dense vectors memory-mapped from disk, off) and ``quantization`` (``none`` or
-    ``scalar``: int8 copies kept in memory). The server is reached through the outbound proxy
-    unless ``NO_PROXY`` lists it, trusting the CA bundle when one is set (#538); the client
-    reads no proxy variable itself.
-
-    Args:
-        options: The options.
-        network: The outbound proxy, NO_PROXY and CA bundle; none: direct, the system's trust.
-
-    Returns:
-        The backend, not connected yet; with ``NativeHybrid`` when ``hybrid`` is on.
-
-    Raises:
-        ValueError: An option is unknown, missing or invalid.
-    """
-    unknown = sorted(set(options) - QDRANT_OPTIONS)
-    if unknown:
-        message = (
-            f"unknown options {', '.join(unknown)} (known: {', '.join(sorted(QDRANT_OPTIONS))})"
-        )
-        raise ValueError(message)
-    url = str(options.get("url") or "").strip()
-    if not url.startswith(("http://", "https://")):
-        message = "url is required: the Qdrant server's http(s)://host[:port]"
-        raise ValueError(message)
-    collection = str(options.get("collection") or QDRANT_DEFAULT_COLLECTION).strip()
-    if not QDRANT_COLLECTION_NAME.fullmatch(collection):
-        message = f"collection {collection!r} must be letters, digits, '_' and '-'"
-        raise ValueError(message)
-    try:
-        timeout = int(str(options.get("timeout", QDRANT_DEFAULT_TIMEOUT_SECONDS)))
-    except ValueError:
-        timeout = 0
-    if timeout < 1:
-        message = f"timeout must be a whole number of seconds (got {options.get('timeout')!r})"
-        raise ValueError(message)
-    quantization = str(options.get("quantization") or "none").strip().lower()
-    if quantization not in {"none", "scalar"}:
-        message = f"quantization must be none or scalar (got {quantization!r})"
-        raise ValueError(message)
-    api_key = api_key_of(options)
-    network = network or OutboundNetwork()
-    http: dict[str, Any] = {"trust_env": False, "proxy": network.proxy_for(url)}
-    if (trust := network.tls_context()) is not None:
-        http["verify"] = trust
-
-    def connect() -> AsyncQdrantClient:
-        """Make a client of the configured server.
-
-        Returns:
-            The client (no request sent yet).
-        """
-        return AsyncQdrantClient(
-            url=url, api_key=api_key, timeout=timeout, check_compatibility=False, **http
-        )
-
-    kind = QdrantHybridVectorBackend if switch(options, "hybrid") else QdrantVectorBackend
-    return kind(
-        connect=connect,
-        collection=collection,
-        on_disk=switch(options, "on_disk"),
-        quantization=quantization == "scalar",
-    )
