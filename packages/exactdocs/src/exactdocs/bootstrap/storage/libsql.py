@@ -13,7 +13,7 @@ async: ``LibsqlDialect`` is that dialect with another connect. It is SQLite's di
 SQLite adapter, revision and query of ExactDocs runs unchanged; it registers as
 ``sqlite+libsql``.
 
-What ``_Connection`` adds to the driver, so it behaves as ``sqlite3`` where ExactDocs relies on it:
+What ``Connection`` adds to the driver, so it behaves as ``sqlite3`` where ExactDocs relies on it:
 
 - its errors are ``sqlite3``'s (``IntegrityError``, ``OperationalError`` ...), with the server's
   code as ``sqlite_errorcode`` where it sent one, so SQLAlchemy wraps them as it wraps SQLite's;
@@ -29,7 +29,7 @@ import sqlite3
 from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from types import ModuleType
-from typing import Any, Literal, cast
+from typing import Any, Literal, Protocol, cast
 from urllib.error import HTTPError
 
 import aiosqlite
@@ -104,7 +104,7 @@ def driver() -> ModuleType:
 
 
 @contextmanager
-def _as_sqlite_errors() -> Generator[None]:
+def as_sqlite_errors() -> Generator[None]:
     """Raise the driver's errors as ``sqlite3``'s, with the server's code where it sent one.
 
     A driver error becomes the ``sqlite3`` error of the same DB-API class (``IntegrityError``,
@@ -166,7 +166,7 @@ def _value(value: object) -> object:
     return bytes(value) if isinstance(value, memoryview) else value
 
 
-def _adapted(parameters: Parameters) -> Parameters:
+def adapted(parameters: Parameters) -> Parameters:
     """Adapt a statement's parameters (``_value``), positional or named.
 
     Args:
@@ -180,7 +180,7 @@ def _adapted(parameters: Parameters) -> Parameters:
     return [_value(value) for value in parameters]
 
 
-def _expired(error: sqlite3.Error) -> bool:
+def expired(error: sqlite3.Error) -> bool:
     """Tell whether the server refused a request because it had dropped the stream.
 
     Args:
@@ -192,10 +192,18 @@ def _expired(error: sqlite3.Error) -> bool:
     return LIBSQL_EXPIRED in str(error).lower()
 
 
-class _Cursor:
+class TransactionState(Protocol):
+    """What a cursor asks of its connection (``Connection``, which opens the cursors)."""
+
+    @property
+    def in_transaction(self) -> bool:
+        """Whether a transaction is open, as the server last said."""
+
+
+class Cursor:
     """A ``sqlite3.Cursor``-shaped cursor over the driver's, for aiosqlite's thread."""
 
-    def __init__(self, connection: _Connection, inner: Any) -> None:  # ruff: ignore[any-type]
+    def __init__(self, connection: TransactionState, inner: Any) -> None:  # ruff: ignore[any-type]
         """Wrap a cursor of the driver.
 
         Args:
@@ -234,7 +242,7 @@ class _Cursor:
         """
         self._inner.arraysize = value
 
-    def execute(self, sql: str, parameters: Parameters = ()) -> _Cursor:
+    def execute(self, sql: str, parameters: Parameters = ()) -> Cursor:
         """Run one statement; outside a transaction, again once if the stream had expired.
 
         Args:
@@ -248,19 +256,19 @@ class _Cursor:
             OperationalError: The server refused the statement, or dropped the stream of an open
                 transaction (which it rolled back).
         """
-        values = _adapted(parameters)
+        values = adapted(parameters)
         retry = not self._connection.in_transaction
         try:
-            with _as_sqlite_errors():
+            with as_sqlite_errors():
                 self._inner.execute(sql, values)
         except sqlite3.OperationalError as error:
-            if not (retry and _expired(error)):
+            if not (retry and expired(error)):
                 raise
-            with _as_sqlite_errors():
+            with as_sqlite_errors():
                 self._inner.execute(sql, values)
         return self
 
-    def executemany(self, sql: str, parameters: Iterable[Parameters]) -> _Cursor:
+    def executemany(self, sql: str, parameters: Iterable[Parameters]) -> Cursor:
         """Run one statement for each set of parameters (one request each).
 
         Args:
@@ -274,19 +282,19 @@ class _Cursor:
             OperationalError: The server refused the statement, or dropped the stream of an open
                 transaction (which it rolled back).
         """
-        rows = [_adapted(row) for row in parameters]
+        rows = [adapted(row) for row in parameters]
         retry = not self._connection.in_transaction
         try:
-            with _as_sqlite_errors():
+            with as_sqlite_errors():
                 self._inner.executemany(sql, rows)
         except sqlite3.OperationalError as error:
-            if not (retry and _expired(error)):
+            if not (retry and expired(error)):
                 raise
-            with _as_sqlite_errors():
+            with as_sqlite_errors():
                 self._inner.executemany(sql, rows)
         return self
 
-    def executescript(self, script: str) -> _Cursor:
+    def executescript(self, script: str) -> Cursor:
         """Run several statements at once, committing a transaction first (as ``sqlite3``).
 
         Args:
@@ -295,7 +303,7 @@ class _Cursor:
         Returns:
             This cursor.
         """
-        with _as_sqlite_errors():
+        with as_sqlite_errors():
             self._inner.executescript(script)
         return self
 
@@ -339,7 +347,7 @@ class _Cursor:
         return iter(self.fetchall())
 
 
-class _Connection:
+class Connection:
     """A ``sqlite3.Connection``-shaped connection over the driver's, for aiosqlite's thread."""
 
     def __init__(self, inner: Any) -> None:  # ruff: ignore[any-type]
@@ -357,7 +365,7 @@ class _Connection:
 
     @property
     def isolation_level(self) -> str | None:
-        """``None``: SQLAlchemy (``database.py``'s ``begin`` listener) begins every transaction."""
+        """``None``: SQLAlchemy (``database``'s ``begin`` listener) begins every transaction."""
         return self._inner.isolation_level
 
     @isolation_level.setter
@@ -397,16 +405,16 @@ class _Connection:
         """
         self._inner.text_factory = value
 
-    def cursor(self) -> _Cursor:
+    def cursor(self) -> Cursor:
         """Open a cursor.
 
         Returns:
             The cursor.
         """
-        with _as_sqlite_errors():
-            return _Cursor(self, self._inner.cursor())
+        with as_sqlite_errors():
+            return Cursor(self, self._inner.cursor())
 
-    def execute(self, sql: str, parameters: Parameters = ()) -> _Cursor:
+    def execute(self, sql: str, parameters: Parameters = ()) -> Cursor:
         """Run one statement on a new cursor.
 
         Args:
@@ -418,7 +426,7 @@ class _Connection:
         """
         return self.cursor().execute(sql, parameters)
 
-    def executemany(self, sql: str, parameters: Iterable[Parameters]) -> _Cursor:
+    def executemany(self, sql: str, parameters: Iterable[Parameters]) -> Cursor:
         """Run one statement for each set of parameters, on a new cursor.
 
         Args:
@@ -430,7 +438,7 @@ class _Connection:
         """
         return self.cursor().executemany(sql, parameters)
 
-    def executescript(self, script: str) -> _Cursor:
+    def executescript(self, script: str) -> Cursor:
         """Run several statements at once, on a new cursor.
 
         Args:
@@ -443,17 +451,17 @@ class _Connection:
 
     def commit(self) -> None:
         """Commit the open transaction, if any."""
-        with _as_sqlite_errors():
+        with as_sqlite_errors():
             self._inner.commit()
 
     def rollback(self) -> None:
         """Roll the open transaction back, if any."""
-        with _as_sqlite_errors():
+        with as_sqlite_errors():
             self._inner.rollback()
 
     def close(self) -> None:
         """Close the stream on the server (an open transaction is rolled back)."""
-        with _as_sqlite_errors():
+        with as_sqlite_errors():
             self._inner.close()
 
     def create_function(
@@ -482,7 +490,7 @@ class _Connection:
             raise sqlite3.NotSupportedError(message)
 
 
-class _LibsqlDbapi(AsyncAdapt_aiosqlite_dbapi):
+class LibsqlDbapi(AsyncAdapt_aiosqlite_dbapi):
     """SQLAlchemy's aiosqlite DB-API adaption, connecting to a libSQL server instead of a file."""
 
     def connect(self, *arg: Any, **kw: Any) -> AsyncAdapt_aiosqlite_connection:  # ruff: ignore[any-type]
@@ -504,10 +512,10 @@ class _LibsqlDbapi(AsyncAdapt_aiosqlite_dbapi):
             Returns:
                 The connection, shaped as ``sqlite3``'s.
             """
-            with _as_sqlite_errors():
+            with as_sqlite_errors():
                 inner = driver().connect(url, auth_token=token, isolation_level=None)
             # Duck-typed: aiosqlite calls the methods of sqlite3.Connection that it has.
-            return cast("sqlite3.Connection", _Connection(inner))
+            return cast("sqlite3.Connection", Connection(inner))
 
         connection = aiosqlite.Connection(connector, LIBSQL_CHUNK_ROWS)
         # As SQLAlchemy does for aiosqlite: a forgotten connection never holds the exit.
@@ -530,7 +538,7 @@ class LibsqlDialect(SQLiteDialect_aiosqlite):
         Returns:
             The aiosqlite adaption, connecting to the server.
         """
-        return _LibsqlDbapi(aiosqlite, sqlite3)
+        return LibsqlDbapi(aiosqlite, sqlite3)
 
     @classmethod
     def get_pool_class(cls, url: URL) -> type[pool.Pool]:

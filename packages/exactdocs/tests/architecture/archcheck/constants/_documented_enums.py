@@ -76,7 +76,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/indexes/kinds:IndexBackendKind.name": (
         "any backend name; the quoted values are the settings that take it"
     ),
-    "bootstrap/storage/libsql:_Cursor.executemany.sql": (
+    "bootstrap/storage/libsql:Cursor.executemany.sql": (
         "any SQL text; the docstring names the statement kinds"
     ),
     "bootstrap/serving/field_error:FieldError.loc": (

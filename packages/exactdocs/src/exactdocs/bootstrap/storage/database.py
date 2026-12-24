@@ -6,7 +6,7 @@ its adapters receive the :class:`AsyncEngine`. Schema changes are Alembic revisi
 
 The database is a SQLite file in the data directory (the default), PostgreSQL
 (``EXACTDOCS_DATABASE_URL=postgresql+psycopg://...``), which several server processes can share,
-or a libSQL server (``libsql://host``, #474: SQLite's dialect over ``libsql.py``).
+or a libSQL server (``libsql://host``, #474: SQLite's dialect over ``libsql``).
 """
 
 import asyncio
@@ -132,7 +132,7 @@ async def _close_once_open(opening: asyncio.Future[aiosqlite.Connection]) -> Non
         )
 
 
-def _sqlite_connect_args() -> dict[str, Any]:
+def sqlite_connect_args() -> dict[str, Any]:
     """The SQLite engines' connect arguments (``open_database`` says why no ``isolation_level``).
 
     Returns:
@@ -195,7 +195,7 @@ class WriteTurnTimeoutError(RuntimeError):
     """On PostgreSQL, a writing transaction waited longer than ``WRITE_LOCK_TIMEOUT_MS``."""
 
 
-def _check_sqlite() -> None:
+def check_sqlite() -> None:
     """Refuse a SQLite library older than ``MIN_SQLITE``.
 
     Raises:
@@ -240,33 +240,31 @@ def open_database(
         raise StartupError(message) from exc
     turns = turns or WriteTurns()
     if url.get_backend_name() == "postgresql":
-        return _open_postgres(url, settings, read_only=read_only, turns=turns)
+        return open_postgres(url, settings, read_only=read_only, turns=turns)
     if url.drivername == LIBSQL_DRIVER:
-        return _open_libsql(url, settings, read_only=read_only, turns=turns)
+        return open_libsql(url, settings, read_only=read_only, turns=turns)
     if url.get_backend_name() != "sqlite":
         message = (
             f"Unsupported database {url.get_backend_name()!r}: use SQLite, PostgreSQL "
             "(postgresql+psycopg://...) or a libSQL server (libsql://host)."
         )
         raise StartupError(message)
-    _check_sqlite()
+    check_sqlite()
     if read_only:
-        return _open_read_only(url)
-    _prepare_directory(settings.data_dir)
+        return open_read_only(url)
+    prepare_directory(settings.data_dir)
     if url.database and url.database != ":memory:":
-        _prepare_directory(Path(url.database).parent)
+        prepare_directory(Path(url.database).parent)
     # isolation_level=None: SQLAlchemy emits BEGIN itself (`WriteTurns.listen`), so DDL is
     # transactional too, and the PRAGMAs below run in autocommit mode (WAL cannot be set inside
     # a transaction).
-    engine = create_async_engine(url, connect_args=_sqlite_connect_args())
-    event.listen(engine.sync_engine, "connect", _configure_connection)
-    turns.listen(engine, take=_take_sqlite_turn, other=_begin_sqlite)
+    engine = create_async_engine(url, connect_args=sqlite_connect_args())
+    event.listen(engine.sync_engine, "connect", configure_connection)
+    turns.listen(engine, take=take_sqlite_turn, other=begin_sqlite)
     return engine
 
 
-def _open_libsql(
-    url: URL, settings: Settings, *, read_only: bool, turns: WriteTurns
-) -> AsyncEngine:
+def open_libsql(url: URL, settings: Settings, *, read_only: bool, turns: WriteTurns) -> AsyncEngine:
     """Return an engine on a libSQL server, SQLite's dialect over Turso's driver (#474).
 
     The server keeps WAL, ``synchronous`` and its own wait for the write lock (it refuses those
@@ -305,10 +303,10 @@ def _open_libsql(
             "(or uvx --from 'exactdocs[libsql-database]' exactdocs serve)."
         )
         raise StartupError(message)
-    _prepare_directory(settings.data_dir)
+    prepare_directory(settings.data_dir)
     engine = create_async_engine(url)
     event.listen(engine.sync_engine, "connect", _configure_libsql_connection)
-    turns.listen(engine, take=_take_sqlite_turn, other=_begin_sqlite)
+    turns.listen(engine, take=take_sqlite_turn, other=begin_sqlite)
     return engine
 
 
@@ -338,7 +336,7 @@ def is_libsql(engine: AsyncEngine) -> bool:
     return engine.dialect.driver == LIBSQL_DIALECT_DRIVER
 
 
-def _open_read_only(url: URL) -> AsyncEngine:
+def open_read_only(url: URL) -> AsyncEngine:
     """Open an existing SQLite file read-only (``mode=ro`` and ``PRAGMA query_only``).
 
     Args:
@@ -347,14 +345,14 @@ def _open_read_only(url: URL) -> AsyncEngine:
     Returns:
         The engine.
     """
-    uri = _existing_file(url, mode="ro")
-    engine = create_async_engine(uri, connect_args=_sqlite_connect_args())
+    uri = existing_file(url, mode="ro")
+    engine = create_async_engine(uri, connect_args=sqlite_connect_args())
     event.listen(engine.sync_engine, "connect", _configure_read_only_connection)
     event.listen(engine.sync_engine, "begin", _begin)
     return engine
 
 
-def _existing_file(url: URL, *, mode: Literal["ro", "rw"]) -> URL:
+def existing_file(url: URL, *, mode: Literal["ro", "rw"]) -> URL:
     """Name an existing SQLite file as a URI opened in this mode; it is never created.
 
     Args:
@@ -416,13 +414,11 @@ def open_spend_ledger_database(settings: Settings) -> AsyncEngine:
             pool_size=1,  # it only adds spend, a few rows now and then
             max_overflow=1,
         )
-        WriteTurns().listen(engine, take=_take_postgres_turn, other=_begin_postgres)
+        WriteTurns().listen(engine, take=take_postgres_turn, other=begin_postgres)
         return engine
-    engine = create_async_engine(
-        _existing_file(url, mode="rw"), connect_args=_sqlite_connect_args()
-    )
+    engine = create_async_engine(existing_file(url, mode="rw"), connect_args=sqlite_connect_args())
     event.listen(engine.sync_engine, "connect", _configure_spend_ledger_connection)
-    WriteTurns().listen(engine, take=_take_sqlite_turn, other=_begin_sqlite)
+    WriteTurns().listen(engine, take=take_sqlite_turn, other=begin_sqlite)
     return engine
 
 
@@ -480,7 +476,7 @@ def spend_ledger_authorizer(
     return sqlite3.SQLITE_DENY
 
 
-def _open_postgres(
+def open_postgres(
     url: URL, settings: Settings, *, read_only: bool, turns: WriteTurns
 ) -> AsyncEngine:
     """Return an engine on PostgreSQL through psycopg 3 (no connection is made yet).
@@ -505,14 +501,14 @@ def _open_postgres(
         raise StartupError(message)
     _check_supabase(url)
     if not read_only:
-        _prepare_directory(settings.data_dir)  # git's work folders and known_hosts live there
+        prepare_directory(settings.data_dir)  # git's work folders and known_hosts live there
     options = "-c default_transaction_read_only=on" if read_only else None
     engine = create_async_engine(
         url,
         pool_pre_ping=True,  # a server restart or a pooler leaves dead connections behind
         connect_args={"options": options} if options else {},
     )
-    turns.listen(engine, take=_take_postgres_turn, other=_begin_postgres)
+    turns.listen(engine, take=take_postgres_turn, other=begin_postgres)
     return engine
 
 
@@ -592,7 +588,7 @@ def _hosts_and_ports(url: URL) -> list[tuple[str, str]]:
     ]
 
 
-def _begin_postgres(_: Connection) -> None:
+def begin_postgres(_: Connection) -> None:
     """Begin a transaction that does not ask for the write turn: psycopg begins it itself.
 
     Args:
@@ -600,7 +596,7 @@ def _begin_postgres(_: Connection) -> None:
     """
 
 
-def _take_postgres_turn(connection: Connection) -> None:
+def take_postgres_turn(connection: Connection) -> None:
     """Make a ``begin_immediate`` transaction take turns with the others that ask for it.
 
     SQLite has one writer at a time and the adapters rely on ``BEGIN IMMEDIATE`` to make a
@@ -662,7 +658,7 @@ def _configure_read_only_connection(
         cursor.close()
 
 
-def _prepare_directory(path: Path) -> None:
+def prepare_directory(path: Path) -> None:
     """Create ``path`` if missing and prove it is writable, or fail naming it.
 
     Args:
@@ -683,7 +679,7 @@ def _prepare_directory(path: Path) -> None:
         raise StartupError(message) from exc
 
 
-def _configure_connection(dbapi_connection: DBAPIConnection, _: ConnectionPoolEntry) -> None:
+def configure_connection(dbapi_connection: DBAPIConnection, _: ConnectionPoolEntry) -> None:
     """Set a new SQLite connection up: busy timeout, WAL, ``synchronous`` and foreign keys.
 
     Args:
@@ -743,7 +739,7 @@ def _begin(connection: Connection) -> None:
     connection.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
 
-def _begin_sqlite(connection: Connection) -> None:
+def begin_sqlite(connection: Connection) -> None:
     """Begin a SQLite transaction that does not ask for the write turn.
 
     Args:
@@ -752,7 +748,7 @@ def _begin_sqlite(connection: Connection) -> None:
     connection.exec_driver_sql("BEGIN")
 
 
-def _take_sqlite_turn(connection: Connection) -> None:
+def take_sqlite_turn(connection: Connection) -> None:
     """Begin a SQLite transaction with the file's one write lock (``BEGIN IMMEDIATE``).
 
     It waits for another writer at most ``BUSY_TIMEOUT_MS`` (the connection's ``busy_timeout``).
@@ -770,7 +766,7 @@ async def migrate(engine: AsyncEngine, *, location: Path = MIGRATIONS) -> None:
     SQLite would otherwise apply ``ON DELETE CASCADE`` to the rows of the tables that reference
     it. ``PRAGMA foreign_key_check`` before the commit proves the revisions left no violation.
     Processes starting together on one SQLite file migrate one after the other (the later ones
-    find nothing left to do): each first takes the migration turn (``_migration_turn``, a file
+    find nothing left to do): each first takes the migration turn (``migration_turn``, a file
     lock it waits for as long as another process's migration takes), then runs the revisions in
     a ``BEGIN IMMEDIATE`` transaction. SQLite's own wait for a lock (``BUSY_TIMEOUT_MS``) is not
     long enough on its own: it does not depend on how fast the machine migrates (#320).
@@ -788,7 +784,7 @@ async def migrate(engine: AsyncEngine, *, location: Path = MIGRATIONS) -> None:
             await connection.run_sync(upgrade_postgres, location)
         return
     # The turn comes first, so the first connection's switch to WAL is taken in turn too.
-    async with _migration_turn(engine), engine.connect() as connection:
+    async with migration_turn(engine), engine.connect() as connection:
         await connection.execution_options(begin_immediate=True)
         # Raw cursor: the pragma is a no-op inside a transaction, which SQLAlchemy would begin.
         await connection.run_sync(_pragma, "foreign_keys=OFF")
@@ -800,7 +796,7 @@ async def migrate(engine: AsyncEngine, *, location: Path = MIGRATIONS) -> None:
 
 
 @contextlib.asynccontextmanager
-async def _migration_turn(engine: AsyncEngine) -> AsyncGenerator[None]:
+async def migration_turn(engine: AsyncEngine) -> AsyncGenerator[None]:
     """Hold the SQLite file's migration turn: an exclusive ``flock`` on a file next to it.
 
     A process waits for the turn for as long as another process's migration takes, however slow

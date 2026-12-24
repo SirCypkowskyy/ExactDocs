@@ -1,6 +1,6 @@
 """The Alembic history: its configuration, and how PostgreSQL runs the revisions.
 
-SQLite's side of ``migrate`` stays in ``database.py`` with the file locks it needs.
+SQLite's side of ``migrate`` stays in ``database`` with the file locks it needs.
 """
 
 from pathlib import Path
