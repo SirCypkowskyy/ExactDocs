@@ -1,43 +1,33 @@
-"""The search index on PostgreSQL with ParadeDB's `pg_search`: BM25, as FTS5 ranks on SQLite.
-
-It reads the table PostgreSQL's full-text search keeps (`retrieval_search`, revision 0c4e8a2f6b19:
-FTS5's four columns, the identifier column included) through a BM25 index on those columns
-(`retrieval_search_bm25`), made at start by ``prepare`` when the database has the extension. The
-rows are written, rebuilt and versioned by that table's own adapter (``table``): both engines
-share them, so a database can move from one to the other without a rebuild. Words are cut as FTS5
-cuts them (`_PG_SEARCH_PATTERN`); each field's BM25 score is boosted by FTS5's column weight.
-"""
+"""The search index: searches, counts and the rebuild."""
 
 import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
 
-from sqlalchemy import bindparam, text
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from exactdocs.retrieval.adapters.driven.pg_search._missing import Bm25Missing
+from exactdocs.retrieval.adapters.driven.pg_search._prepared import (
+    count_statements,
+    search_statements,
+)
+from exactdocs.retrieval.adapters.driven.pg_search._table import SearchTable
 from exactdocs.retrieval.constants._indexes._postgres import (
     _PG_BM25_INDEX,
     _PG_BM25_INDEX_NEXT,
     _PG_BM25_INDEXES,
     _PG_BM25_LOCK,
     _PG_BM25_RENAME,
-    _PG_COUNT_BM25,
     _PG_EXTENSION,
-    _PG_PHRASES,
-    _PG_QUERY,
-    _PG_SEARCH_BM25,
-    _PG_SEARCH_MATCH,
-    _PG_SEARCH_MATCH_WHOLE,
     _PG_WHOLE_IDENTIFIER,
     PG_BM25_POLL_SECONDS,
     PG_SEARCH_EXTENSION,
     PG_SEARCH_QUIET_SCANS,
     POSTGRES_HEADLINE,
     POSTGRES_SNIPPET_WORDS,
-    POSTGRES_TAG_CONDITIONS,
 )
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -53,84 +43,6 @@ from exactdocs.retrieval.models import (
     quoted_phrases,
     search_terms,
 )
-
-__all__ = [
-    "PgSearchIndex",
-]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Bm25Missing:
-    """Why `pg_search` cannot answer in this database."""
-
-    reason: str
-    """A sentence for the operator's log."""
-    misconfigured: bool
-    """The server could do it (the extension is available, or a writing process could build the
-    index): probably a mistake, worth a warning. ``False``: the server has no `pg_search`."""
-
-
-class SearchTable(Protocol):
-    """The rows the BM25 index is built on: PostgreSQL's ``retrieval_search``, kept by its adapter.
-
-    ``build_next`` fills ``retrieval_search_next`` beside it; ``swap`` replaces the table with it.
-    """
-
-    async def index(self, chunk_set: ChunkSet) -> None:
-        """Add the rows of a stored chunk set that has none yet.
-
-        Args:
-            chunk_set: A stored chunk set.
-        """
-        ...
-
-    async def state(self) -> SearchIndexState:
-        """Return the format the rows were written in, and the one this build writes.
-
-        Returns:
-            Both formats.
-        """
-        ...
-
-    async def build_next(self) -> None:
-        """Fill ``retrieval_search_next`` with the rows of every stored chunk."""
-        ...
-
-    async def swap(self) -> RebuiltIndex:
-        """Add what was stored meanwhile, then replace ``retrieval_search`` in one transaction.
-
-        Returns:
-            The format written and the number of rows.
-        """
-        ...
-
-
-def _statements(template: str) -> dict[tuple[object, bool, bool], Any]:
-    """Return the statement of each tag condition, with and without whole identifiers or phrases.
-
-    Args:
-        template: The SQL, with ``{match}``, ``{query}``, ``{tags}`` and ``{phrases}`` slots.
-
-    Returns:
-        One statement per ``POSTGRES_TAG_CONDITIONS`` key, whether the query has a whole
-        identifier and whether it quotes a phrase, with the manifests bound as a list.
-    """
-    return {
-        (match, whole, phrased): text(
-            template.format(
-                match=_PG_SEARCH_MATCH_WHOLE if whole else _PG_SEARCH_MATCH,
-                query=_PG_QUERY,
-                tags=sql,
-                phrases=_PG_PHRASES if phrased else "",
-            )
-        ).bindparams(bindparam("manifests", expanding=True))
-        for match, sql in POSTGRES_TAG_CONDITIONS.items()
-        for whole in (False, True)
-        for phrased in (False, True)
-    }
-
-
-search_statements, count_statements = _statements(_PG_SEARCH_BM25), _statements(_PG_COUNT_BM25)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

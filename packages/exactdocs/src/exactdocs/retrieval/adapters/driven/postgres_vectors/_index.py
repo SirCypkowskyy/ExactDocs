@@ -1,18 +1,5 @@
-"""The vector store on PostgreSQL: pgvector, one ``vector(<dimensions>)`` table per space.
+"""The vector index: the vectors, written and read back, and the search."""
 
-It keeps the layout of the SQLite store (``sqlite_vectors``): ``retrieval_embedding_spaces``
-lists the spaces, and the vectors of a space live in ``retrieval_vec_<id>``, which this adapter
-creates and drops, each row a ``retrieval_chunks`` row (``ON DELETE CASCADE``) and its vector.
-Search is exact, pgvector's cosine distance ``<=>`` over one manifest's chunks, with no index:
-the same results and order as on SQLite, and no limit at 2,000 dimensions as an HNSW index would
-have.
-
-pgvector's extension is looked for (and created when the role may) once per process, the first
-time the store is needed: an instance without an embedding model never asks. Its Python package
-(``[ai]`` extra) is imported only then, for its SQLAlchemy type.
-"""
-
-import importlib
 import json
 import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -26,6 +13,8 @@ from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.types import TypeEngine
 
+from exactdocs.retrieval.adapters.driven.postgres_vectors._errors import first_line, transient
+from exactdocs.retrieval.adapters.driven.postgres_vectors._pgvector import pgvector_type
 from exactdocs.retrieval.adapters.driven.vector_tables import (
     chunk_ids,
     iso,
@@ -55,8 +44,6 @@ from exactdocs.retrieval.constants._indexes._vectors import (
     _VECTOR_MISSING_COUNT,
     _VECTOR_PENDING_ARTICLES,
     EXTENSIONS_SCHEMA,
-    PGVECTOR_MODULE,
-    TRANSIENT_SQLSTATES,
     VECTOR_BATCH,
 )
 from exactdocs.retrieval.errors import (
@@ -81,46 +68,7 @@ from exactdocs.retrieval.models import (
     checked_vector,
 )
 
-__all__ = [
-    "PostgresVectorIndex",
-]
-
 logger = logging.getLogger(__name__)
-
-
-def pgvector_type() -> TypeEngine[Any]:
-    """Return pgvector's SQLAlchemy type, importing its package (``[ai]`` extra) only now.
-
-    Returns:
-        A ``VECTOR``: it sends a list of floats as pgvector's text form.
-    """
-    return importlib.import_module(PGVECTOR_MODULE).VECTOR()
-
-
-def first_line(error: DBAPIError) -> str:
-    """Return the first line of what the database answered.
-
-    Args:
-        error: The failure.
-
-    Returns:
-        Its message, without PostgreSQL's detail lines.
-    """
-    lines = str(error.orig).strip().splitlines()
-    return lines[0] if lines else type(error.orig).__name__
-
-
-def transient(error: DBAPIError) -> bool:
-    """Tell whether a failure may pass by itself (the server is away, a lock, a restart).
-
-    Args:
-        error: What the database answered.
-
-    Returns:
-        True when the check should be tried again later instead of given up.
-    """
-    sqlstate = getattr(error.orig, "sqlstate", None)
-    return sqlstate is None or sqlstate.startswith(TRANSIENT_SQLSTATES)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
