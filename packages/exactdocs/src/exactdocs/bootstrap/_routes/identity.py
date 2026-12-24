@@ -15,16 +15,27 @@ from exactdocs.ingestion.adapters.driving import http as ingestion_http
 from exactdocs.usage.adapters.driving import http as usage_http
 
 
-def include_external_sign_in_routers(v1: APIRouter, container: Container) -> None:
-    """Add the routes of sign-in through an identity provider, reachable without a caller.
+def include_sign_in_routers(v1: APIRouter, container: Container) -> None:
+    """Add the routes of setup and sign-in, reachable without a caller.
 
-    The browser navigations to and back from the provider (behind the setup guard too), and the
-    providers' own icons, which the sign-in page shows to people not signed in yet.
+    Setup, sign-in, state and sign-out, and the token login. Then sign-in through an identity
+    provider: the browser navigations to and back from the provider (behind the setup guard too),
+    and the providers' own icons, which the sign-in page shows to people not signed in yet.
 
     Args:
         v1: The ``/api/v1`` router.
         container: The wired domains.
     """
+    v1.include_router(
+        identity_http.build_router(
+            create_first_admin=container.identity.create_first_admin,
+            sign_in=container.identity.sign_in,
+            sign_out=container.identity.sign_out,
+            get_session_state=container.identity.get_session_state,
+            login_for_token=container.identity.login_for_token,
+            secure_cookies=container.settings.cookies_always_secure,
+        )
+    )
     v1.include_router(
         identity_http.build_external_sign_in_router(
             start_external_sign_in=container.identity.start_external_sign_in,
@@ -40,11 +51,10 @@ def include_external_sign_in_routers(v1: APIRouter, container: Container) -> Non
 
 
 def include_session_routers(v1: APIRouter, container: Container) -> identity_http.CurrentCaller:
-    """Add the routes that take a signed-in session and never an API token.
+    """Add the routes of tokens and users, which take a signed-in session and never an API token.
 
-    ``/tokens`` (a leaked token must not mint its own successor), ``/users`` (nor create
-    accounts; operators only), ``/access-log`` and ``/stats/usage`` (operators only) and
-    ``/account`` (nor change the password of the account it acts as).
+    ``/tokens`` (a leaked token must not mint its own successor) and ``/users`` (nor create
+    accounts; operators only).
 
     Args:
         v1: The ``/api/v1`` router.
@@ -79,6 +89,22 @@ def include_session_routers(v1: APIRouter, container: Container) -> identity_htt
             list_all_tokens=container.identity.list_all_tokens, session_caller=session_caller
         )
     )
+    return session_caller
+
+
+def include_operator_and_account_routers(
+    v1: APIRouter, container: Container, session_caller: identity_http.CurrentCaller
+) -> None:
+    """Add the operators' other routes and ``/account``: a signed-in session, never an API token.
+
+    The role rules, ``/access-log``, ``/stats/usage`` and the switch of the release check are for
+    operators only. A leaked token must not change the password of the account it acts as.
+
+    Args:
+        v1: The ``/api/v1`` router.
+        container: The wired domains.
+        session_caller: The dependency that requires a signed-in session.
+    """
     v1.include_router(
         identity_http.build_role_rules_router(
             list_role_rules=container.identity.list_role_rules,
@@ -120,7 +146,6 @@ def include_session_routers(v1: APIRouter, container: Container) -> identity_htt
             secure_cookies=container.settings.cookies_always_secure,
         )
     )
-    return session_caller
 
 
 def protected_router(

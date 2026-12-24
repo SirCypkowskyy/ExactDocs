@@ -15,8 +15,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from exactdocs import __version__
 from exactdocs.bootstrap._routes.identity import (
-    include_external_sign_in_routers,
+    include_operator_and_account_routers,
     include_session_routers,
+    include_sign_in_routers,
     protected_router,
 )
 from exactdocs.bootstrap.container import Container
@@ -249,18 +250,9 @@ def create_app(container: Container) -> FastAPI:
     v1 = APIRouter(prefix="/v1", responses=rest.error_responses())
     # Reachable without a caller: setup, sign-in/state/out, token login (and the webhook route of
     # `_include_sync_triggers`). A test pins this list.
-    v1.include_router(
-        identity_http.build_router(
-            create_first_admin=container.identity.create_first_admin,
-            sign_in=container.identity.sign_in,
-            sign_out=container.identity.sign_out,
-            get_session_state=container.identity.get_session_state,
-            login_for_token=container.identity.login_for_token,
-            secure_cookies=settings.cookies_always_secure,
-        )
-    )
-    include_external_sign_in_routers(v1, container)
+    include_sign_in_routers(v1, container)
     session_caller = include_session_routers(v1, container)
+    include_operator_and_account_routers(v1, container, session_caller)
     # Everything else needs a caller: a session cookie or an API token. Add new domain routers here.
     current_caller = identity_http.build_current_caller(
         identify_caller=container.identity.identify_caller,

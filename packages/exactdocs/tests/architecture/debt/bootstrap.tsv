@@ -123,7 +123,7 @@ packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_operation_id	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_username_of	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	extra-class	OriginCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	227
+packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	219
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_build	1
