@@ -88,6 +88,16 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs_kernel import OutboundNetwork
 
+__all__ = [
+    "WeaviateSearchBackend",
+    "WeaviateVectorBackend",
+    "endpoint_of",
+    "grpc_endpoint",
+    "object_id",
+    "search_backend",
+    "vector_backend",
+]
+
 type Connect = Callable[[], WeaviateAsyncClient]
 """Makes a new client; called by each ``open()`` (a client is bound to the event loop it ran in)."""
 
@@ -105,7 +115,7 @@ def object_id(manifest_id: str, chunk_id: str) -> uuid.UUID:
     return uuid.uuid5(WEAVIATE_OBJECT_NAMESPACE, f"{manifest_id}\n{chunk_id}")
 
 
-def _properties(entry: IndexEntry) -> dict[str, Any]:
+def properties_of(entry: IndexEntry) -> dict[str, Any]:
     """Return an entry's object properties: what filters, counts and BM25 read.
 
     Args:
@@ -129,7 +139,7 @@ def _properties(entry: IndexEntry) -> dict[str, Any]:
     }
 
 
-def _schema() -> list[Property]:
+def collection_schema() -> list[Property]:
     """Return the properties every collection is created with.
 
     The identifiers are whole values (``field`` tokenization) for exact filters and grouping;
@@ -179,7 +189,7 @@ def _schema() -> list[Property]:
     ]
 
 
-def _distance(metric: VectorMetric) -> VectorDistances:
+def distance_of(metric: VectorMetric) -> VectorDistances:
     """Map a space's metric to Weaviate's distance.
 
     Args:
@@ -193,7 +203,7 @@ def _distance(metric: VectorMetric) -> VectorDistances:
             return VectorDistances.COSINE
 
 
-def _boosted() -> list[str]:
+def boosted() -> list[str]:
     """Return the properties BM25 searches, each with its boost (``heading^20``...).
 
     Returns:
@@ -202,7 +212,7 @@ def _boosted() -> list[str]:
     return [f"{name}^{weight:g}" for name, weight in WEAVIATE_TEXT_FIELDS.items()]
 
 
-def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> _Filters:
+def search_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> _Filters:
     """Filter a query to these versions and the tag filter (applied before ranking).
 
     Args:
@@ -220,7 +230,7 @@ def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> _Filters:
     return where
 
 
-def _matching(terms: Collection[str]) -> _Filters:
+def matching(terms: Collection[str]) -> _Filters:
     """Filter to the objects any of these terms occurs in (what BM25 matches, uncapped).
 
     Args:
@@ -234,7 +244,7 @@ def _matching(terms: Collection[str]) -> _Filters:
     )
 
 
-def _reason(error: BaseException) -> str:
+def reason_for(error: BaseException) -> str:
     """Say briefly why Weaviate did not answer, never with a credential or a response body.
 
     Args:
@@ -252,7 +262,7 @@ def _reason(error: BaseException) -> str:
     return type(error).__name__
 
 
-def _hits(found: Sequence[Any], wanted: Collection[str], limit: int) -> list[BackendHit]:
+def ranked_hits(found: Sequence[Any], wanted: Collection[str], limit: int) -> list[BackendHit]:
     """Turn a scored query's objects into hits: best first, ties by chunk ID, cut at ``limit``.
 
     Args:
@@ -277,7 +287,7 @@ def _hits(found: Sequence[Any], wanted: Collection[str], limit: int) -> list[Bac
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class _WeaviateBackend:
+class WeaviateCollections:
     """The connection and collection handling both Weaviate backends share."""
 
     connect: Connect
@@ -313,8 +323,8 @@ class _WeaviateBackend:
                     client._connection._ping_grpc("async"),  # ruff: ignore[private-member-access]
                 )
         except (WeaviateBaseError, OSError, TimeoutError) as error:
-            await _quietly(client.close())
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            await quietly(client.close())
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
         self._client = client
         self._known.clear()
 
@@ -322,7 +332,7 @@ class _WeaviateBackend:
         """Close the client, if open."""
         client, self._client = self._client, None
         if client is not None:
-            await _quietly(client.close())
+            await quietly(client.close())
 
     def _open(self) -> WeaviateAsyncClient:
         """Return the open client.
@@ -353,7 +363,7 @@ class _WeaviateBackend:
             async with asyncio.timeout(self.deadline):
                 return await call
         except (WeaviateBaseError, OSError, TimeoutError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
 
     def _named(self, suffix: str) -> str:
         """Return a collection's name, as Weaviate keeps it (the first letter upper case).
@@ -413,7 +423,7 @@ class _WeaviateBackend:
                         client.collections.create(
                             collection,
                             description="ExactDocs index (derived data: exactdocs index rebuild)",
-                            properties=_schema(),
+                            properties=collection_schema(),
                             vector_config=Configure.Vectors.self_provided(
                                 name=WEAVIATE_VECTOR_NAME, vector_index_config=index
                             ),
@@ -565,10 +575,10 @@ class _WeaviateBackend:
         except (WeaviateBaseError, OSError, TimeoutError) as error:
             if await self._gone(collection):  # dropped elsewhere since: it holds nothing
                 return empty
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
 
 
-async def _quietly(call: Awaitable[object]) -> None:
+async def quietly(call: Awaitable[object]) -> None:
     """Await a client's ``close()``, ignoring what a dead connection raises then.
 
     Args:
@@ -579,7 +589,7 @@ async def _quietly(call: Awaitable[object]) -> None:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class WeaviateSearchBackend(_WeaviateBackend):
+class WeaviateSearchBackend(WeaviateCollections):
     """Implements ``ports.driven.SearchBackend`` over Weaviate's BM25 (one collection)."""
 
     @property
@@ -601,7 +611,7 @@ class WeaviateSearchBackend(_WeaviateBackend):
         await self._insert(
             self._collection,
             [
-                DataObject(properties=_properties(e), uuid=object_id(e.manifest_id, e.chunk_id))
+                DataObject(properties=properties_of(e), uuid=object_id(e.manifest_id, e.chunk_id))
                 for e in entries
             ],
         )
@@ -647,15 +657,15 @@ class WeaviateSearchBackend(_WeaviateBackend):
             self._collection,
             lambda handle: handle.query.bm25(
                 " ".join(query.terms),
-                query_properties=_boosted(),
-                filters=_filter(manifest_ids, tag_filter),
+                query_properties=boosted(),
+                filters=search_filter(manifest_ids, tag_filter),
                 limit=limit + WEAVIATE_TIE_MARGIN,
                 return_metadata=MetadataQuery(score=True),
                 return_properties=list(WEAVIATE_RETURNED),
             ),
             None,
         )
-        return [] if found is None else _hits(found.objects, set(manifest_ids), limit)
+        return [] if found is None else ranked_hits(found.objects, set(manifest_ids), limit)
 
     async def count(
         self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter
@@ -672,12 +682,12 @@ class WeaviateSearchBackend(_WeaviateBackend):
         """
         if not manifest_ids or not query.terms or not await self._exists(self._collection):
             return {}
-        where = _filter(manifest_ids, tag_filter) & _matching(query.terms)
+        where = search_filter(manifest_ids, tag_filter) & matching(query.terms)
         return await self._groups(self._collection, where, "manifest_id", len(manifest_ids))
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class WeaviateVectorBackend(_WeaviateBackend):
+class WeaviateVectorBackend(WeaviateCollections):
     """Implements ``ports.driven.VectorBackend`` and ``NativeHybrid`` over Weaviate.
 
     One collection per space, whose objects carry ExactDocs' vectors and the chunk's words.
@@ -712,7 +722,7 @@ class WeaviateVectorBackend(_WeaviateBackend):
         del manifest  # every entry names its manifest
         objects = [
             DataObject(
-                properties=_properties(e),
+                properties=properties_of(e),
                 uuid=object_id(e.manifest_id, e.chunk_id),
                 vector={WEAVIATE_VECTOR_NAME: [float(v) for v in e.vector]},
             )
@@ -722,7 +732,7 @@ class WeaviateVectorBackend(_WeaviateBackend):
         if not objects:
             return
         collection = self._space(space.id)
-        await self._ensure(collection, _distance(space.spec.metric))
+        await self._ensure(collection, distance_of(space.spec.metric))
         await self._insert(collection, objects)
 
     async def remove(
@@ -801,7 +811,7 @@ class WeaviateVectorBackend(_WeaviateBackend):
             self._space(space.id),
             lambda handle: handle.query.near_vector(
                 [float(v) for v in query],
-                filters=_filter(manifest_ids, tag_filter),
+                filters=search_filter(manifest_ids, tag_filter),
                 limit=limit + WEAVIATE_TIE_MARGIN,
                 return_metadata=MetadataQuery(distance=True),
                 return_properties=list(WEAVIATE_RETURNED),
@@ -860,15 +870,15 @@ class WeaviateVectorBackend(_WeaviateBackend):
                 vector=[float(v) for v in vector],
                 alpha=self.alpha,
                 fusion_type=self.fusion,
-                query_properties=_boosted(),
-                filters=_filter(manifest_ids, tag_filter),
+                query_properties=boosted(),
+                filters=search_filter(manifest_ids, tag_filter),
                 limit=limit + WEAVIATE_TIE_MARGIN,
                 return_metadata=MetadataQuery(score=True),
                 return_properties=list(WEAVIATE_RETURNED),
             ),
             None,
         )
-        return [] if found is None else _hits(found.objects, set(manifest_ids), limit)
+        return [] if found is None else ranked_hits(found.objects, set(manifest_ids), limit)
 
     async def _spaces(self) -> list[str]:
         """List the spaces' collections this instance's prefix names.
@@ -914,7 +924,7 @@ def _api_key(options: Mapping[str, object]) -> str | None:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Endpoint:
+class Endpoint:
     """Where a Weaviate API listens."""
 
     host: str
@@ -930,7 +940,7 @@ class _Endpoint:
         return f"{'https' if self.secure else 'http'}://{self.host}:{self.port}"
 
 
-def _endpoint(option: str, url: str, default_port: int | None) -> _Endpoint:
+def endpoint_of(option: str, url: str, default_port: int | None) -> Endpoint:
     """Read an ``http(s)://host[:port]`` option.
 
     Args:
@@ -956,10 +966,10 @@ def _endpoint(option: str, url: str, default_port: int | None) -> _Endpoint:
         raise ValueError(message) from error
     if port is None:
         port = default_port if default_port is not None else (443 if secure else 8080)
-    return _Endpoint(host=parts.hostname, port=port, secure=secure)
+    return Endpoint(host=parts.hostname, port=port, secure=secure)
 
 
-def _grpc(options: Mapping[str, object], http: _Endpoint) -> _Endpoint:
+def grpc_endpoint(options: Mapping[str, object], http: Endpoint) -> Endpoint:
     """Read ``grpc_url``, or derive it: Weaviate Cloud's ``grpc-<host>:443``, else port 50051.
 
     Args:
@@ -971,10 +981,10 @@ def _grpc(options: Mapping[str, object], http: _Endpoint) -> _Endpoint:
     """
     given = str(options.get("grpc_url") or "").strip()
     if given:
-        return _endpoint("grpc_url", given, 443 if given.startswith("https") else 50051)
+        return endpoint_of("grpc_url", given, 443 if given.startswith("https") else 50051)
     if http.secure and http.host.endswith((".weaviate.cloud", ".weaviate.network")):
-        return _Endpoint(host=f"grpc-{http.host}", port=443, secure=True)
-    return _Endpoint(host=http.host, port=WEAVIATE_DEFAULT_GRPC_PORT, secure=http.secure)
+        return Endpoint(host=f"grpc-{http.host}", port=443, secure=True)
+    return Endpoint(host=http.host, port=WEAVIATE_DEFAULT_GRPC_PORT, secure=http.secure)
 
 
 def _number(options: Mapping[str, object], name: str, default: float) -> float:
@@ -1000,7 +1010,7 @@ def _number(options: Mapping[str, object], name: str, default: float) -> float:
 
 
 def _outbound(
-    network: OutboundNetwork, http: _Endpoint, grpc: _Endpoint
+    network: OutboundNetwork, http: Endpoint, grpc: Endpoint
 ) -> tuple[Proxies, GrpcConfig | None]:
     """The client's proxies for REST and gRPC, and the gRPC channel trusting the CA bundle.
 
@@ -1024,7 +1034,7 @@ def _outbound(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Options:
+class WeaviateOptions:
     """The validated ``[index_backends.weaviate]`` options both backends are built from."""
 
     connect: Connect
@@ -1039,7 +1049,9 @@ class _Options:
     """Seconds one call may take (the ``timeout`` option)."""
 
 
-def _options(options: Mapping[str, object], network: OutboundNetwork | None) -> _Options:
+def checked_options(
+    options: Mapping[str, object], network: OutboundNetwork | None
+) -> WeaviateOptions:
     """Validate the options and make the client factory.
 
     Options: ``url`` (required: the REST endpoint ``http(s)://host[:port]``, port 8080 or 443
@@ -1069,8 +1081,8 @@ def _options(options: Mapping[str, object], network: OutboundNetwork | None) -> 
     if not url:
         message = "url is required: the Weaviate server's http(s)://host[:port]"
         raise ValueError(message)
-    http = _endpoint("url", url, None)
-    grpc = _grpc(options, http)
+    http = endpoint_of("url", url, None)
+    grpc = grpc_endpoint(options, http)
     collection = str(options.get("collection") or WEAVIATE_DEFAULT_COLLECTION).strip()
     if not WEAVIATE_COLLECTION_NAME.fullmatch(collection):
         message = f"collection {collection!r} must be a letter, then letters, digits and '_'"
@@ -1113,7 +1125,7 @@ def _options(options: Mapping[str, object], network: OutboundNetwork | None) -> 
             ),
         )
 
-    return _Options(
+    return WeaviateOptions(
         connect=connect,
         collection=collection,
         alpha=alpha,
@@ -1128,13 +1140,13 @@ def search_backend(
     """Build the Weaviate search backend from its ``[index_backends.weaviate]`` options.
 
     Args:
-        options: The options (see ``_options``).
+        options: The options (see ``checked_options``).
         network: The outbound proxy, NO_PROXY and CA bundle; none: direct.
 
     Returns:
         The backend, not connected yet.
     """
-    built = _options(options, network)
+    built = checked_options(options, network)
     return WeaviateSearchBackend(
         connect=built.connect, collection=built.collection, deadline=built.deadline
     )
@@ -1146,13 +1158,13 @@ def vector_backend(
     """Build the Weaviate vector backend (with native hybrid) from its options.
 
     Args:
-        options: The options (see ``_options``).
+        options: The options (see ``checked_options``).
         network: The outbound proxy, NO_PROXY and CA bundle; none: direct.
 
     Returns:
         The backend, not connected yet.
     """
-    built = _options(options, network)
+    built = checked_options(options, network)
     return WeaviateVectorBackend(
         connect=built.connect,
         collection=built.collection,

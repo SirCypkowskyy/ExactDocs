@@ -88,6 +88,13 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs_kernel import OutboundNetwork
 
+__all__ = [
+    "MilvusHybridVectorBackend",
+    "MilvusVectorBackend",
+    "bm25_text",
+    "vector_backend",
+]
+
 
 def row_key(manifest_id: str, chunk_id: str) -> str:
     """Return the primary key of a chunk's row in a version: the same every time it is written.
@@ -102,7 +109,7 @@ def row_key(manifest_id: str, chunk_id: str) -> str:
     return hashlib.sha256(f"{manifest_id}\n{chunk_id}".encode()).hexdigest()
 
 
-def _literal(value: str) -> str:
+def literal(value: str) -> str:
     """Quote a string for a Milvus filter expression (Milvus Lite takes no expression templates).
 
     Args:
@@ -114,7 +121,7 @@ def _literal(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _listed(values: Iterable[str]) -> str:
+def listed(values: Iterable[str]) -> str:
     """Quote strings as a filter expression's list.
 
     Args:
@@ -123,10 +130,10 @@ def _listed(values: Iterable[str]) -> str:
     Returns:
         ``["a", "b"]``.
     """
-    return f"[{', '.join(_literal(v) for v in values)}]"
+    return f"[{', '.join(literal(v) for v in values)}]"
 
 
-def _where(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
+def search_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     """Return the filter of a search: these versions, and the tags if the filter names any.
 
     Args:
@@ -136,14 +143,14 @@ def _where(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     Returns:
         The filter expression.
     """
-    where = f"manifest_id in {_listed(dict.fromkeys(manifest_ids))}"
+    where = f"manifest_id in {listed(dict.fromkeys(manifest_ids))}"
     if not tag_filter.tags:
         return where
     contains = "ARRAY_CONTAINS_ALL" if tag_filter.match is TagMatch.ALL else "ARRAY_CONTAINS_ANY"
-    return f"{where} and {contains}(tags, {_listed(tag_filter.tags)})"
+    return f"{where} and {contains}(tags, {listed(tag_filter.tags)})"
 
 
-def _words(entry: IndexEntry) -> str:
+def bm25_text(entry: IndexEntry) -> str:
     """Return the words BM25 ranks an entry by: its headings and text, cut to fit the field.
 
     Args:
@@ -161,7 +168,7 @@ def _words(entry: IndexEntry) -> str:
     return cut.rsplit(" ", 1)[0]
 
 
-def _row(entry: IndexEntry, vector: Sequence[float], *, hybrid: bool) -> dict[str, Any]:
+def table_row(entry: IndexEntry, vector: Sequence[float], *, hybrid: bool) -> dict[str, Any]:
     """Return an entry's row.
 
     Args:
@@ -183,11 +190,11 @@ def _row(entry: IndexEntry, vector: Sequence[float], *, hybrid: bool) -> dict[st
         MILVUS_VECTOR_FIELD: list(vector),
     }
     if hybrid:
-        row[MILVUS_TEXT_FIELD] = _words(entry)
+        row[MILVUS_TEXT_FIELD] = bm25_text(entry)
     return row
 
 
-def _reason(error: BaseException) -> str:
+def reason_for(error: BaseException) -> str:
     """Say briefly why Milvus did not answer, never with a credential.
 
     Args:
@@ -201,7 +208,7 @@ def _reason(error: BaseException) -> str:
     return type(error).__name__
 
 
-def _distance(similarity: float) -> float:
+def cosine_distance(similarity: float) -> float:
     """Turn Milvus' cosine similarity into the cosine distance the port speaks.
 
     Args:
@@ -324,7 +331,7 @@ class MilvusVectorBackend:
         client = self._open()
         for start in range(0, len(with_vectors), MILVUS_UPSERT_BATCH):
             rows = [
-                _row(e, e.vector or (), hybrid=hybrid)
+                table_row(e, e.vector or (), hybrid=hybrid)
                 for e in with_vectors[start : start + MILVUS_UPSERT_BATCH]
             ]
             await self._call(
@@ -365,7 +372,7 @@ class MilvusVectorBackend:
         for collection in await self._spaces():
             await self._ensure_loaded(collection)
             for start in range(0, len(wanted), MILVUS_DELETE_BATCH):
-                where = f"manifest_id in {_listed(wanted[start : start + MILVUS_DELETE_BATCH])}"
+                where = f"manifest_id in {listed(wanted[start : start + MILVUS_DELETE_BATCH])}"
                 await self._call(
                     lambda collection=collection, where=where: client.delete(
                         collection, filter=where, timeout=self.timeout
@@ -401,7 +408,7 @@ class MilvusVectorBackend:
         collection = self._space(space_id)
         if not await self._exists(collection):
             return []
-        where = 'manifest_id != ""' if library is None else f"library == {_literal(library)}"
+        where = 'manifest_id != ""' if library is None else f"library == {literal(library)}"
         try:
             counted = await self._grouped(collection, where)
         except IndexBackendUnavailableError:  # a server that refuses grouping: count row by row
@@ -438,7 +445,7 @@ class MilvusVectorBackend:
         if not manifest_ids or limit <= 0 or not await self._exists(collection):
             return []
         client = self._open()
-        where = _where(manifest_ids, tag_filter)
+        where = search_filter(manifest_ids, tag_filter)
         depth = min(MILVUS_TOP_K, limit + MILVUS_TIE_MARGIN)
         found = await self._call(
             lambda: client.search(
@@ -457,7 +464,7 @@ class MilvusVectorBackend:
             BackendNeighbour(
                 manifest_id=str(hit["entity"]["manifest_id"]),
                 chunk_id=ChunkId(str(hit["entity"]["chunk_id"])),
-                distance=_distance(float(hit["distance"])),
+                distance=cosine_distance(float(hit["distance"])),
             )
             for hit in (found[0] if found else [])
             if hit["entity"]["manifest_id"] in wanted
@@ -495,7 +502,7 @@ class MilvusVectorBackend:
         except IndexBackendUnavailableError:
             raise
         except Exception as error:  # the client raises gRPC and plain errors for transport
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
 
     def _space(self, space_id: EmbeddingSpaceId) -> str:
         """Return a space's collection name.
@@ -769,7 +776,7 @@ class MilvusHybridVectorBackend(MilvusVectorBackend):
             )
             raise IndexBackendUnavailableError(self.name, reason)
         client = self._open()
-        where = _where(manifest_ids, tag_filter)
+        where = search_filter(manifest_ids, tag_filter)
         depth = min(MILVUS_TOP_K, max(limit + MILVUS_TIE_MARGIN, MILVUS_HYBRID_DEPTH))
         halves = [
             AnnSearchRequest(
@@ -854,7 +861,7 @@ def _token(options: Mapping[str, object]) -> str | None:
     return (str(token).strip() or None) if token else None
 
 
-def _flag(options: Mapping[str, object], name: str, *, default: bool) -> bool:
+def flag(options: Mapping[str, object], name: str, *, default: bool) -> bool:
     """Read a true/false option (the environment gives it as text).
 
     Args:
@@ -918,7 +925,7 @@ def _uri(options: Mapping[str, object]) -> str:
     return str(Path(raw).expanduser().resolve())
 
 
-def _backend_options(options: Mapping[str, object]) -> dict[str, Any]:
+def backend_options(options: Mapping[str, object]) -> dict[str, Any]:
     """Check the ``[index_backends.milvus]`` options and turn them into the backend's fields.
 
     Args:
@@ -991,8 +998,8 @@ def vector_backend(
     Returns:
         The backend: with ``NativeHybrid`` unless ``hybrid = false``.
     """
-    fields = _backend_options(options)
+    fields = backend_options(options)
     reach = network or OutboundNetwork()
-    if _flag(options, "hybrid", default=True):
+    if flag(options, "hybrid", default=True):
         return MilvusHybridVectorBackend(**fields, network=reach)
     return MilvusVectorBackend(**fields, network=reach)

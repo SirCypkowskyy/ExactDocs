@@ -25,8 +25,8 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.weaviate_index import (
     WeaviateSearchBackend,
     WeaviateVectorBackend,
-    _endpoint,
-    _grpc,
+    endpoint_of,
+    grpc_endpoint,
     object_id,
     search_backend,
     vector_backend,
@@ -146,7 +146,7 @@ def test_the_api_key_may_come_from_a_file(tmp_path: Path) -> None:
 
 def test_the_grpc_endpoint_defaults_to_the_same_host_or_weaviate_clouds() -> None:
     def grpc(url: str, **more: str) -> tuple[str, int, bool]:
-        found = _grpc(more, _endpoint("url", url, None))
+        found = grpc_endpoint(more, endpoint_of("url", url, None))
         return found.host, found.port, found.secure
 
     assert grpc("http://weaviate:8080") == ("weaviate", 50051, False)

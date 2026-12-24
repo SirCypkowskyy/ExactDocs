@@ -65,6 +65,15 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs_kernel import OutboundNetwork
 
+__all__ = [
+    "QdrantHybridVectorBackend",
+    "QdrantVectorBackend",
+    "point_id",
+    "query_words",
+    "vector_backend",
+    "words_vector",
+]
+
 type Connect = Callable[[], AsyncQdrantClient]
 """Makes a new client; called by each ``open()`` (a client is bound to the event loop it ran in)."""
 
@@ -132,7 +141,7 @@ def query_words(terms: Collection[str]) -> models.SparseVector:
     return models.SparseVector(indices=indices, values=[1.0] * len(indices))
 
 
-def _distance(metric: VectorMetric) -> models.Distance:
+def distance_of(metric: VectorMetric) -> models.Distance:
     """Map a space's metric to Qdrant's distance.
 
     Args:
@@ -146,7 +155,7 @@ def _distance(metric: VectorMetric) -> models.Distance:
             return models.Distance.COSINE
 
 
-def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> models.Filter:
+def search_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> models.Filter:
     """Filter a search to these versions and the tag filter (applied before ranking).
 
     Args:
@@ -171,7 +180,7 @@ def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> models.Filt
     return models.Filter(must=must)
 
 
-def _reason(error: Exception) -> str:
+def reason_for(error: Exception) -> str:
     """Say briefly why Qdrant did not answer, never with a credential or a response body.
 
     Args:
@@ -273,9 +282,9 @@ class QdrantVectorBackend:
                     self._forget(collection)
                     if again:
                         return False
-                raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+                raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
             except (ResponseHandlingException, OSError) as error:
-                raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+                raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
         return True
 
     async def remove(
@@ -378,7 +387,7 @@ class QdrantVectorBackend:
                 collection,
                 query=[float(v) for v in query],
                 using=QDRANT_DENSE_VECTOR,
-                query_filter=_filter(manifest_ids, tag_filter),
+                query_filter=search_filter(manifest_ids, tag_filter),
                 limit=limit,
                 with_payload=["manifest_id", "chunk_id"],
             ),
@@ -497,9 +506,9 @@ class QdrantVectorBackend:
             if error.status_code == HTTPStatus.NOT_FOUND:
                 self._forget(collection)
                 return []
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
         except (ResponseHandlingException, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
 
     async def _collection_for(self, space: EmbeddingSpace) -> str:
         """Create the space's collection and its payload indexes when missing.
@@ -574,7 +583,7 @@ class QdrantVectorBackend:
                 vectors_config={
                     QDRANT_DENSE_VECTOR: models.VectorParams(
                         size=space.spec.dimensions,
-                        distance=_distance(space.spec.metric),
+                        distance=distance_of(space.spec.metric),
                         on_disk=self.on_disk or None,
                     )
                 },
@@ -586,9 +595,9 @@ class QdrantVectorBackend:
         except UnexpectedResponse as error:
             # Another process may have created it meanwhile (Qdrant refuses a second creation).
             if not await self._call(self._open().collection_exists(collection)):
-                raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+                raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
         except (ResponseHandlingException, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
 
     async def _facet(self, collection: str, key: str) -> list[str]:
         """List the distinct values of an indexed payload field.
@@ -658,7 +667,7 @@ class QdrantVectorBackend:
         try:
             return await call
         except (UnexpectedResponse, ResponseHandlingException, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, reason_for(error)) from error
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
@@ -697,7 +706,7 @@ class QdrantHybridVectorBackend(QdrantVectorBackend):
         """
         if not manifest_ids or limit < 1:
             return []
-        where = _filter(manifest_ids, tag_filter)
+        where = search_filter(manifest_ids, tag_filter)
         depth = max(limit, RRF_DEPTH)
         prefetch = [
             models.Prefetch(
@@ -739,7 +748,7 @@ class QdrantHybridVectorBackend(QdrantVectorBackend):
         ]
 
 
-def _switch(options: Mapping[str, object], name: str) -> bool:
+def switch(options: Mapping[str, object], name: str) -> bool:
     """Read an on/off option (TOML booleans, or text from the environment).
 
     Args:
@@ -764,7 +773,7 @@ def _switch(options: Mapping[str, object], name: str) -> bool:
     raise ValueError(message)
 
 
-def _api_key(options: Mapping[str, object]) -> str | None:
+def api_key_of(options: Mapping[str, object]) -> str | None:
     """Read the API key from ``api_key`` (the environment) or the file ``api_key_file`` names.
 
     Args:
@@ -840,7 +849,7 @@ def vector_backend(
     if quantization not in {"none", "scalar"}:
         message = f"quantization must be none or scalar (got {quantization!r})"
         raise ValueError(message)
-    api_key = _api_key(options)
+    api_key = api_key_of(options)
     network = network or OutboundNetwork()
     http: dict[str, Any] = {"trust_env": False, "proxy": network.proxy_for(url)}
     if (trust := network.tls_context()) is not None:
@@ -856,10 +865,10 @@ def vector_backend(
             url=url, api_key=api_key, timeout=timeout, check_compatibility=False, **http
         )
 
-    kind = QdrantHybridVectorBackend if _switch(options, "hybrid") else QdrantVectorBackend
+    kind = QdrantHybridVectorBackend if switch(options, "hybrid") else QdrantVectorBackend
     return kind(
         connect=connect,
         collection=collection,
-        on_disk=_switch(options, "on_disk"),
+        on_disk=switch(options, "on_disk"),
         quantization=quantization == "scalar",
     )

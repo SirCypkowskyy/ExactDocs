@@ -24,7 +24,7 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.milvus_index import (
     MilvusHybridVectorBackend,
     MilvusVectorBackend,
-    _words,
+    bm25_text,
     vector_backend,
 )
 from exactdocs.retrieval.constants import MILVUS_TEXT_LENGTH
@@ -200,7 +200,7 @@ async def test_an_unreachable_server_is_unavailable_naming_the_backend() -> None
 def test_the_bm25_text_is_cut_at_a_word_to_fit_the_field() -> None:
     long = entry(manifest("m1"), "a", "retry " * 20_000, (1.0, 0.0, 0.0))
 
-    words = _words(long)
+    words = bm25_text(long)
 
     assert len(words.encode()) <= MILVUS_TEXT_LENGTH
     assert set(words.split()) == {"docs", "retry"}
