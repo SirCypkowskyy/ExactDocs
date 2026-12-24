@@ -54,6 +54,10 @@ from exactdocs.retrieval.models import (
     search_terms,
 )
 
+__all__ = [
+    "PgSearchIndex",
+]
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Bm25Missing:
@@ -126,7 +130,7 @@ def _statements(template: str) -> dict[tuple[object, bool, bool], Any]:
     }
 
 
-_searches, _counts = _statements(_PG_SEARCH_BM25), _statements(_PG_COUNT_BM25)
+search_statements, count_statements = _statements(_PG_SEARCH_BM25), _statements(_PG_COUNT_BM25)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -313,7 +317,7 @@ class PgSearchIndex:
             "words": POSTGRES_SNIPPET_WORDS,
             "limit": limit,
         }
-        search = _searches[self._key(params, tag_filter)]
+        search = search_statements[self._key(params, tag_filter)]
         async with self.engine.begin() as connection:
             for statement in PG_SEARCH_QUIET_SCANS:
                 await connection.exec_driver_sql(statement)
@@ -348,7 +352,7 @@ class PgSearchIndex:
         if not terms or not manifest_ids:
             return {}
         params = self._params(terms, query, manifest_ids, tag_filter)
-        count = _counts[self._key(params, tag_filter)]
+        count = count_statements[self._key(params, tag_filter)]
         async with self.engine.begin() as connection:
             for statement in PG_SEARCH_QUIET_SCANS:
                 await connection.exec_driver_sql(statement)

@@ -49,28 +49,32 @@ from exactdocs.retrieval.models import (
     search_terms,
 )
 
-_missing = text(
+__all__ = [
+    "PostgresSearchIndex",
+]
+
+missing_chunks = text(
     """
     SELECT c.id, c.position FROM retrieval_chunks c
     WHERE c.blob_sha = :blob AND c.config_hash = :config
       AND NOT EXISTS (SELECT 1 FROM retrieval_search s WHERE s.chunk_id = c.id)
     """
 )
-_insert = text(
+insert_rows = text(
     "INSERT INTO retrieval_search (chunk_id, heading, path, body, identifiers) "
     "VALUES (:chunk_id, :heading, :path, :body, :identifiers)"
 )
-_chunks_after = text(
+chunks_after = text(
     "SELECT id, heading_path, content FROM retrieval_chunks WHERE id > :after "
     "ORDER BY id LIMIT :limit"
 )
-_not_in_next = text(
+not_in_next = text(
     """
     SELECT c.id, c.heading_path, c.content FROM retrieval_chunks c
     WHERE NOT EXISTS (SELECT 1 FROM retrieval_search_next s WHERE s.chunk_id = c.id)
     """
 )
-_insert_next = text(
+insert_next = text(
     "INSERT INTO retrieval_search_next (chunk_id, heading, path, body, identifiers) "
     "VALUES (:chunk_id, :heading, :path, :body, :identifiers)"
 )
@@ -95,7 +99,7 @@ def _statements(template: str) -> dict[tuple[object, bool], Any]:
     }
 
 
-_searches, _counts = _statements(_PG_SEARCH), _statements(_PG_COUNT)
+search_statements, count_statements = _statements(_PG_SEARCH), _statements(_PG_COUNT)
 
 
 def search_row(chunk_id: int, heading_path: Sequence[str], content: str) -> dict[str, object]:
@@ -119,7 +123,7 @@ def search_row(chunk_id: int, heading_path: Sequence[str], content: str) -> dict
     }
 
 
-def _rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
+def search_rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
     """Return the rows of stored chunks (``id``, ``heading_path`` JSON, ``content``).
 
     Args:
@@ -158,7 +162,7 @@ class PostgresSearchIndex:
             for statement in self.write_settings:
                 await connection.exec_driver_sql(statement)
             missing = await connection.execute(
-                _missing, {"blob": chunk_set.blob_sha, "config": chunk_set.config_hash}
+                missing_chunks, {"blob": chunk_set.blob_sha, "config": chunk_set.config_hash}
             )
             rows = [
                 search_row(
@@ -169,7 +173,7 @@ class PostgresSearchIndex:
                 for chunk_id, position in missing
             ]
             if rows:
-                await connection.execute(_insert, rows)
+                await connection.execute(insert_rows, rows)
 
     async def search(
         self, manifest_id: str, query: str, tag_filter: TagFilter, limit: int
@@ -211,7 +215,9 @@ class PostgresSearchIndex:
             "words": POSTGRES_SNIPPET_WORDS,
             "limit": limit,
         }
-        statement = _searches[tag_filter.match if tag_filter.tags else None, "phrases" in params]
+        statement = search_statements[
+            tag_filter.match if tag_filter.tags else None, "phrases" in params
+        ]
         async with self.engine.connect() as connection:
             found = (await connection.execute(statement, params)).all()
         return [
@@ -244,7 +250,9 @@ class PostgresSearchIndex:
         if not terms or not manifest_ids:
             return {}
         params = self._params(terms, query, manifest_ids, tag_filter)
-        statement = _counts[tag_filter.match if tag_filter.tags else None, "phrases" in params]
+        statement = count_statements[
+            tag_filter.match if tag_filter.tags else None, "phrases" in params
+        ]
         async with self.engine.connect() as connection:
             found = await connection.execute(statement, params)
             return {row.manifest_id: row.matches for row in found}
@@ -283,12 +291,12 @@ class PostgresSearchIndex:
             async with self._writing() as connection:
                 batch = (
                     await connection.execute(
-                        _chunks_after, {"after": after, "limit": self.rebuild_batch}
+                        chunks_after, {"after": after, "limit": self.rebuild_batch}
                     )
                 ).all()
                 if not batch:
                     break
-                await connection.execute(_insert_next, _rows(batch))
+                await connection.execute(insert_next, search_rows(batch))
             after = batch[-1].id
         async with self._writing() as connection:
             await connection.exec_driver_sql(_PG_INDEX_NEXT)
@@ -302,9 +310,9 @@ class PostgresSearchIndex:
             The format written and the number of rows.
         """
         async with self._writing() as connection:
-            missing = (await connection.execute(_not_in_next)).all()
+            missing = (await connection.execute(not_in_next)).all()
             if missing:
-                await connection.execute(_insert_next, _rows(missing))
+                await connection.execute(insert_next, search_rows(missing))
             for statement in _PG_SWAP:
                 await connection.exec_driver_sql(statement)
             await connection.execute(

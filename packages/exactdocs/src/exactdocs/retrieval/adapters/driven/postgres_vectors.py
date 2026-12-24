@@ -81,10 +81,14 @@ from exactdocs.retrieval.models import (
     checked_vector,
 )
 
+__all__ = [
+    "PostgresVectorIndex",
+]
+
 logger = logging.getLogger(__name__)
 
 
-def _pgvector_type() -> TypeEngine[Any]:
+def pgvector_type() -> TypeEngine[Any]:
     """Return pgvector's SQLAlchemy type, importing its package (``[ai]`` extra) only now.
 
     Returns:
@@ -93,7 +97,7 @@ def _pgvector_type() -> TypeEngine[Any]:
     return importlib.import_module(PGVECTOR_MODULE).VECTOR()
 
 
-def _first_line(error: DBAPIError) -> str:
+def first_line(error: DBAPIError) -> str:
     """Return the first line of what the database answered.
 
     Args:
@@ -106,7 +110,7 @@ def _first_line(error: DBAPIError) -> str:
     return lines[0] if lines else type(error.orig).__name__
 
 
-def _transient(error: DBAPIError) -> bool:
+def transient(error: DBAPIError) -> bool:
     """Tell whether a failure may pass by itself (the server is away, a lock, a restart).
 
     Args:
@@ -132,7 +136,7 @@ class PostgresVectorIndex:
     """The application database (PostgreSQL)."""
     extension: str = VectorStoreRequirement.PGVECTOR
     """The extension's name (tests: one that is not installed)."""
-    vector_type: Callable[[], TypeEngine[Any]] = _pgvector_type
+    vector_type: Callable[[], TypeEngine[Any]] = pgvector_type
     """Returns pgvector's SQLAlchemy type (raises ``ImportError`` without the ``[ai]`` extra)."""
     _found: dict[str, str] = field(default_factory=dict)
     """``schema``: where the extension is, once found; ``missing``: why it cannot be had."""
@@ -637,7 +641,7 @@ class PostgresVectorIndex:
                 ).first()
                 read_only = await connection.scalar(text(_PG_READ_ONLY))
         except DBAPIError as exc:
-            reason = f"the database did not answer: {_first_line(exc)}"
+            reason = f"the database did not answer: {first_line(exc)}"
             raise VectorStoreUnavailableError(reason) from exc
         return self._check_usable(found), read_only == "on"
 
@@ -656,12 +660,12 @@ class PostgresVectorIndex:
         except DBAPIError as exc:
             reason = (
                 f'the PostgreSQL extension "{self.extension}" (pgvector) is not in this database '
-                f"and could not be created: {_first_line(exc)}. "
+                f"and could not be created: {first_line(exc)}. "
                 f"A superuser can run CREATE EXTENSION {self.extension} in this database (on "
                 f"Supabase, CREATE EXTENSION {self.extension} WITH SCHEMA {EXTENSIONS_SCHEMA}, as "
                 "postgres), then restart ExactDocs; until then hybrid search answers with BM25"
             )
-            if not _transient(exc):
+            if not transient(exc):
                 self._found["missing"] = reason
                 logger.warning("vector search is off: %s", reason)
             raise VectorStoreUnavailableError(reason) from exc
