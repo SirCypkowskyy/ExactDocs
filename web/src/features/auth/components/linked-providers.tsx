@@ -1,22 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Link2, Unlink } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HttpError } from "@/shared/lib/http";
 import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
-import { absoluteTime } from "@/shared/lib/time";
-import { Badge } from "@/shared/ui/badge";
-import { ProviderMark } from "@/shared/ui/brand-marks";
-import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { TableError } from "@/shared/ui/data-table/states";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Section } from "@/shared/ui/page";
-import { Skeleton } from "@/shared/ui/skeleton";
 import { failureReason } from "@/shared/ui/states/failure";
-import { Tooltip } from "@/shared/ui/tooltip";
 import { accountProvidersQueryOptions, browser, startLink, unlink } from "../api/providers-query";
-import { DATES, PROVIDERS_ALERT_ID, STALE_CODES } from "../constants";
+import { PROVIDERS_ALERT_ID, STALE_CODES } from "../constants";
 import { useSession } from "../hooks/use-session";
 import { messages } from "../messages";
 import {
@@ -26,6 +20,9 @@ import {
   explainProviderError,
   linkedProvider,
 } from "../model/providers";
+import { actionId } from "./providers/element-ids";
+import { ProviderRow, RowAction } from "./providers/provider-row";
+import { ProvidersSkeleton } from "./providers/providers-skeleton";
 
 /*
  * Account → Sign-in → Linked sign-in providers (#506, blocks-map §3, after integration3's rows):
@@ -36,7 +33,6 @@ import {
  * unlinked (409 `last_sign_in_method`): its button stays visible but inert, and the row says why.
  */
 
-const actionId = (name: string) => `provider-${name}-action`;
 const providersKey = accountProvidersQueryOptions().queryKey;
 
 type Problem = { kind: "result"; code: string } | { kind: "request"; error: unknown; name: string };
@@ -212,135 +208,5 @@ function UnlinkDialog({
         (document.getElementById(actionId(gone)) ?? list.current)?.focus();
       }}
     />
-  );
-}
-
-function ProviderRow({ provider, children }: { provider: AccountProvider; children: ReactNode }) {
-  const t = useMessages(messages).providers;
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-      <ProviderMark icon={provider.icon} iconUrl={provider.icon_url} size="md" />
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="flex flex-wrap items-center gap-2 text-body font-medium [overflow-wrap:anywhere]">
-          {provider.display_name}
-          {provider.origin && <Badge>{t.origin}</Badge>}
-        </p>
-        <p className="text-small text-muted-foreground">
-          <Status provider={provider} />
-        </p>
-        {provider.linked && !provider.can_unlink && (
-          <p
-            id={reasonId(provider.name)}
-            className="mt-1 max-w-prose text-small text-muted-foreground"
-          >
-            {t.cannotUnlink(provider.display_name)}
-          </p>
-        )}
-      </div>
-      {children}
-    </li>
-  );
-}
-
-const reasonId = (name: string) => `provider-${name}-reason`;
-
-/** The one action that fits the row: Link, Unlink, or an Unlink that says why it cannot. */
-function RowAction({
-  provider,
-  linking,
-  busy,
-  onLink,
-  onUnlink,
-}: {
-  provider: AccountProvider;
-  linking: boolean;
-  busy: boolean;
-  onLink: () => void;
-  onUnlink: () => void;
-}) {
-  const t = useMessages(messages).providers;
-  const name = provider.display_name;
-  const id = actionId(provider.name);
-  if (provider.can_link) {
-    return (
-      <Button
-        id={id}
-        variant="outline"
-        size="sm"
-        pending={linking}
-        aria-disabled={busy && !linking ? true : undefined}
-        className="max-w-full [overflow-wrap:anywhere]"
-        onClick={() => !busy && onLink()}
-      >
-        <ProviderMark icon={provider.icon} iconUrl={provider.icon_url} />
-        {t.link(name)}
-      </Button>
-    );
-  }
-  if (!provider.linked) return null;
-  if (!provider.can_unlink) {
-    return (
-      <Tooltip label={t.cannotUnlink(name)}>
-        <Button
-          id={id}
-          variant="destructive"
-          size="sm"
-          aria-label={t.unlinkName(name)}
-          aria-disabled="true"
-          aria-describedby={reasonId(provider.name)}
-          className="cursor-not-allowed opacity-60 hover:border-destructive/40 hover:bg-background"
-        >
-          <Unlink aria-hidden="true" />
-          {t.unlink}
-        </Button>
-      </Tooltip>
-    );
-  }
-  return (
-    <Button
-      id={id}
-      variant="destructive"
-      size="sm"
-      aria-label={t.unlinkName(name)}
-      aria-disabled={busy ? true : undefined}
-      onClick={() => !busy && onUnlink()}
-    >
-      <Unlink aria-hidden="true" data-icon-motion="warn" />
-      {t.unlink}
-    </Button>
-  );
-}
-
-function Status({ provider }: { provider: AccountProvider }) {
-  const t = useMessages(messages).providers;
-  const language = useLanguage();
-  if (!provider.configured) return t.notConfigured;
-  if (!provider.linked) return t.notLinked;
-  if (!provider.linked_at) return t.linked;
-  return (
-    <time dateTime={provider.linked_at} title={absoluteTime(provider.linked_at, language)}>
-      {t.linkedSince(DATES[language].format(new Date(provider.linked_at)))}
-    </time>
-  );
-}
-
-function ProvidersSkeleton({ label, rows }: { label: string; rows: number }) {
-  return (
-    <div aria-busy="true" className="max-w-2xl rounded-lg border border-border">
-      <p role="status" className="sr-only">
-        {label}
-      </p>
-      {Array.from({ length: rows }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have nothing else
-        <div key={i} className="flex items-center gap-4 border-border px-4 py-3 not-first:border-t">
-          <Skeleton className="size-5" />
-          <div className="flex-1">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="mt-1.5 h-3.5 w-40" />
-          </div>
-          <Skeleton className="h-8 w-28" />
-        </div>
-      ))}
-    </div>
   );
 }
