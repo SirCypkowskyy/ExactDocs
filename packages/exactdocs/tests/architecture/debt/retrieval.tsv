@@ -1,5 +1,5 @@
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	8
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	24
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	23
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1
@@ -360,39 +360,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	_Settings	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	module-size	lines	952
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_batches	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_budget_columns	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_cached_answer	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_headings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_headings_json	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_in_scope	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_iso	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_manifest	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_old_replays	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_packed	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_profile	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_ref_text	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_rule_of	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_spend_key	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_spend_row	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_budgets	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_chunks	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_guidance	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_modes	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_ref	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_rerank_with	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_stored_thinking	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_thinking_text	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_unpacked	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteAgentAnswerCache	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteHypothesisCache	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteLibraryModes	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteModeSettings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteProviderProfiles	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteRoleThinkingLevels	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteSpendLedger	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	module-size	lines	1657
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors/_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.chunk_ids	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors/_queries.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.vector_table	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors/_spaces.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.iso	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py
