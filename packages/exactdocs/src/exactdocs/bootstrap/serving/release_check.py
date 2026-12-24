@@ -119,7 +119,7 @@ def newer(running: str, latest: str | None) -> bool:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _State:
+class State:
     """The stored row."""
 
     enabled: bool | None = None
@@ -147,7 +147,7 @@ class ReleaseCheck:
     now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     """The time."""
 
-    async def _read(self) -> _State:
+    async def _read(self) -> State:
         """Read the stored row.
 
         Returns:
@@ -156,9 +156,9 @@ class ReleaseCheck:
         async with self.engine.connect() as connection:
             row = (await connection.execute(select(release_check_table))).first()
         if row is None:
-            return _State()
+            return State()
         checked = None if row.checked_at is None else datetime.fromisoformat(row.checked_at)
-        return _State(enabled=row.enabled, latest=row.latest, checked_at=checked)
+        return State(enabled=row.enabled, latest=row.latest, checked_at=checked)
 
     async def _write(self, **values: bool | str | None) -> None:
         """Write columns of the row, making it first when there is none.
@@ -173,7 +173,7 @@ class ReleaseCheck:
             if updated.rowcount == 0:
                 await connection.execute(release_check_table.insert().values(id=1, **values))
 
-    def _on(self, state: _State) -> bool:
+    def _on(self, state: State) -> bool:
         """Whether the check is on.
 
         Args:

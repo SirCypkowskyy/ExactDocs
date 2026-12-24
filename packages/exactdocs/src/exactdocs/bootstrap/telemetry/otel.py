@@ -81,7 +81,7 @@ def configure_sdk(
     if otlp:
         tracer_provider = TracerProvider(resource=resource)
         if exports("TRACES"):
-            exporter = OTLPSpanExporter(**_reach("TRACES", network or OutboundNetwork()))
+            exporter = OTLPSpanExporter(**collector_reach("TRACES", network or OutboundNetwork()))
             tracer_provider.add_span_processor(
                 BatchSpanProcessor(
                     ScrubbingExporter(
@@ -91,7 +91,9 @@ def configure_sdk(
             )
         trace.set_tracer_provider(tracer_provider)
         if exports("METRICS"):
-            metric_exporter = OTLPMetricExporter(**_reach("METRICS", network or OutboundNetwork()))
+            metric_exporter = OTLPMetricExporter(
+                **collector_reach("METRICS", network or OutboundNetwork())
+            )
             readers.append(PeriodicExportingMetricReader(metric_exporter))
     if prometheus:
         readers.append(PrometheusMetricReader())
@@ -100,7 +102,9 @@ def configure_sdk(
     return True
 
 
-def _reach(signal: Literal["TRACES", "METRICS"], network: OutboundNetwork) -> dict[str, Any]:
+def collector_reach(
+    signal: Literal["TRACES", "METRICS"], network: OutboundNetwork
+) -> dict[str, Any]:
     """How one OTLP exporter reaches its collector: its session, and the CA bundle.
 
     Args:

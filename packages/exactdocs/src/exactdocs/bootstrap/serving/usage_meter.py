@@ -14,6 +14,7 @@ import logging
 from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Protocol
 
 from exactdocs.bootstrap.access.caller import current_account_id, current_api_identity
 from exactdocs.bootstrap.cancellation import being_cancelled
@@ -52,6 +53,18 @@ from exactdocs.usage.ports.driving import FlushUsage, RecordUsage
 logger = logging.getLogger(__name__)
 
 
+class Meter(Protocol):
+    """What a wrapped port counts a request with (``UsageMeter``)."""
+
+    async def count(self, operation: Operation, libraries: Iterable[str]) -> None:
+        """Count one request; it never raises.
+
+        Args:
+            operation: What the request did.
+            libraries: The libraries it was about.
+        """
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UsageMeter:
     """Counts a served request to the account and API token of the current request."""
@@ -86,7 +99,7 @@ class MeteredGetArticle:
 
     get_article: GetArticle
     """The catalog's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the read."""
 
     async def __call__(self, query: GetArticleQuery) -> Article:
@@ -109,7 +122,7 @@ class MeteredReadChunk:
 
     read_chunk: ReadChunk
     """Retrieval's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the read."""
 
     async def __call__(self, query: ReadChunkQuery) -> ChunkOut:
@@ -132,7 +145,7 @@ class MeteredSearchDocs:
 
     search_docs: SearchDocs
     """Retrieval's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the search."""
 
     async def __call__(
@@ -158,7 +171,7 @@ class MeteredSearchDocsText:
 
     search_docs_text: SearchDocsText
     """Retrieval's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the search."""
 
     async def __call__(
@@ -185,7 +198,7 @@ class MeteredSearchAll:
 
     search_all_libraries: SearchAllLibraries
     """Retrieval's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the search."""
 
     async def __call__(
@@ -212,7 +225,7 @@ class MeteredQueryDocs:
 
     query_docs: QueryDocs
     """Retrieval's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the search."""
 
     async def __call__(
@@ -238,7 +251,7 @@ class MeteredAnswer:
 
     answer_question: AnswerQuestion
     """Retrieval's use case."""
-    meter: UsageMeter
+    meter: Meter
     """Counts the answer."""
 
     async def __call__(

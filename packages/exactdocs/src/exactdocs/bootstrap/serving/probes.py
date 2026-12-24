@@ -116,7 +116,7 @@ class Probes:
 
     router: APIRouter
     """Serves ``/healthz`` (and its alias ``/api/health``) and ``/readyz``."""
-    checks: tuple[_OneCheckAtATime[Any], ...]
+    checks: tuple[OneCheckAtATime[Any], ...]
     """Each probe's check runner."""
 
     async def settle(self, grace: float = PROBE_SETTLE_SECONDS) -> None:
@@ -124,7 +124,7 @@ class Probes:
 
         Call it before the engine is disposed: a check left running would give its connection
         back to the discarded pool, which never closes it. It returns within about ``2 * grace``
-        (the checks settle side by side); see ``_OneCheckAtATime.settle``. (A grace rather than
+        (the checks settle side by side); see ``OneCheckAtATime.settle``. (A grace rather than
         an ``asyncio.timeout`` around the call: the bound is the method's own, and cancelling
         ``settle`` only cancels the checks without waiting for them.)
 
@@ -147,11 +147,11 @@ def build_probes(container: ProbedInstance) -> Probes:
     router = APIRouter(tags=["system"])
     head = database.schema_head()
     methods = sorted(PROBE_METHODS)
-    details = _OneCheckAtATime(
-        check=partial(_database_details, container), budget=LIVENESS_DATABASE_SECONDS
+    details = OneCheckAtATime(
+        check=partial(database_details, container), budget=LIVENESS_DATABASE_SECONDS
     )
-    readiness_check = _OneCheckAtATime(
-        check=partial(_not_ready_because, container, head), budget=READINESS_TIMEOUT_SECONDS
+    readiness_check = OneCheckAtATime(
+        check=partial(not_ready_because, container, head), budget=READINESS_TIMEOUT_SECONDS
     )
 
     @router.api_route(LIVENESS_PATH, methods=methods)
@@ -171,7 +171,7 @@ def build_probes(container: ProbedInstance) -> Probes:
         try:
             return await details()
         except TimeoutError:
-            return _unknown()
+            return unknown_health()
 
     @router.api_route(READINESS_PATH, methods=methods, responses={503: {"model": Readiness}})
     async def readiness(response: Response) -> Readiness:
@@ -195,7 +195,7 @@ def build_probes(container: ProbedInstance) -> Probes:
     return Probes(router=router, checks=(details, readiness_check))
 
 
-def _unknown() -> Health:
+def unknown_health() -> Health:
     """Liveness when the database gave no details in time, or none at all.
 
     Returns:
@@ -213,7 +213,7 @@ def _unknown() -> Health:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- the check in flight
-class _OneCheckAtATime[T]:
+class OneCheckAtATime[T]:
     """Runs a database check in a task of its own, one at a time, and waits for it a budget long.
 
     A check still running when the budget is up is left to finish on its own: a later call waits
@@ -305,7 +305,7 @@ class _OneCheckAtATime[T]:
             logger.error("a probe's database check failed", exc_info=error)
 
 
-async def _database_details(container: ProbedInstance) -> Health:
+async def database_details(container: ProbedInstance) -> Health:
     """Liveness with what the database says about its schema, search index and vector store.
 
     Args:
@@ -317,12 +317,12 @@ async def _database_details(container: ProbedInstance) -> Health:
     try:
         # A thread: even a stat must not hold up the event loop liveness stands for.
         if await asyncio.to_thread(database.database_file_missing, container.engine):
-            return _unknown()
+            return unknown_health()
         revision = await database.current_revision(container.engine)
         index = await container.retrieval.get_search_index_state()
         vectors = await container.retrieval.get_vector_store_state()
     except SQLAlchemyError, OSError:
-        return _unknown()
+        return unknown_health()
     search_backend, vector_backend = container.index_backends.names
     return Health(
         status="ok",
@@ -339,7 +339,7 @@ async def _database_details(container: ProbedInstance) -> Health:
     )
 
 
-async def _not_ready_because(container: ProbedInstance, head: str | None) -> str | None:
+async def not_ready_because(container: ProbedInstance, head: str | None) -> str | None:
     """Say why the instance cannot serve, or ``None`` when it can.
 
     Args:
@@ -390,7 +390,7 @@ class ProbeAwareHostCheck:
         return cls(
             app=app,
             guarded=TrustedHostMiddleware(app, allowed_hosts=trusted_hosts),
-            checker=TrustedHostMiddleware(_mark_trusted, allowed_hosts=trusted_hosts),
+            checker=TrustedHostMiddleware(mark_trusted, allowed_hosts=trusted_hosts),
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -409,13 +409,13 @@ class ProbeAwareHostCheck:
             await self.guarded(scope, receive, send)
             return
         probe: Scope = {**scope}
-        await self.checker(probe, receive, _discard)
+        await self.checker(probe, receive, discard)
         if not probe.get(HOST_TRUSTED, False):
             scope = {**scope, "state": {**scope.get("state", {}), UNTRUSTED_HOST: True}}
         await self.app(scope, receive, send)
 
 
-async def _mark_trusted(scope: Scope, receive: Receive, send: Send) -> None:
+async def mark_trusted(scope: Scope, receive: Receive, send: Send) -> None:
     """Record that the Host check let the request through (it then sends nothing).
 
     Args:
@@ -427,7 +427,7 @@ async def _mark_trusted(scope: Scope, receive: Receive, send: Send) -> None:
     scope[HOST_TRUSTED] = True
 
 
-async def _discard(message: Message) -> None:
+async def discard(message: Message) -> None:
     """Swallow the Host check's refusal: a probe is answered either way.
 
     Args:

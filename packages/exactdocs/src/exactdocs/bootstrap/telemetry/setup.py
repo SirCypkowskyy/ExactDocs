@@ -126,7 +126,7 @@ def build_metrics_router(*, token: SecretStr | None = None) -> APIRouter:
     return router
 
 
-def _observed(settings: Settings) -> bool:
+def is_observed(settings: Settings) -> bool:
     """Tell whether anything records searches and jobs: traces, metrics or both.
 
     Args:
@@ -147,7 +147,7 @@ def search_tracer(settings: Settings) -> SearchTracer | None:
     Returns:
         The OpenTelemetry tracer, or ``None`` (nothing is recorded) when both are off.
     """
-    if not _observed(settings):
+    if not is_observed(settings):
         return None
     return OpenTelemetrySearchTracer(record_query_text=settings.telemetry_query_text)
 
@@ -161,7 +161,7 @@ def agent_reads(settings: Settings) -> AgentReads | None:
     Returns:
         The span-event recorder, or ``None`` (nothing is recorded) when both are off.
     """
-    if not _observed(settings):
+    if not is_observed(settings):
         return None
     return OpenTelemetryAgentReads()
 
@@ -180,7 +180,7 @@ def traced_jobs(
     Returns:
         The handlers, each wrapped when telemetry or metrics are on; as given otherwise.
     """
-    if not _observed(settings):
+    if not is_observed(settings):
         return handlers
     return {kind: TracedJobHandler(kind=kind, handler=h) for kind, h in handlers.items()}
 
@@ -196,7 +196,7 @@ def traced_job(settings: Settings) -> Callable[[JobKind, JobHandler], JobHandler
     Returns:
         What wraps one handler; it returns the handler as given when nothing is observed.
     """
-    if not _observed(settings):
+    if not is_observed(settings):
         return _as_given
     return _traced
 
