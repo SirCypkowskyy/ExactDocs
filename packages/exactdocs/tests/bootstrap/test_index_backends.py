@@ -17,9 +17,9 @@ import pytest
 from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
+from app_lifespan import without_lifespan
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.constants import INDEX_BACKENDS
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
@@ -172,10 +172,11 @@ async def test_a_backend_that_does_not_answer_stops_the_start_naming_it(tmp_path
 
 
 async def _health(container: Container, *, check: bool) -> dict[str, object]:
-    transport = httpx.ASGITransport(app=create_app(container))
     async with (
-        container.running(jobs=False),
-        httpx.AsyncClient(transport=transport, base_url="http://localhost") as client,
+        without_lifespan(container, jobs=False) as app,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
+        ) as client,
     ):
         if check:
             assert container.drift is not None

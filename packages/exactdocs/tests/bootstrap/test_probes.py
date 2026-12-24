@@ -9,14 +9,16 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.pool import QueuePool
 
+from app_lifespan import without_lifespan
 from exactdocs import __version__
 from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.serving.constants import (
     HEALTH_ALIAS_PATH,
+    LIVENESS_DATABASE_SECONDS,
     LIVENESS_PATH,
     PROBE_PATHS,
     READINESS_PATH,
@@ -84,12 +86,21 @@ async def anonymous(container: Container) -> AsyncIterator[httpx.AsyncClient]:
     Yields:
         The client.
     """
-    transport = httpx.ASGITransport(app=create_app(container))
-    async with (
-        container.running(jobs=False),
-        httpx.AsyncClient(transport=transport, base_url="http://localhost") as client,
-    ):
+    async with without_lifespan(container, jobs=False) as app, _client(app) as client:
         yield client
+
+
+def _client(app: FastAPI) -> httpx.AsyncClient:
+    """Make a client of an app.
+
+    Args:
+        app: The app.
+
+    Returns:
+        The client, to enter.
+    """
+    transport = httpx.ASGITransport(app=app)
+    return httpx.AsyncClient(transport=transport, base_url="http://localhost")
 
 
 def _has(path: Path) -> bool:
@@ -263,13 +274,15 @@ async def test_a_database_not_at_this_schema_is_not_ready(
     assert readiness.json()["reason"] == "the database is not at this version's schema"
 
 
-async def test_liveness_answers_fast_while_every_connection_is_busy(
-    anonymous: httpx.AsyncClient, container: Container
-) -> None:
-    async with AsyncExitStack() as stack:
+async def test_liveness_answers_fast_while_every_connection_is_busy(container: Container) -> None:
+    async with (
+        without_lifespan(container, jobs=False, budget=LIVENESS_DATABASE_SECONDS) as app,
+        _client(app) as client,
+        AsyncExitStack() as stack,
+    ):
         await _hold_every_connection(container, stack)
         started = time.monotonic()
-        liveness = await anonymous.get(LIVENESS_PATH)
+        liveness = await client.get(LIVENESS_PATH)
         elapsed = time.monotonic() - started
 
     assert liveness.status_code == 200
@@ -339,11 +352,7 @@ def _broken_sqlite_vec() -> str:
 
 
 async def _health_of(container: Container) -> dict[str, object]:
-    transport = httpx.ASGITransport(app=create_app(container))
-    async with (
-        container.running(jobs=False),
-        httpx.AsyncClient(transport=transport, base_url="http://localhost") as client,
-    ):
+    async with without_lifespan(container, jobs=False) as app, _client(app) as client:
         return (await client.get(LIVENESS_PATH)).json()
 
 
