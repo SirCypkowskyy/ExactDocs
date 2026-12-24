@@ -187,6 +187,7 @@ export function TokensSection() {
         confirmLabel={t.revoke}
         pending={revoke.isPending}
         error={revoke.isError ? explainTokenError(revoke.error, language) : undefined}
+        cause={revoke.error}
         onConfirm={() => {
           if (revoking && !revoke.isPending) revoke.mutate(revoking.id);
         }}

@@ -122,7 +122,11 @@ function Body({
       <DialogTitle>{t.title}</DialogTitle>
       <DialogDescription>{t.description}</DialogDescription>
       <div className="mt-5">
-        <FormAlert id="rule-alert" message={failure && explainRuleError(failure.error, language)} />
+        <FormAlert
+          id="rule-alert"
+          message={failure && explainRuleError(failure.error, language)}
+          cause={failure?.error}
+        />
       </div>
       <div className="flex flex-col gap-4">
         <SelectField

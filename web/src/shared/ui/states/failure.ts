@@ -3,6 +3,18 @@ import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
 import { stateMessages } from "./messages";
 
+/** A failure in words, and the error behind them: `FormAlert` shows a server error's request ID. */
+export interface Failure {
+  message: string;
+  cause?: unknown;
+}
+
+/** A failure without words of its own: what failed, and why. */
+export const explained = (what: string, error: unknown, language?: Language): Failure => ({
+  message: `${what} ${failureReason(error, language)}`.trim(),
+  cause: error,
+});
+
 /** Why a request failed and whose side it is on, in a sentence or two for the person reading. */
 export function failureReason(error: unknown, language: Language = currentLanguage()): string {
   const t = messagesFor(stateMessages, language).failure;

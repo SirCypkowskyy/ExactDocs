@@ -22,6 +22,8 @@ type LinkErrorCode = (typeof LINK_ERRORS)[number];
 
 interface LinkProblem {
   message: string;
+  /** The error, for its request ID. */
+  cause?: unknown;
   link?: { href: string; label: string };
 }
 
@@ -63,7 +65,8 @@ export function explainProviderError(
   language: Language = currentLanguage(),
 ): LinkProblem {
   const t = messages[language].providers.errors;
-  if (!(error instanceof HttpError)) return { message: failureReason(error, language) };
+  if (!(error instanceof HttpError))
+    return { message: failureReason(error, language), cause: error };
   switch (error.code) {
     case "provider_linked":
       return { message: t.alreadyLinked(name) };
@@ -79,7 +82,7 @@ export function explainProviderError(
       if (error.status === 401) {
         return { message: t.sessionEnded, link: { href: "/sign-in", label: t.signIn } };
       }
-      return { message: failureReason(error, language) };
+      return { message: failureReason(error, language), cause: error };
   }
 }
 

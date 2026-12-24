@@ -40,7 +40,7 @@ exists almost everything answers 403 `setup_required`. The details are on
 | [Account](account.md) | interface preferences, own password, linked sign-in providers |
 | [Users, roles and access log](users-and-access.md) | operator user management, library roles and grants, transfers, the access log |
 | [Lists: pagination, sorting, filters](pagination.md) | `limit` and `cursor`, `offset`, `sort`, filters and `total` |
-| [Errors](errors.md) | the error shape, status codes, `close_matches`, `library_id` |
+| [Errors](errors.md) | the error shape, status codes, `close_matches`, `library_id`, the request ID |
 | [Libraries and versions](libraries/index.md) | adding, editing, logos, `context7.json`, private repositories, default version, versions, removal |
 | [Library settings](library-settings.md) | include and exclude paths, tag rules, chunking, the re-processing jobs |
 | [Articles, outlines and tags](articles.md) | outlines, tags, manual tags, tag origins, renames |
@@ -58,6 +58,8 @@ exists almost everything answers 403 `setup_required`. The details are on
     - They never change once published, because generated clients are named after them.
     - Renaming a handler function renames its operation ID, which is a breaking change.
 - **Errors** have one shape under `/api`. See [Errors](errors.md).
+- **Request IDs**: every response has an `X-Request-Id` header, which an error repeats in
+  `request_id`. See [Request ID](errors.md#request-id).
 - **Lists** page with `limit` and `cursor`, and most also take `offset`, `sort` and filters. See
   [Lists](pagination.md).
 - **Refs containing `/`**: library IDs are `/{owner}/{repo}` in the path.

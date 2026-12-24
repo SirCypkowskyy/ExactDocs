@@ -125,6 +125,7 @@ function Body({
         <FormAlert
           id="token-alert"
           message={failure && explainTokenError(failure.error, language)}
+          cause={failure?.error}
           link={
             failure && isSessionEnded(failure.error)
               ? { href: "/sign-in", label: t.signIn }

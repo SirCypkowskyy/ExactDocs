@@ -14,6 +14,7 @@ from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.ingestion.constants import MAX_WEBHOOK_BYTES
+from request_ids import same_but_for_id
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")
 
@@ -157,7 +158,7 @@ async def test_every_refusal_is_the_same_401(
 
     refused = [*answers[:4], no_forge]
     assert {a.status_code for a in refused} == {401}
-    assert len({a.content for a in refused}) == 1
+    assert len({same_but_for_id(a) for a in refused}) == 1
     assert refused[0].json()["error"] == "invalid_signature"
     assert answers[4].status_code == 202  # the signed one, for contrast
     assert len(await push_jobs(client)) == 1
@@ -170,7 +171,7 @@ async def test_a_body_above_the_cap_is_413_before_any_lookup(forge: httpx.AsyncC
     unknown = await forge.post("/api/v1/webhooks/acme/unknown", content=big, headers=github(None))
 
     assert (known.status_code, unknown.status_code) == (413, 413)
-    assert known.content == unknown.content
+    assert same_but_for_id(known) == same_but_for_id(unknown)
 
 
 async def test_a_redelivery_is_a_duplicate_and_queues_one_job(

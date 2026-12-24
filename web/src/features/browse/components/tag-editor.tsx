@@ -219,12 +219,11 @@ export function TagEditor({ owner, repo, article }: TagEditorProps) {
   });
   const groups = tagGroups(article);
   const busy = save.isPending;
-  const error =
-    problem !== undefined
-      ? reasonText(problem, t)
-      : save.isError
-        ? explain(save.error, t)
-        : undefined;
+  const error = problem
+    ? reasonText(problem, t)
+    : save.isError
+      ? explain(save.error, t)
+      : undefined;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -358,6 +357,7 @@ export function TagEditor({ owner, repo, article }: TagEditorProps) {
       <LiveLine
         id={statusId}
         error={error}
+        cause={problem === undefined ? save.error : undefined}
         notice={keptNotice(article, removed, language)}
         className="mt-1.5"
       />

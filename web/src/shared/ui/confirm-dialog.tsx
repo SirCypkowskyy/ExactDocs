@@ -51,6 +51,8 @@ interface ConfirmDialogProps {
   pending?: boolean;
   /** Why it did not work, announced inside the dialog; `info` for a wait, not a mistake. */
   error?: string | undefined;
+  /** The failure behind `error`: a server error shows its request ID. */
+  cause?: unknown;
   errorTone?: "error" | "info" | undefined;
   /** A way out of the refusal, after its sentence ("Sign in" after the session ended). */
   errorLink?: { href: string; label: string } | undefined;
@@ -80,6 +82,7 @@ function ConfirmShell({
   icon,
   pending = false,
   error,
+  cause,
   errorTone,
   errorLink,
   armed,
@@ -123,7 +126,13 @@ function ConfirmShell({
             <AlertDialogTitle>{title}</AlertDialogTitle>
             {body}
             <div className="mt-4">
-              <FormAlert id={alertId} message={error} link={errorLink} tone={errorTone} />
+              <FormAlert
+                id={alertId}
+                message={error}
+                cause={cause}
+                link={errorLink}
+                tone={errorTone}
+              />
             </div>
           </KeepWhileClosing>
           <AlertDialogFooter className="mt-2">

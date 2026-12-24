@@ -172,7 +172,9 @@ export function LibrariesPage() {
               </p>
               {syncs.failedToLoad && (
                 <div className="mt-1">
-                  <LoadFailed onRetry={syncs.retry}>{t.syncLoadFailed}</LoadFailed>
+                  <LoadFailed query={{ error: syncs.error, refetch: syncs.retry }}>
+                    {t.syncLoadFailed}
+                  </LoadFailed>
                 </div>
               )}
             </>

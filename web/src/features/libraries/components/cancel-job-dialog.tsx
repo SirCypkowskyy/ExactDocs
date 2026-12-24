@@ -60,6 +60,7 @@ export function CancelJobDialog({ job, onClose }: { job: Job | undefined; onClos
       error={
         cancel.isError ? explainCancel(cancel.error, progressMessages[language].cancel) : undefined
       }
+      cause={cancel.error}
       onConfirm={() => {
         if (job && !cancel.isPending) cancel.mutate(job.id);
       }}

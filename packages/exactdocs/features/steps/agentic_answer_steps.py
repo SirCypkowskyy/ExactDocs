@@ -15,6 +15,7 @@ from behave.runner import Context
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
+from request_ids import same_but_for_id
 from scripted_explorer import answering, greedy, scripted_ai
 from steps.agentic_search_steps import serve_scripted
 from steps.http_steps import DEMO_COOKIE
@@ -265,7 +266,10 @@ def _not_found_like_missing(context: Context, library: str, call: str) -> None:
         hidden.text,
         absent.text,
     )
-    assert hidden.text.replace(library, missing) == absent.text, (hidden.text, absent.text)
+    assert same_but_for_id(hidden).replace(library, missing) == same_but_for_id(absent), (
+        hidden.text,
+        absent.text,
+    )
 
 
 @then(

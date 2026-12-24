@@ -47,7 +47,7 @@ function Body({
   const c = useMessages(common);
   const language = useLanguage();
   const [errors, setErrors] = useState<{ username?: string }>({});
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<{ message: string; cause: unknown }>();
   const [pending, setPending] = useState(false);
   useDialogBusy(pending);
 
@@ -79,7 +79,7 @@ function Body({
         setErrors({ username: explainSharingError(error, language) });
         document.getElementById("transfer-username")?.focus();
       } else {
-        setProblem(explainSharingError(error, language));
+        setProblem({ message: explainSharingError(error, language), cause: error });
       }
     } finally {
       setPending(false);
@@ -95,7 +95,7 @@ function Body({
       <DialogTitle>{t.transfer.title(libraryId)}</DialogTitle>
       <DialogDescription>{t.transfer.description}</DialogDescription>
       <div className="mt-5">
-        <FormAlert id="transfer-alert" message={problem} />
+        <FormAlert id="transfer-alert" {...problem} />
       </div>
       <Field
         id="transfer-username"

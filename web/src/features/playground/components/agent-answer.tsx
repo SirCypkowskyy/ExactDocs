@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { HttpError } from "@/shared/lib/http";
 import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import { streamAnswer } from "../api/answer-stream";
 import { resultCard, resultList, STREAM_ENDED } from "../constants";
@@ -155,6 +156,7 @@ function AgentRun({
       {state.status === "failed" && (
         <Notice tone="error" action={<RetryButton onRetry={onRetry} />}>
           {failure(state.error, t, language)}
+          <RequestId error={state.error} />
         </Notice>
       )}
       {state.status === "done" && <Answered result={state.result} />}

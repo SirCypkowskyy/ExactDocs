@@ -76,7 +76,7 @@ export function SignInPage({
   return (
     <AuthLayout title={t.signIn.title} intro={t.signIn.intro}>
       <form onSubmit={submit} onInput={correct} noValidate>
-        <FormAlert id={FORM_ALERT_ID} message={problem.message} link={problem.link} />
+        <FormAlert id={FORM_ALERT_ID} {...problem} />
         <div className="flex flex-col gap-4">
           <Field
             id="username"

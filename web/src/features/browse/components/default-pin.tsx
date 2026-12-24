@@ -115,6 +115,7 @@ export function DefaultPin({ owner, repo, current, pinned }: DefaultPinProps) {
       )}
       <LiveLine
         error={change.isError ? explain(change.error, t) : undefined}
+        cause={change.error}
         notice={doneLine}
         className="px-2.5 py-1.5"
       />

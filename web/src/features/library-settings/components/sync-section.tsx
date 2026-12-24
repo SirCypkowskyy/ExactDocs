@@ -78,12 +78,7 @@ function Reimport({
         </Button>
       )}
       <div className={problem ? "mt-3" : undefined}>
-        <FormAlert
-          id={`reimport-alert-${v.ref}`}
-          message={problem?.message}
-          link={problem?.link}
-          tone={problem?.tone}
-        />
+        <FormAlert id={`reimport-alert-${v.ref}`} {...problem} />
       </div>
     </div>
   );
@@ -200,12 +195,7 @@ export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
         </Button>
       </div>
       <div className={shownProblem ? "mt-4" : undefined}>
-        <FormAlert
-          id="sync-alert"
-          message={shownProblem?.message}
-          link={shownProblem?.link}
-          tone={shownProblem?.tone}
-        />
+        <FormAlert id="sync-alert" {...shownProblem} />
       </div>
       {/* Only the headline is announced; the live job lines below would chatter on every poll. */}
       <p role="status" className={shown ? "mt-4 font-medium" : undefined}>

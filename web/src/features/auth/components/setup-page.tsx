@@ -61,7 +61,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
   return (
     <AuthLayout title={t.setup.title} intro={t.setup.intro}>
       <form onSubmit={submit} onInput={correct} noValidate>
-        <FormAlert id={FORM_ALERT_ID} message={problem.message} link={problem.link} />
+        <FormAlert id={FORM_ALERT_ID} {...problem} />
         <div className="flex flex-col gap-5">
           <Field
             id="username"

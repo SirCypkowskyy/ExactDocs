@@ -21,6 +21,7 @@ from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import MAX_TOKENS_PER_ACCOUNT
 from exactdocs.identity.dtos import CreateFirstAdminCommand
+from request_ids import same_but_for_id
 
 HORSE = "correct horse battery staple"
 LOGIN = {"username": "ada", "password": HORSE}
@@ -173,7 +174,7 @@ async def test_another_accounts_token_is_a_404_like_a_missing_one(
     missing = await admin.delete("/api/v1/tokens/nope")
 
     assert (foreign.status_code, foreign.json()["error"]) == (404, "unknown_token")
-    assert foreign.json() == missing.json()
+    assert same_but_for_id(foreign) == same_but_for_id(missing)
 
 
 async def test_the_token_name_has_a_length_limit_in_the_schema(admin: httpx.AsyncClient) -> None:

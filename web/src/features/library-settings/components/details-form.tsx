@@ -125,7 +125,7 @@ export function DetailsForm({ owner, repo, library, activity, onStart }: Props) 
           </p>
         </div>
         <div>
-          <FormAlert id="details-alert" message={problem?.message} link={problem?.link} />
+          <FormAlert id="details-alert" {...problem} />
           <SaveRow
             label={t.save}
             pending={save.isPending}

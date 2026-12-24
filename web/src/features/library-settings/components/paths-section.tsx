@@ -311,9 +311,9 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
           error={errors.tags}
           onChange={(rules) => edit({ rules })}
         />
-        {jobs.isLoadingError && <LoadFailed onRetry={jobs.refetch}>{t.jobsFailed}</LoadFailed>}
+        {jobs.isLoadingError && <LoadFailed query={jobs}>{t.jobsFailed}</LoadFailed>}
         <div>
-          <FormAlert id="paths-alert" message={shownProblem?.message} link={shownProblem?.link} />
+          <FormAlert id="paths-alert" {...shownProblem} />
           <SaveRow
             ref={save}
             blocked={mutation.isPending || change === null}

@@ -18,7 +18,7 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { VersionStation } from "@/shared/ui/route";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
 import { failureReason } from "@/shared/ui/states/failure";
-import { OutOfDate } from "@/shared/ui/states/load-failed";
+import { OutOfDate, RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import {
   accessQueryOptions,
@@ -546,7 +546,7 @@ export function ArticleView(props: ArticleViewProps) {
       <div role="alert" className="max-w-[72ch]">
         <h2 className="text-title font-semibold">{t.loadFailed}</h2>
         <p className="mt-2 mb-4 text-body text-muted-foreground [overflow-wrap:anywhere]">
-          {failureReason(query.error, language)}
+          {failureReason(query.error, language)} <RequestId error={query.error} />
         </p>
         <RetryButton onRetry={query.refetch} />
       </div>

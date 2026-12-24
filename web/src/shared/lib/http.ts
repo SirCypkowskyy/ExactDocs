@@ -26,6 +26,9 @@ export class HttpError extends Error {
   /** On `library_id_taken`: the library that already has the ID, when the server named it. */
   readonly libraryId: string | undefined;
 
+  /** The ID the server gave the request; an answer from anything in front of it has none. */
+  readonly requestId: string | undefined;
+
   constructor(status: number, path: string, body?: Partial<ErrorBody>, retryAfter?: number) {
     super(body?.detail ?? `Request to ${path} failed with status ${status}`);
     this.name = "HttpError";
@@ -36,6 +39,7 @@ export class HttpError extends Error {
     this.closeMatches = body?.close_matches ?? [];
     this.retryAfter = retryAfter;
     this.libraryId = body?.library_id ?? undefined;
+    this.requestId = body?.request_id;
   }
 }
 

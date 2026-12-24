@@ -32,14 +32,16 @@ import { CancelJob } from "./cancel-job";
 function SkippedFiles({ job }: { job: LatestJob }) {
   const t = useMessages(listMessages).failure;
   const [all, setAll] = useState(false);
-  const { data, isLoadingError, refetch } = useQuery(jobQueryOptions(job.id, job.skipped > 0));
+  const { data, error, isLoadingError, refetch } = useQuery(
+    jobQueryOptions(job.id, job.skipped > 0),
+  );
   if (job.skipped === 0) return null;
   // notes on imported files (e.g. front matter) are not skips; the count above excludes them
   const problems = (data?.problems ?? []).filter((p) => p.is_skip);
   return (
     <>
       <p className="mt-3 mb-1 text-muted-foreground">{t.skippedFiles(job.skipped)}</p>
-      {isLoadingError && <LoadFailed onRetry={refetch}>{t.skippedLoadFailed}</LoadFailed>}
+      {isLoadingError && <LoadFailed query={{ error, refetch }}>{t.skippedLoadFailed}</LoadFailed>}
       {!data && !isLoadingError && (
         <span className="pending-in flex flex-col gap-2 py-1">
           <Skeleton className="h-4 w-4/5" />
@@ -101,6 +103,7 @@ function ReimportMovedTag({ library, version }: { library: string; version: stri
       <FormAlert
         id={alertId}
         message={problem?.message}
+        cause={problem?.cause}
         tone={problem?.tone === "info" ? "info" : "error"}
       />
     </div>

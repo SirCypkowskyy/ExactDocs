@@ -16,7 +16,7 @@ import {
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
-import { failureReason } from "@/shared/ui/states/failure";
+import { explained, type Failure, failureReason } from "@/shared/ui/states/failure";
 import { CHANGE_JOBS, MAX_DESCRIPTION, MAX_TITLE } from "../constants";
 import { errorMessages } from "../messages/errors";
 import { pageMessages } from "../messages/page";
@@ -41,9 +41,8 @@ export type ReprocessJob = components["schemas"]["JobSummary"];
 export type LibraryAccess = components["schemas"]["LibraryAccess"];
 
 /** What went wrong, and where it belongs: next to a field, or in the section's alert. */
-export interface Problem {
+export interface Problem extends Failure {
   field?: "title" | "description" | "ref" | "paths" | "tags" | "credential" | "mode";
-  message: string;
   /** A wait state, not a mistake: shown neutral instead of red. */
   tone?: "info";
   /** The way out is another part of this page (a refused version is a branch to re-sync). */
@@ -97,9 +96,8 @@ const session = (error: HttpError, m: Errors): Problem | undefined => {
 };
 
 /** A failure without words of its own: what failed, and why. */
-const fail = (what: FailedWhat, error: unknown, language: Language): Problem => ({
-  message: `${errorMessages[language].failed[what]} ${failureReason(error, language)}`,
-});
+const fail = (what: FailedWhat, error: unknown, language: Language): Problem =>
+  explained(errorMessages[language].failed[what], error, language);
 
 export function explainSave(error: unknown, language: Language = currentLanguage()): Problem {
   const m = messagesFor(errorMessages, language);
@@ -262,7 +260,7 @@ export function explainRemove(
   language: Language = currentLanguage(),
 ): Problem {
   const m = messagesFor(errorMessages, language);
-  const failure = { message: `${m.failed.remove(what)} ${failureReason(error, language)}` };
+  const failure = explained(m.failed.remove(what), error, language);
   if (!(error instanceof HttpError)) return failure;
   if (error.code === "import_in_progress") return { message: m.remove.importRunning(what) };
   return session(error, m) ?? failure;

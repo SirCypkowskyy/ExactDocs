@@ -13,7 +13,8 @@ from pydantic import ValidationError
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.serving.rest import ErrorResponse, add_error_handlers, v1_openapi_json
+from exactdocs.bootstrap.serving.error_response import ErrorResponse
+from exactdocs.bootstrap.serving.rest import add_error_handlers, v1_openapi_json
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import MAX_TOKENS_PER_ACCOUNT
 from exactdocs.ingestion.errors import JobFinishedError
@@ -138,6 +139,7 @@ async def test_domain_errors_use_the_envelope(client: httpx.AsyncClient) -> None
         "close_matches": [],
         "library_id": None,
         "job_state": None,
+        "request_id": response.headers["X-Request-Id"],
     }
 
 
@@ -160,12 +162,12 @@ async def test_a_finished_job_names_its_state_as_plain_text() -> None:
 
 def test_the_job_state_of_an_error_is_one_of_the_ended_states() -> None:
     body = ErrorResponse.model_validate(
-        {"error": "job_finished", "detail": "-", "job_state": "cancelled"}
+        {"error": "job_finished", "detail": "-", "request_id": "-", "job_state": "cancelled"}
     )
     assert json.loads(body.model_dump_json())["job_state"] == "cancelled"
     with pytest.raises(ValidationError, match="literal_error"):
         ErrorResponse.model_validate(
-            {"error": "job_finished", "detail": "-", "job_state": "running"}
+            {"error": "job_finished", "detail": "-", "request_id": "-", "job_state": "running"}
         )
 
 
@@ -256,6 +258,7 @@ async def test_unhandled_errors_under_api_are_500_envelopes(app) -> None:
         "close_matches": [],
         "library_id": None,
         "job_state": None,
+        "request_id": response.headers["X-Request-Id"],
     }
 
 

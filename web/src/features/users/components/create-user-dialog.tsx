@@ -99,6 +99,7 @@ function Body({ onDone, onCreated }: { onDone: () => void; onCreated: (name: str
         <FormAlert
           id="new-user-alert"
           message={failure && explainUserError(failure.error, language)}
+          cause={failure?.error}
         />
       </div>
       <div className="flex flex-col gap-4">

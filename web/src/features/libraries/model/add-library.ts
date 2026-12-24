@@ -15,7 +15,7 @@ import {
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
-import { failureReason } from "@/shared/ui/states/failure";
+import { explained, type Failure } from "@/shared/ui/states/failure";
 import { MAX_URL_LENGTH, SKIP_CODES } from "../constants";
 import { addMessages } from "../messages/add";
 
@@ -31,9 +31,8 @@ export type AddedVersion = components["schemas"]["AddedVersion"];
 
 /** Where a failed request belongs in the form: next to the field it is about, else the alert. */
 export type AddField = "url" | "credential" | "id" | "ref" | "paths" | "tags";
-export interface AddProblem {
+export interface AddProblem extends Failure {
   field?: AddField;
-  message: string;
   /** The session is gone or the server is not set up: the way out is another page. */
   link?: { href: "/sign-in" | "/setup"; label: string };
   /** The library this repository already is (`/owner/repo`): the field links to it. */
@@ -84,9 +83,7 @@ const session = (error: HttpError, language: Language): AddProblem | undefined =
 };
 
 /** A failure nothing below has better words for: what failed (when the page does not say it), and why. */
-const generic = (what: string, error: unknown, language: Language): AddProblem => ({
-  message: `${what} ${failureReason(error, language)}`.trim(),
-});
+const generic: (what: string, error: unknown, language: Language) => AddProblem = explained;
 
 /**
  * The address step: what to tell a person who pasted a URL that does not work. `sent` is the

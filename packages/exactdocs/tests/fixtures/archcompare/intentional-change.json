@@ -1,12 +1,15 @@
 {
-  "reason": "DocBook XML articles are imported (#753): the descriptions of the include_paths fields, and of context7_paths, now name the .sgml suffix among the files an empty list imports, and say that .xml files, like .txt files, are read only when a path names them. Only these description texts change; no field, type, default or validation does.",
+  "reason": "ErrorResponse has a required request_id, the ID of the request that is also in the X-Request-Id header, and the document's description names both. (#1118)",
   "fields": [
-    "openapi.components.schemas.AddLibraryCommand.properties.context7_paths.description",
-    "openapi.components.schemas.AddLibraryCommand.properties.include_paths.description",
-    "openapi.components.schemas.LibrarySettingsIn.properties.include_paths.description",
-    "openapi.components.schemas.PreviewRepositoryCommand.properties.include_paths.description",
-    "openapi.components.schemas.SourceLibrary.properties.include_paths.description",
+    "openapi.components.schemas.ErrorResponse.properties.request_id",
+    "openapi.components.schemas.ErrorResponse.required",
+    "openapi.components.schemas.ErrorResponse.required[2]",
+    "openapi.components.schemas.ErrorResponse.required[3]",
+    "openapi.components.schemas.ErrorResponse.required[4]",
+    "openapi.components.schemas.ErrorResponse.required[5]",
+    "openapi.components.schemas.ErrorResponse.required[6]",
+    "openapi.info.description",
     "openapi_bytes"
   ],
-  "sha256": "700fe5ec4c3e89be7d28cdbd34e36e24bd844a7662317038366ca7b02e909406"
+  "sha256": "e230a0ddeb848b0f22825f91b77c42d8b6e3e21a050e6b62fd6a540faba58f3a"
 }

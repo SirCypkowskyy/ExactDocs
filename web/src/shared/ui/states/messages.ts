@@ -15,6 +15,8 @@ export const stateMessages = defineMessages(
     optionsFailed: "Couldn't load the options.",
     tagsFailed: "Couldn't load the tags.",
     refreshFailed: "Couldn't refresh this, so it may be out of date.",
+    requestId: "Request ID:",
+    requestIdWhat: "request ID",
   },
   {
     failure: {
@@ -29,5 +31,7 @@ export const stateMessages = defineMessages(
     optionsFailed: "Nie udało się wczytać opcji.",
     tagsFailed: "Nie udało się wczytać tagów.",
     refreshFailed: "Nie udało się tego odświeżyć, więc może być nieaktualne.",
+    requestId: "ID żądania:",
+    requestIdWhat: "ID żądania",
   },
 );

@@ -59,7 +59,7 @@ export function AccountModeSettings() {
           <ModePickerSkeleton label={t.loading} legend={t.legend} />
         </div>
       ) : own.isLoadingError ? (
-        <Problem onRetry={own.refetch}>
+        <Problem cause={own.error} onRetry={own.refetch}>
           {words.load.accountMode} {explainModeError(own.error, language)}
         </Problem>
       ) : (
@@ -73,10 +73,9 @@ export function AccountModeSettings() {
             onChange={(mode) => save.mutate(mode)}
             inherit={{ label: t.inherit, hint: t.inheritHint }}
             error={
-              save.isError
-                ? `${words.save.accountMode} ${explainModeError(save.error, language)}`
-                : undefined
+              save.isError ? `${words.save.accountMode} ${explainModeError(save.error)}` : undefined
             }
+            cause={save.error}
           />
           <p className="text-body text-muted-foreground" role="status">
             {t.effective(names[own.data.effective_mode].name)}{" "}
@@ -178,7 +177,6 @@ function RuleForm({
   const c = useMessages(common);
   const words = useMessages(modeWords);
   const { save: failed } = useMessages(stateMessages);
-  const language = useLanguage();
   const queryClient = useQueryClient();
   const [missing, setMissing] = useState(false);
   const save = useMutation({
@@ -209,9 +207,8 @@ function RuleForm({
       <h4 className="text-body font-semibold">{t.formTitle}</h4>
       <FormAlert
         id="mode-rule-alert"
-        message={
-          save.isError ? `${failed.rule} ${explainModeError(save.error, language)}` : undefined
-        }
+        message={save.isError ? `${failed.rule} ${explainModeError(save.error)}` : undefined}
+        cause={save.error}
       />
       <fieldset className="flex flex-col gap-1">
         <legend className="text-body font-medium">{t.ruleFor}</legend>
@@ -306,7 +303,7 @@ export function ModesSection() {
           <ModePickerSkeleton label={t.loading} legend={t.instance} hint={t.instanceHint} />
         </div>
       ) : rules.isLoadingError ? (
-        <Problem onRetry={rules.refetch}>
+        <Problem cause={rules.error} onRetry={rules.refetch}>
           {words.load.modes} {explainModeError(rules.error, language)}
         </Problem>
       ) : (
@@ -358,10 +355,9 @@ export function ModesSection() {
         confirmLabel={c.remove}
         pending={remove.isPending}
         error={
-          remove.isError
-            ? `${words.save.ruleRemoval} ${explainModeError(remove.error, language)}`
-            : undefined
+          remove.isError ? `${words.save.ruleRemoval} ${explainModeError(remove.error)}` : undefined
         }
+        cause={remove.error}
         onConfirm={() => removing && remove.mutate(removing)}
       />
     </Section>

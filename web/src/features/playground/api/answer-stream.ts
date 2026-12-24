@@ -69,9 +69,12 @@ export async function streamAnswer(
       end = buffer.indexOf("\n\n");
     }
   }
+  const requestId = response.headers.get("X-Request-Id");
   // A client-side code, so the page can say it in the UI's language.
   throw new HttpError(502, path, {
     error: STREAM_ENDED,
     detail: "The answer stream ended without an answer.",
+    // A run that broke on the server is in its log under the stream's ID.
+    ...(requestId && { request_id: requestId }),
   });
 }

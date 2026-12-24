@@ -28,7 +28,7 @@ export function AccessGate({
   }
   return (
     <>
-      {access.isLoadingError && <LoadFailed onRetry={access.refetch}>{t.accessFailed}</LoadFailed>}
+      {access.isLoadingError && <LoadFailed query={access}>{t.accessFailed}</LoadFailed>}
       {children}
     </>
   );

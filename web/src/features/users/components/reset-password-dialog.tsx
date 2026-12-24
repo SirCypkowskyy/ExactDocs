@@ -100,6 +100,7 @@ function Body({
         <FormAlert
           id="reset-alert"
           message={failure && explainUserError(failure.error, language)}
+          cause={failure?.error}
         />
       </div>
       <div className="flex flex-col gap-4">
