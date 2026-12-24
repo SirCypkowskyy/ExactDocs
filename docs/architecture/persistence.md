@@ -295,7 +295,7 @@ databases that bootstrap owns. All processes must be stopped. No domain is invol
 ## Search index format and `exactdocs reindex` (E10-04)
 
 - `retrieval_search_format` holds the format the FTS5 table was built in (`FORMAT` in
-  `retrieval.adapters.driven.sqlite_fts`), read through the `SearchIndexMaintenance` port
+  `retrieval.constants._indexes._sqlite`), read through the `SearchIndexMaintenance` port
   (`GetSearchIndexState`, `RebuildSearchIndex`).
 - A change to how entries are made from chunks bumps `FORMAT`. The old index keeps answering, and
   `/api/health` reports `reindex_required` until the operator runs `exactdocs reindex` (local).

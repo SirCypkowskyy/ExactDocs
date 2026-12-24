@@ -1,6 +1,6 @@
 """The vector store on PostgreSQL: pgvector, one ``vector(<dimensions>)`` table per space.
 
-It keeps the layout of the SQLite store (``sqlite_vectors.py``): ``retrieval_embedding_spaces``
+It keeps the layout of the SQLite store (``sqlite_vectors``): ``retrieval_embedding_spaces``
 lists the spaces, and the vectors of a space live in ``retrieval_vec_<id>``, which this adapter
 creates and drops, each row a ``retrieval_chunks`` row (``ON DELETE CASCADE``) and its vector.
 Search is exact, pgvector's cosine distance ``<=>`` over one manifest's chunks, with no index:
