@@ -6,6 +6,7 @@ records what each request carried.
 """
 
 import asyncio
+import importlib
 import json
 import re
 import sys
@@ -30,7 +31,6 @@ from pydantic_ai import Embedder
 from pydantic_ai.exceptions import DeprecatedModelWarning
 from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
-from exactdocs.bootstrap.ai import models as ai_models
 from exactdocs.bootstrap.ai import models_sdk as ai_sdk
 from exactdocs.bootstrap.ai.constants import (
     AI_SDK_MODULE,
@@ -886,7 +886,7 @@ async def test_the_provider_sdks_load_in_a_worker_thread(monkeypatch: pytest.Mon
         return ai_sdk
 
     monkeypatch.delitem(sys.modules, AI_SDK_MODULE)
-    monkeypatch.setattr(ai_models.importlib, "import_module", record)
+    monkeypatch.setattr(importlib, "import_module", record)
 
     await PydanticAiModels().warm()
 
@@ -905,7 +905,7 @@ async def test_the_first_call_loads_the_provider_sdks_off_the_event_loop(
         return ai_sdk
 
     monkeypatch.delitem(sys.modules, AI_SDK_MODULE)
-    monkeypatch.setattr(ai_models.importlib, "import_module", record)
+    monkeypatch.setattr(importlib, "import_module", record)
     profile = ProviderProfile(name="rr", kind=ProviderKind.TEI, base_url=fake.url)
 
     reranker = await PydanticAiModels().reranker(profile, "bge")
@@ -949,7 +949,7 @@ async def test_a_failed_sdk_load_at_start_is_a_warning_not_a_stop(
         raise ImportError(message)
 
     monkeypatch.delitem(sys.modules, AI_SDK_MODULE)
-    monkeypatch.setattr(ai_models.importlib, "import_module", broken)
+    monkeypatch.setattr(importlib, "import_module", broken)
     container = Container.build(
         Settings(
             data_dir=tmp_path,
