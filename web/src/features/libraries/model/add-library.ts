@@ -6,31 +6,37 @@ import {
   refusedCredential,
 } from "@/shared/lib/credentials";
 import { HttpError } from "@/shared/lib/http";
-import { currentLanguage, formatNumber, type Language } from "@/shared/lib/i18n";
+import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import {
   filledRules,
-  lines,
   type TagRuleDraft,
   tagRuleHint,
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
 import { explained, type Failure } from "@/shared/ui/states/failure";
-import { MAX_URL_LENGTH, SKIP_CODES } from "../constants";
+import { MAX_URL_LENGTH } from "../constants";
 import { addMessages } from "../messages/add";
 
 export type CheckedRepository = components["schemas"]["CheckedRepository"];
+
 export type AddedLibrary = components["schemas"]["AddedLibrary"];
+
 export type AddLibraryCommand = components["schemas"]["AddLibraryCommand"];
+
 export type ProblemCode = components["schemas"]["ProblemCode"];
-type FileProblem = components["schemas"]["FileProblemSummary"];
+
 export type RepositoryPreview = components["schemas"]["RepositoryPreview"];
+
 export type Context7 = components["schemas"]["Context7Out"];
+
 export type PreviewCommand = components["schemas"]["PreviewRepositoryCommand"];
+
 export type AddedVersion = components["schemas"]["AddedVersion"];
 
 /** Where a failed request belongs in the form: next to the field it is about, else the alert. */
 export type AddField = "url" | "credential" | "id" | "ref" | "paths" | "tags";
+
 export interface AddProblem extends Failure {
   field?: AddField;
   /** The session is gone or the server is not set up: the way out is another page. */
@@ -170,59 +176,6 @@ export function explainAddError(
   }
 }
 
-type SkipReasons = (typeof addMessages)["en"]["skipReasons"];
-const skipReason = (code: string, language: Language) =>
-  SKIP_CODES.has(code) ? addMessages[language].skipReasons[code as keyof SkipReasons] : undefined;
-
-interface SkipGroup {
-  code: string;
-  label: string;
-  /** True when the code is one we have words for; otherwise each file shows the server's sentence. */
-  known: boolean;
-  files: FileProblem[];
-}
-
-export interface ProblemSummary {
-  skipGroups: SkipGroup[];
-  skipped: number;
-  notes: FileProblem[];
-  /** More files were skipped than the job lists. */
-  truncated: boolean;
-}
-
-export function summarizeProblems(
-  problems: readonly FileProblem[],
-  language: Language = currentLanguage(),
-): ProblemSummary {
-  const groups = new Map<string, SkipGroup>();
-  const notes: FileProblem[] = [];
-  let truncated = false;
-  for (const p of problems) {
-    if (p.code === "truncated") {
-      truncated = true;
-    } else if (p.is_skip) {
-      const label = skipReason(p.code, language);
-      const group = groups.get(p.code) ?? {
-        code: p.code,
-        label: label ?? addMessages[language].skipReasons.other,
-        known: Boolean(label),
-        files: [],
-      };
-      group.files.push(p);
-      groups.set(p.code, group);
-    } else {
-      notes.push(p);
-    }
-  }
-  const skipGroups = [...groups.values()].sort((a, b) => b.files.length - a.files.length);
-  return {
-    skipGroups,
-    skipped: skipGroups.reduce((n, g) => n + g.files.length, 0),
-    notes,
-    truncated,
-  };
-}
-
 /** The checks that need no server: what is wrong with the form as it stands. */
 export function validateForm(
   form: {
@@ -242,10 +195,6 @@ export function validateForm(
   });
   return { id, paths, badRule, ok: !id && !paths && !badRule };
 }
-
-/** `1000` listed and a truncation marker: the real count is higher, so say "1000+". */
-export const skippedLabel = (summary: ProblemSummary, language: Language = currentLanguage()) =>
-  `${formatNumber(summary.skipped, language)}${summary.truncated ? "+" : ""}`;
 
 /** The preview step: the same refusals as an add (minus the ID), and a busy server. */
 export function explainPreviewError(
@@ -283,73 +232,4 @@ export function explainOlderVersionError(
   // Offline, a busy or failing server: worth another go. A refusal about the tag itself is not.
   const retry = !(error instanceof HttpError) || error.status >= 500 || error.status === 429;
   return { message: explainAddError(error, tag, undefined, language, "").message, retry };
-}
-
-/** What a preview was asked for; a different one means the result on screen is out of date. */
-export const previewKey = (form: {
-  url: string;
-  ref: string | null;
-  include: string;
-  exclude: string;
-}) => JSON.stringify([form.url, form.ref, lines(form.include), lines(form.exclude)]);
-
-/** A folder of the preview tree: its own files, its subfolders, and how many files sit below it. */
-export interface PreviewFolder {
-  /** Shown name; a chain of folders holding only one folder reads as one (`docs/guides`). */
-  name: string;
-  /** Repository-relative, unique: a React key. */
-  path: string;
-  folders: PreviewFolder[];
-  files: string[];
-  count: number;
-}
-
-interface Building {
-  folders: Map<string, Building>;
-  files: string[];
-}
-
-function finish(name: string, path: string, node: Building): PreviewFolder {
-  const folders = [...node.folders.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([child, sub]) => finish(child, path ? `${path}/${child}` : child, sub));
-  const count = node.files.length + folders.reduce((n, f) => n + f.count, 0);
-  const only = folders[0];
-  // A folder with nothing but one folder in it would be a row that says nothing: merge them.
-  if (name && node.files.length === 0 && folders.length === 1 && only) {
-    return { ...only, name: `${name}/${only.name}` };
-  }
-  return { name, path, folders, files: [...node.files].sort((a, b) => a.localeCompare(b)), count };
-}
-
-/** Repository paths as a folder tree (the root has an empty name); files keep only their name. */
-export function buildFileTree(paths: readonly string[]): PreviewFolder {
-  const root: Building = { folders: new Map(), files: [] };
-  for (const path of paths) {
-    const parts = path.split("/");
-    const file = parts.pop() ?? path;
-    let node = root;
-    for (const part of parts) {
-      let next = node.folders.get(part);
-      if (!next) {
-        next = { folders: new Map(), files: [] };
-        node.folders.set(part, next);
-      }
-      node = next;
-    }
-    node.files.push(file);
-  }
-  // The root has no name, so it is never merged into its only folder.
-  return finish("", "", root);
-}
-
-/** The headline of a preview: how many files an import would take, and whether all are listed. */
-export function previewCountText(
-  preview: Pick<RepositoryPreview, "total" | "truncated" | "files">,
-  language: Language = currentLanguage(),
-) {
-  const t = addMessages[language].preview;
-  if (preview.total === 0) return t.noneMatch;
-  const match = t.filesMatch(preview.total);
-  return preview.truncated ? `${match} ${t.firstListed(preview.files.length)}` : match;
 }

@@ -13,7 +13,7 @@ import { copyText } from "@/shared/ui/states/copy-text";
 import { PROBLEMS_TABLE, type SKIPPED_RESULTS } from "../constants";
 
 import { progressMessages } from "../messages/progress";
-import { type ProblemSummary, skippedLabel } from "../model/add-library";
+import { type ProblemSummary, skippedLabel } from "../model/skipped";
 
 /*
  * The files a finished job left out or kept with a note (blocks-map §2.3, "Job problems"): one

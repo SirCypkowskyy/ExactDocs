@@ -29,12 +29,6 @@ web/src/features/browse/render/markdown.tsx	module-size	lines	91
 web/src/features/leaderboard/components/leaderboard-page.tsx	module-size	lines	97
 web/src/features/libraries/components	package-width	modules	7
 web/src/features/libraries/components/add-library-page.tsx	module-size	lines	380
-web/src/features/libraries/components/file-preview.tsx	module-size	lines	78
-web/src/features/libraries/components/import-progress.tsx	module-size	lines	195
-web/src/features/libraries/components/jobs-page.tsx	module-size	lines	75
-web/src/features/libraries/messages/add.tsx	module-size	lines	26
-web/src/features/libraries/messages/progress.tsx	module-size	lines	10
-web/src/features/libraries/model/add-library.ts	module-size	lines	55
 web/src/features/library-settings/components	package-width	modules	4
 web/src/features/library-settings/components/ai-section.tsx	module-size	lines	207
 web/src/features/library-settings/components/paths-section.tsx	module-size	lines	59
