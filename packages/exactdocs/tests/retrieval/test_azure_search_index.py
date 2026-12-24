@@ -41,10 +41,10 @@ from exactdocs.retrieval.adapters.driven.azure_search_index import (
     AzureSearchBackend,
     AzureSemanticVectorBackend,
     AzureVectorBackend,
-    ThreadedCredential,
     search_backend,
     vector_backend,
 )
+from exactdocs.retrieval.adapters.driven.azure_search_index._service import ThreadedCredential
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     ChunkId,
