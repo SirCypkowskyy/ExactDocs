@@ -54,7 +54,7 @@ logger = logging.getLogger(__name__)
 type _Counts = defaultdict[Operation, int]
 
 
-def _today(clock: Clock) -> date:
+def utc_today(clock: Clock) -> date:
     """Return today in UTC, the day counts are kept by.
 
     Args:
@@ -66,7 +66,7 @@ def _today(clock: Clock) -> date:
     return clock.now().astimezone(UTC).date()
 
 
-def _counts() -> _Counts:
+def empty_counts() -> _Counts:
     """Return an empty count per operation.
 
     Returns:
@@ -75,7 +75,7 @@ def _counts() -> _Counts:
     return defaultdict(int)
 
 
-def _bucket(span: Span, counts: Mapping[Operation, int]) -> UsageBucketOut:
+def bucket_of(span: Span, counts: Mapping[Operation, int]) -> UsageBucketOut:
     """Report one period's counts.
 
     Args:
@@ -94,7 +94,7 @@ def _bucket(span: Span, counts: Mapping[Operation, int]) -> UsageBucketOut:
     )
 
 
-def _group(
+def group_of(
     counts: Mapping[Operation, int],
     *,
     library: str | None = None,
@@ -145,7 +145,7 @@ class RecordUsageUseCase:
         """
         self.tally.add(
             UsageKey(
-                day=_today(self.clock),
+                day=utc_today(self.clock),
                 account=command.account_id or NO_ACCOUNT,
                 token=command.token_id or NO_TOKEN,
                 library=counted_library(command.libraries),
@@ -211,7 +211,7 @@ class PruneUsageUseCase:
             The first day kept and how many counters were deleted.
         """
         del command
-        first_kept = self.policy.retention.first_kept(_today(self.clock))
+        first_kept = self.policy.retention.first_kept(utc_today(self.clock))
         return PrunedUsage(first_kept=first_kept, deleted=await self.counts.prune(first_kept))
 
 
@@ -232,7 +232,7 @@ class UsageReports:
         Returns:
             Today's UTC date.
         """
-        return _today(self.clock)
+        return utc_today(self.clock)
 
     async def fresh(self) -> None:
         """Write the pending counts; a failure is logged and the report reads what is stored."""
@@ -306,7 +306,7 @@ class UsageReports:
             The buckets, oldest first.
         """
         whole = Span(first=spans[0].first, last=spans[-1].last)
-        buckets = {span.first: _counts() for span in spans}
+        buckets = {span.first: empty_counts() for span in spans}
         dimensions = (Dimension.DAY, Dimension.OPERATION)
         for found in await self.sums(whole, dimensions, account=account, library=library):
             if found.day is None or found.operation is None:
@@ -314,10 +314,10 @@ class UsageReports:
             bucket = buckets.get(period_of(period, found.day).first)
             if bucket is not None:
                 bucket[found.operation] += found.count
-        return [_bucket(span, buckets[span.first]) for span in spans]
+        return [bucket_of(span, buckets[span.first]) for span in spans]
 
 
-def _total(series: Iterable[UsageBucketOut]) -> UsageCountsOut:
+def total_of(series: Iterable[UsageBucketOut]) -> UsageCountsOut:
     """Add up the buckets of a report.
 
     Args:
@@ -334,7 +334,7 @@ def _total(series: Iterable[UsageBucketOut]) -> UsageCountsOut:
     )
 
 
-def _grouped[K](sums: Iterable[UsageSum], key: Callable[[UsageSum], K]) -> dict[K, _Counts]:
+def grouped[K](sums: Iterable[UsageSum], key: Callable[[UsageSum], K]) -> dict[K, _Counts]:
     """Add up sums per group and operation.
 
     Args:
@@ -347,11 +347,11 @@ def _grouped[K](sums: Iterable[UsageSum], key: Callable[[UsageSum], K]) -> dict[
     groups: dict[K, _Counts] = {}
     for found in sums:
         if found.operation is not None:
-            groups.setdefault(key(found), _counts())[found.operation] += found.count
+            groups.setdefault(key(found), empty_counts())[found.operation] += found.count
     return groups
 
 
-def _listed(
+def listed_groups(
     groups: list[UsageGroupOut], others: UsageGroupOut | None, limit: int
 ) -> tuple[list[UsageGroupOut], int]:
     """Sort the groups, most reads first, keep ``limit`` of them, and put ``others`` last.
@@ -411,20 +411,20 @@ class GetUsageStatsUseCase:
                     whole, (Dimension.LIBRARY, Dimension.OPERATION), library=library
                 )
                 groups = [
-                    _group(counts, library=name or None)
-                    for name, counts in _grouped(found, lambda s: s.library or "").items()
+                    group_of(counts, library=name or None)
+                    for name, counts in grouped(found, lambda s: s.library or "").items()
                 ]
             case Grouping.ACCOUNT | Grouping.CREDENTIAL:
                 groups, others = await self._people(query.by, whole, library)
             case Grouping.NONE:
                 pass
-        listed, groups_total = _listed(groups, others, query.limit)
+        listed, groups_total = listed_groups(groups, others, query.limit)
         return UsageStats(
             period=query.period,
             since=whole.first,
             until=whole.last,
             by=query.by,
-            total=_total(series),
+            total=total_of(series),
             series=series,
             groups=listed,
             groups_total=groups_total,
@@ -448,13 +448,15 @@ class GetUsageStatsUseCase:
         if tokens:
             dimensions.append(Dimension.CREDENTIAL)
         found = await self.reports.sums(whole, dimensions, library=library)
-        names = await _shown(self.people, self.policy, {s.account for s in found if s.account})
-        named = _grouped(
+        names = await shown_people(
+            self.people, self.policy, {s.account for s in found if s.account}
+        )
+        named = grouped(
             (s for s in found if s.account in names), lambda s: (s.account or "", s.token or "")
         )
-        rest = _grouped((s for s in found if s.account not in names), lambda _: "")
+        rest = grouped((s for s in found if s.account not in names), lambda _: "")
         groups = [
-            _group(
+            group_of(
                 counts,
                 account_id=account,
                 username=names[account],
@@ -462,11 +464,13 @@ class GetUsageStatsUseCase:
             )
             for (account, token), counts in named.items()
         ]
-        others = _group(rest[""], others=True) if rest else None
+        others = group_of(rest[""], others=True) if rest else None
         return groups, others
 
 
-async def _shown(people: People, policy: UsagePolicy, accounts: Collection[str]) -> dict[str, str]:
+async def shown_people(
+    people: People, policy: UsagePolicy, accounts: Collection[str]
+) -> dict[str, str]:
     """Return the people who may be shown by name among these accounts, with their usernames.
 
     Nobody while the people leaderboard is off.
@@ -512,24 +516,24 @@ class GetAccountUsageUseCase:
                 whole, (Dimension.LIBRARY, Dimension.OPERATION), account=account
             )
             groups = [
-                _group(counts, library=name or None)
-                for name, counts in _grouped(found, lambda s: s.library or "").items()
+                group_of(counts, library=name or None)
+                for name, counts in grouped(found, lambda s: s.library or "").items()
             ]
         elif by is Grouping.CREDENTIAL:
             found = await self.reports.sums(
                 whole, (Dimension.CREDENTIAL, Dimension.OPERATION), account=account
             )
             groups = [
-                _group(counts, token_id=token or None)
-                for token, counts in _grouped(found, lambda s: s.token or "").items()
+                group_of(counts, token_id=token or None)
+                for token, counts in grouped(found, lambda s: s.token or "").items()
             ]
-        listed, groups_total = _listed(groups, None, query.limit)
+        listed, groups_total = listed_groups(groups, None, query.limit)
         return UsageStats(
             period=query.period,
             since=whole.first,
             until=whole.last,
             by=by,
-            total=_total(series),
+            total=total_of(series),
             series=series,
             groups=listed,
             groups_total=groups_total,
@@ -576,7 +580,7 @@ class GetLeaderboardUseCase:
         previous = await self._values(before, dimension, operation)
         asked = set(current) | set(previous)
         if people:
-            names = await _shown(self.people, self.policy, asked)
+            names = await shown_people(self.people, self.policy, asked)
         else:
             names = {library: library for library in await self.libraries.readable(asked)}
         now = ranks({key: value for key, value in current.items() if key in names})

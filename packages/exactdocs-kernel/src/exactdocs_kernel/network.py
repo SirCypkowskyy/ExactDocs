@@ -125,7 +125,7 @@ class OutboundNetwork:
                 is invalid. The message never repeats its credentials.
         """
         for name, value in (("http_proxy", self.http_proxy), ("https_proxy", self.https_proxy)):
-            if value is not None and not _usable_proxy(value):
+            if value is not None and not usable_proxy(value):
                 message = (
                     f"{name} {redact_url(value)!r} is not a proxy URL: use "
                     "http://host:port (or https://, socks5://), credentials as user:password@"
@@ -194,9 +194,9 @@ class OutboundNetwork:
             ``NO_PROXY`` entry matches.
         """
         name = host.strip().removeprefix("[").removesuffix("]").rstrip(".").lower()
-        if not name or _always_direct(name):
+        if not name or always_direct(name):
             return True
-        return any(_matches(entry, name, port) for entry in self.no_proxy)
+        return any(entry_matches(entry, name, port) for entry in self.no_proxy)
 
     def tls_context(self) -> ssl.SSLContext | None:
         """A TLS context that trusts exactly the CA bundle's certificates.
@@ -236,7 +236,7 @@ class OutboundNetwork:
             if value is not None:
                 found[variable] = found[variable.upper()] = value
         if found:
-            entries = [_published(entry) for entry in self.no_proxy]
+            entries = [published_entry(entry) for entry in self.no_proxy]
             direct = ",".join(dict.fromkeys([*entries, *_PUBLISHED_DIRECT]))
             found["no_proxy"] = found["NO_PROXY"] = direct
         if self.ca_bundle is not None:
@@ -254,7 +254,7 @@ class OutboundNetwork:
             replaced with ``***``.
         """
         for proxy in (self.http_proxy, self.https_proxy):
-            for secret in _secrets(proxy):
+            for secret in proxy_secrets(proxy):
                 text = text.replace(secret, REDACTED)
         return redact_url(text)
 
@@ -339,7 +339,7 @@ def _with_scheme(proxy: str | None) -> str | None:
     return f"http://{proxy}"
 
 
-def _usable_proxy(proxy: str) -> bool:
+def usable_proxy(proxy: str) -> bool:
     """Whether a proxy URL names a scheme clients speak, a host, and a valid port if any.
 
     Args:
@@ -369,7 +369,7 @@ def _entries(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(entry for entry in found if entry))
 
 
-def _address(host: str) -> _Address | None:
+def address_of(host: str) -> _Address | None:
     """Read a host as an IP address; an IPv4-mapped IPv6 address as its IPv4 address.
 
     Args:
@@ -401,7 +401,7 @@ def is_public_address(text: str) -> bool:
     Returns:
         True when it is a global unicast address; False for any other address or a name.
     """
-    address = _address(text)
+    address = address_of(text)
     if isinstance(address, ipaddress.IPv6Address) and (
         address in _NAT64 or address in _IPV4_COMPATIBLE
     ):
@@ -409,7 +409,7 @@ def is_public_address(text: str) -> bool:
     return address is not None and address.is_global and not address.is_multicast
 
 
-def _always_direct(host: str) -> bool:
+def always_direct(host: str) -> bool:
     """Whether a host is never proxied: this machine, link-local, or the metadata server.
 
     Args:
@@ -420,7 +420,7 @@ def _always_direct(host: str) -> bool:
     """
     if host in _ALWAYS_DIRECT_NAMES or host.endswith(_ALWAYS_DIRECT_SUFFIX):
         return True
-    address = _address(host)
+    address = address_of(host)
     return address is not None and (
         address.is_loopback or address.is_link_local or address.is_unspecified
     )
@@ -461,7 +461,7 @@ def _network(pattern: str) -> _Network | None:
         return None
 
 
-def _matches(entry: str, host: str, port: int | None) -> bool:
+def entry_matches(entry: str, host: str, port: int | None) -> bool:
     """Whether one ``NO_PROXY`` entry matches a host.
 
     Args:
@@ -479,13 +479,13 @@ def _matches(entry: str, host: str, port: int | None) -> bool:
         return False
     network = _network(pattern)
     if network is not None:
-        address = _address(host)
+        address = address_of(host)
         return address is not None and address.version == network.version and address in network
     domain = pattern.removeprefix("*").removeprefix(".").rstrip(".")
     return bool(domain) and (host == domain or host.endswith(f".{domain}"))
 
 
-def _published(entry: str) -> str:
+def published_entry(entry: str) -> str:
     """Write a ``NO_PROXY`` entry the way every client reads it alike.
 
     Args:
@@ -499,7 +499,7 @@ def _published(entry: str) -> str:
     return entry.removeprefix("*").removeprefix(".") or entry
 
 
-def _secrets(proxy: str | None) -> list[str]:
+def proxy_secrets(proxy: str | None) -> list[str]:
     """The parts of a proxy URL that must never be shown: its user information and password.
 
     Args:

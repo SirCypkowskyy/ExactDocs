@@ -61,7 +61,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/network:OutboundNetwork.proxy_for.return": (
         "a proxy URL; the quoted pairs are the schemes that use one"
     ),
-    "exactdocs_kernel/network:_published.return": (
+    "exactdocs_kernel/network:published_entry.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
     "bootstrap/cli/library/_catalog:removal_prompt.target": (
