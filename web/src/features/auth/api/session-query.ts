@@ -1,4 +1,4 @@
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { notifyManager, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/shared/config/env";
 import { getJson, HttpError, sendJson } from "@/shared/lib/http";
 import { sessionKey } from "../constants";
@@ -34,13 +34,21 @@ async function recordSession(queryClient: QueryClient, state: SessionState) {
   queryClient.setQueryData<SessionState>(sessionKey, { ...state, providers });
 }
 
-/** The server refused a request for want of a session (a 401). */
-export const expireSession = (queryClient: QueryClient) =>
-  recordSession(queryClient, { state: "signed_out" });
-
 /** Nothing fetched for one account may outlive it: sign-in, sign-out and expiry all clear it. */
 function forgetAccountData(queryClient: QueryClient) {
   queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+}
+
+/**
+ * The session is over: signed out here, or the server refused a query for want of one (a 401).
+ * The app layout sees it and goes to sign-in with the address to come back to.
+ */
+export async function expireSession(queryClient: QueryClient) {
+  await recordSession(queryClient, { state: "signed_out" });
+  // Only once the layout has heard and taken the page away: a page still there would ask again
+  // for each answer it lost.
+  await new Promise<void>((heard) => notifyManager.schedule(heard));
+  forgetAccountData(queryClient);
 }
 
 export async function signIn(queryClient: QueryClient, credentials: Credentials) {
@@ -71,7 +79,6 @@ export function externalSignInHref(provider: string, next?: string) {
 
 export async function signOut(queryClient: QueryClient) {
   await sendJson<void>("DELETE", "/v1/session");
-  forgetAccountData(queryClient);
   await expireSession(queryClient);
 }
 

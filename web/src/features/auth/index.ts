@@ -1,5 +1,6 @@
 // Public API of the `auth` slice. Everything else in this folder is private.
 
+export { expireSession } from "./api/session-query";
 export { AccountPanel } from "./components/account-panel";
 export { AppShell } from "./components/app-shell";
 export { LeaderboardOptIn, PreferencesStatus } from "./components/leaderboard-opt-in";

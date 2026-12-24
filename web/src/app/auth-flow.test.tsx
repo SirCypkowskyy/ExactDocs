@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 
 const account = { id: "1", username: "ada", role: "admin" };
@@ -15,7 +16,8 @@ function mount(path: string, handler: Handler) {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => handler(url, init)),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false } });
   const router = createAppRouter(client, createMemoryHistory({ initialEntries: [path] }));
   render(
     <QueryClientProvider client={client}>
