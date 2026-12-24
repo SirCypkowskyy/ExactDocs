@@ -10,10 +10,13 @@ from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit
 from exactdocs.ingestion.adapters.driven.known_hosts import seed_known_hosts
 from exactdocs.ingestion.errors import GitNotInstalledError
 
+type SystemGit = GitCli | MissingGit
+"""The system ``git``, or what stands in for it when none is installed."""
+
 logger = logging.getLogger(__name__)
 
 
-def locate_git(settings: Settings, work_root: Path) -> GitCli | MissingGit:
+def locate_git(settings: Settings, work_root: Path) -> SystemGit:
     """Return the system ``git``, or ``MissingGit`` (logged) when none is installed.
 
     Args:
@@ -25,7 +28,7 @@ def locate_git(settings: Settings, work_root: Path) -> GitCli | MissingGit:
     """
     try:
         seed_known_hosts(settings.data_dir / KNOWN_HOSTS_FILE)
-        git: GitCli | MissingGit = GitCli.locate(
+        git: SystemGit = GitCli.locate(
             work_root=work_root,
             known_hosts=settings.data_dir / KNOWN_HOSTS_FILE,
             network=outbound_network(settings.outbound),  # git's proxy, NO_PROXY, CA bundle (#538)

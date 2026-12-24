@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven.git_cli import GitCli, _failure, _ssh_command
+from exactdocs.ingestion.adapters.driven.git_cli import GitCli
+from exactdocs.ingestion.adapters.driven.git_cli._answers import failure
+from exactdocs.ingestion.adapters.driven.git_cli._process._credentials import ssh_command
 from exactdocs.ingestion.errors import (
     HostKeyChangedError,
     RepositoryAuthRequiredError,
@@ -224,14 +226,14 @@ async def test_a_deploy_key_is_a_private_temporary_file_named_in_git_ssh_command
 
 
 def test_ssh_options_without_a_key_offer_no_identity(tmp_path: Path) -> None:
-    options = shlex.split(_ssh_command(tmp_path / "known_hosts"))
+    options = shlex.split(ssh_command(tmp_path / "known_hosts"))
 
     assert "PubkeyAuthentication=no" in options
     assert "-i" not in options
     assert "UserKnownHostsFile=" + str(tmp_path / "known_hosts") in options
     assert "StrictHostKeyChecking=accept-new" in options
     assert "GlobalKnownHostsFile=/dev/null" in options
-    assert "UserKnownHostsFile=" + os.devnull in shlex.split(_ssh_command(None))
+    assert "UserKnownHostsFile=" + os.devnull in shlex.split(ssh_command(None))
 
 
 @pytest.mark.parametrize(
@@ -245,7 +247,7 @@ def test_ssh_options_without_a_key_offer_no_identity(tmp_path: Path) -> None:
     ],
 )
 def test_a_changed_ssh_host_key_is_a_hard_error(stderr: str) -> None:
-    error = _failure(stderr, ssh=True)
+    error = failure(stderr, ssh=True)
 
     assert isinstance(error, HostKeyChangedError)
     assert error.code == "host_key_changed"
@@ -254,8 +256,8 @@ def test_a_changed_ssh_host_key_is_a_hard_error(stderr: str) -> None:
 def test_an_http_server_cannot_fake_a_host_key_change() -> None:
     stderr = "remote: host key verification failed.\nfatal: authentication failed"
 
-    assert isinstance(_failure(stderr), RepositoryAuthRequiredError)
-    assert isinstance(_failure(stderr, ssh=True), HostKeyChangedError)
+    assert isinstance(failure(stderr), RepositoryAuthRequiredError)
+    assert isinstance(failure(stderr, ssh=True), HostKeyChangedError)
 
 
 async def test_a_token_goes_to_a_host_typed_in_capitals(docs_repo: DocsRepo) -> None:
@@ -267,9 +269,7 @@ async def test_a_token_goes_to_a_host_typed_in_capitals(docs_repo: DocsRepo) -> 
 
 
 def test_other_ssh_failures_keep_their_meaning() -> None:
-    assert isinstance(
-        _failure("git@x: permission denied (publickey)."), RepositoryAuthRequiredError
-    )
+    assert isinstance(failure("git@x: permission denied (publickey)."), RepositoryAuthRequiredError)
 
 
 async def test_the_key_directory_is_removed_even_when_git_cannot_start(
@@ -347,7 +347,9 @@ async def test_a_failure_while_preparing_the_credential_does_not_repeat_it(
         del path, text, mode
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr("exactdocs.ingestion.adapters.driven.git_cli._write_private", broken)
+    monkeypatch.setattr(
+        "exactdocs.ingestion.adapters.driven.git_cli._process._credentials._write_private", broken
+    )
 
     with pytest.raises(OSError, match="No space") as raised:
         await git.list_refs(

@@ -9,13 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven.git_cli import (
-    GitCli,
-    MissingGit,
-    _remove_twins,
-    sparse_patterns,
-    sweep_stale_fetches,
-)
+from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit, sweep_stale_fetches
+from exactdocs.ingestion.adapters.driven.git_cli._disk import remove_twins
+from exactdocs.ingestion.adapters.driven.git_cli._folder._sparse import sparse_patterns
 from exactdocs.ingestion.constants import (
     MAX_FETCH_BYTES,
     MAX_FETCH_FILES,
@@ -817,7 +813,7 @@ def test_twins_are_removed_on_any_disk_when_they_share_a_file_or_lack_their_name
     (tmp_path / "Docs/a.md").write_text("a\n")  # git wrote docs/b.md elsewhere: not on disk
     paths = ["Docs/a.md", "docs/b.md", "guide/one.md", "guide/other.md", "guide/two.md"]
 
-    removed = _remove_twins(tmp_path, paths)
+    removed = remove_twins(tmp_path, paths)
 
     assert removed == ("docs/b.md", "guide/one.md", "guide/two.md")
     assert files(tmp_path) == {"Docs/a.md", "guide/other.md"}
