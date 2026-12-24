@@ -28,10 +28,10 @@ from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
 from exactdocs.bootstrap.settings import Settings, read_config_file
 from exactdocs.retrieval.adapters.driven.libsql_index import (
+    FileEngine,
+    HttpEngine,
     LibsqlSearchBackend,
     LibsqlVectorBackend,
-    _FileEngine,
-    _HttpEngine,
     _StatementError,
     search_backend,
     vector_backend,
@@ -129,7 +129,7 @@ def test_a_url_is_text() -> None:
 def test_a_server_is_reached_over_http(url: str, reached: str) -> None:
     backend = vector_backend({"url": url, "auth_token": "tok", "timeout": "3"})
 
-    assert isinstance(backend.engine, _HttpEngine)
+    assert isinstance(backend.engine, HttpEngine)
     assert (backend.engine.url, backend.engine.token, backend.engine.timeout) == (reached, "tok", 3)
     assert "tok" not in repr(backend)
 
@@ -140,7 +140,7 @@ def test_the_token_can_come_from_a_file(tmp_path: Path) -> None:
 
     backend = search_backend({"url": "libsql://db", "auth_token_file": str(secret)})
 
-    assert isinstance(backend.engine, _HttpEngine)
+    assert isinstance(backend.engine, HttpEngine)
     assert backend.engine.token == "from-file"
 
 
@@ -156,7 +156,7 @@ def test_a_file_is_libsql_embedded(url: str, tmp_path: Path) -> None:
 
     backend = vector_backend({"url": url.format(path=path)})
 
-    assert isinstance(backend.engine, _FileEngine)
+    assert isinstance(backend.engine, FileEngine)
     assert backend.engine.path == str(path)
 
 

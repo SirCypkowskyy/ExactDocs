@@ -98,11 +98,21 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs_kernel import OutboundNetwork
 
-type _Statement = tuple[str, Sequence[object]]
-type _Row = tuple[Any, ...]
+__all__ = [
+    "FileEngine",
+    "HttpEngine",
+    "LibsqlSearchBackend",
+    "LibsqlVectorBackend",
+    "StatementError",
+    "search_backend",
+    "vector_backend",
+]
+
+type Statement = tuple[str, Sequence[object]]
+type Row = tuple[Any, ...]
 
 
-class _StatementError(IndexBackendUnavailableError):
+class StatementError(IndexBackendUnavailableError):
     """A statement failed; ``missing_table`` when it named a table that is not there."""
 
     def __init__(self, message: str) -> None:
@@ -115,7 +125,11 @@ class _StatementError(IndexBackendUnavailableError):
         self.missing_table = "no such table" in message
 
 
-class _Engine(Protocol):
+_StatementError = StatementError
+"""The name stored job steps know the error by."""
+
+
+class Engine(Protocol):
     """How the backend reaches libSQL: a server over HTTP, or a local file in this process."""
 
     async def open(self) -> None:
@@ -126,10 +140,10 @@ class _Engine(Protocol):
         """Release the connection."""
         ...
 
-    async def run(self, statements: Sequence[_Statement], *, atomic: bool) -> list[list[_Row]]:
+    async def run(self, statements: Sequence[Statement], *, atomic: bool) -> list[list[Row]]:
         """Run the statements in order, stopping at the first that fails.
 
-        Raises ``IndexBackendUnavailableError`` when libSQL does not answer, ``_StatementError``
+        Raises ``IndexBackendUnavailableError`` when libSQL does not answer, ``StatementError``
         when a statement fails.
 
         Args:
@@ -142,10 +156,10 @@ class _Engine(Protocol):
         ...
 
 
-class _Cursor(Protocol):
+class Cursor(Protocol):
     """What the backend uses of a ``libsql`` cursor (DB-API)."""
 
-    def execute(self, sql: str, parameters: Sequence[object], /) -> _Cursor:
+    def execute(self, sql: str, parameters: Sequence[object], /) -> Cursor:
         """Run one statement.
 
         Args:
@@ -166,7 +180,7 @@ class _Cursor(Protocol):
         ...
 
 
-def _value(value: object) -> dict[str, object]:
+def hrana_value(value: object) -> dict[str, object]:
     """Encode one argument as a Hrana value.
 
     Args:
@@ -188,7 +202,7 @@ def _value(value: object) -> dict[str, object]:
             return {"type": "text", "value": str(value)}
 
 
-def _decoded(value: Mapping[str, Any]) -> object:
+def python_value(value: Mapping[str, Any]) -> object:
     """Decode one Hrana value of a result row.
 
     Args:
@@ -212,7 +226,7 @@ def _decoded(value: Mapping[str, Any]) -> object:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- the open client
-class _HttpEngine:
+class HttpEngine:
     """A libSQL server (``sqld``, Turso) over its HTTP API: one pipeline request per call."""
 
     url: str
@@ -245,7 +259,7 @@ class _HttpEngine:
             await self.client.aclose()
             self.client = None
 
-    async def run(self, statements: Sequence[_Statement], *, atomic: bool) -> list[list[_Row]]:
+    async def run(self, statements: Sequence[Statement], *, atomic: bool) -> list[list[Row]]:
         """Send the statements as one batch; a transaction when ``atomic``.
 
         Each step runs only if the one before succeeded; an atomic batch is wrapped in
@@ -259,14 +273,14 @@ class _HttpEngine:
             Each statement's rows.
 
         Raises:
-            _StatementError: A statement failed.
+            StatementError: A statement failed.
         """
         if not statements:
             return []
         wrapped = [("BEGIN IMMEDIATE", ()), *statements, ("COMMIT", ())] if atomic else statements
         steps: list[dict[str, object]] = []
         for index, (sql, args) in enumerate(wrapped):
-            step: dict[str, object] = {"stmt": {"sql": sql, "args": [_value(a) for a in args]}}
+            step: dict[str, object] = {"stmt": {"sql": sql, "args": [hrana_value(a) for a in args]}}
             if index:
                 step["condition"] = {"type": "ok", "step": index - 1}
             steps.append(step)
@@ -281,9 +295,9 @@ class _HttpEngine:
         errors = result.get("step_errors") or []
         failed = next((e for e in errors[: len(wrapped)] if e), None)
         if failed is not None:
-            raise _StatementError(str(failed.get("message", "a statement failed")))
+            raise StatementError(str(failed.get("message", "a statement failed")))
         results = result["step_results"][1 : len(wrapped) - 1] if atomic else result["step_results"]
-        return [[tuple(_decoded(v) for v in row) for row in r["rows"]] for r in results]
+        return [[tuple(python_value(v) for v in row) for row in r["rows"]] for r in results]
 
     async def _post(self, body: Mapping[str, object]) -> Mapping[str, Any]:
         """Send one pipeline request and return its batch's result.
@@ -296,7 +310,7 @@ class _HttpEngine:
 
         Raises:
             IndexBackendUnavailableError: No answer, an HTTP error, or not a pipeline answer.
-            _StatementError: The server refused the batch itself.
+            StatementError: The server refused the batch itself.
         """
         if self.client is None:
             raise IndexBackendUnavailableError(LIBSQL_BACKEND, "not open")
@@ -315,11 +329,11 @@ class _HttpEngine:
             reason = f"the answer is not a pipeline result ({type(error).__name__})"
             raise IndexBackendUnavailableError(LIBSQL_BACKEND, reason) from None
         if not ok:
-            raise _StatementError(str(found))
+            raise StatementError(str(found))
         return found
 
 
-def _fetched(cursor: _Cursor, sql: str, args: Sequence[object]) -> list[_Row]:
+def fetched(cursor: Cursor, sql: str, args: Sequence[object]) -> list[Row]:
     """Run one statement on a ``libsql`` cursor and return its rows.
 
     Args:
@@ -334,7 +348,7 @@ def _fetched(cursor: _Cursor, sql: str, args: Sequence[object]) -> list[_Row]:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- the open connection
-class _FileEngine:
+class FileEngine:
     """A local libSQL file, through the ``libsql`` package, on one thread of its own."""
 
     path: str
@@ -359,7 +373,7 @@ class _FileEngine:
             self.executor.shutdown(wait=False)
             self.executor = None
 
-    async def run(self, statements: Sequence[_Statement], *, atomic: bool) -> list[list[_Row]]:
+    async def run(self, statements: Sequence[Statement], *, atomic: bool) -> list[list[Row]]:
         """Run the statements on the backend's thread; in a transaction when ``atomic``.
 
         Args:
@@ -384,14 +398,14 @@ class _FileEngine:
 
         Raises:
             IndexBackendUnavailableError: The backend is not open.
-            _StatementError: The driver raised (a statement failed, or the file cannot be used).
+            StatementError: The driver raised (a statement failed, or the file cannot be used).
         """
         if self.executor is None:
             raise IndexBackendUnavailableError(LIBSQL_BACKEND, "not open")
         try:
             return await asyncio.get_running_loop().run_in_executor(self.executor, work)
         except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] -- the driver's own types and ValueError
-            raise _StatementError(str(error) or type(error).__name__) from None
+            raise StatementError(str(error) or type(error).__name__) from None
 
     def _connect(self) -> None:
         """Open the file (on the backend's thread)."""
@@ -407,7 +421,7 @@ class _FileEngine:
             self.connection.close()
             self.connection = None
 
-    def _run(self, statements: Sequence[_Statement], *, atomic: bool) -> list[list[_Row]]:
+    def _run(self, statements: Sequence[Statement], *, atomic: bool) -> list[list[Row]]:
         """Run the statements (on the backend's thread).
 
         Args:
@@ -417,12 +431,12 @@ class _FileEngine:
         Returns:
             Each statement's rows.
         """
-        cursor: _Cursor = self.connection.cursor()
+        cursor: Cursor = self.connection.cursor()
         if not atomic:
-            return [_fetched(cursor, sql, args) for sql, args in statements]
+            return [fetched(cursor, sql, args) for sql, args in statements]
         cursor.execute("BEGIN IMMEDIATE", ())
         try:
-            found = [_fetched(cursor, sql, args) for sql, args in statements]
+            found = [fetched(cursor, sql, args) for sql, args in statements]
         except BaseException:
             cursor.execute("ROLLBACK", ())
             raise
@@ -430,7 +444,7 @@ class _FileEngine:
         return found
 
 
-def _tag_condition(tag_filter: TagFilter) -> tuple[str, list[object]]:
+def tag_condition(tag_filter: TagFilter) -> tuple[str, list[object]]:
     """Return the SQL condition of a tag filter on an entry ``e``, and its argument.
 
     Args:
@@ -444,7 +458,7 @@ def _tag_condition(tag_filter: TagFilter) -> tuple[str, list[object]]:
     return LIBSQL_TAG_CONDITIONS[tag_filter.match.value], [json.dumps(list(tag_filter.tags))]
 
 
-def _marks(count: int) -> str:
+def placeholders(count: int) -> str:
     """Return ``count`` comma-separated placeholders.
 
     Args:
@@ -456,7 +470,7 @@ def _marks(count: int) -> str:
     return ", ".join("?" * count)
 
 
-def _held(rows: Sequence[_Row]) -> list[HeldVersion]:
+def held_versions(rows: Sequence[Row]) -> list[HeldVersion]:
     """Turn ``(manifest_id, library, count)`` rows into held versions.
 
     Args:
@@ -468,7 +482,7 @@ def _held(rows: Sequence[_Row]) -> list[HeldVersion]:
     return [HeldVersion(manifest_id=m, library=lib, entries=int(n)) for m, lib, n in rows]
 
 
-def _blob(vector: Sequence[float]) -> bytes:
+def packed(vector: Sequence[float]) -> bytes:
     """Pack a vector as libSQL's ``F32_BLOB`` holds it (little-endian float32).
 
     Args:
@@ -480,7 +494,7 @@ def _blob(vector: Sequence[float]) -> bytes:
     return struct.pack(f"<{len(vector)}f", *vector)
 
 
-def _fts_row(heading_path: Sequence[str], content: str) -> list[object]:
+def fts_values(heading_path: Sequence[str], content: str) -> list[object]:
     """Return one FTS5 row's values in ``FTS_COLUMNS`` order, as SQLite's index holds them.
 
     Args:
@@ -498,7 +512,7 @@ def _fts_row(heading_path: Sequence[str], content: str) -> list[object]:
 class LibsqlSearchBackend:
     """Implements ``ports.driven.SearchBackend`` with FTS5 in libSQL, ranked as on SQLite."""
 
-    engine: _Engine = field(repr=False)
+    engine: Engine = field(repr=False)
     """The server or the local file."""
     prefix: str = LIBSQL_DEFAULT_PREFIX
     """What every table name starts with."""
@@ -517,7 +531,7 @@ class LibsqlSearchBackend:
             "fts5": FTS5_TABLE,
             "columns": FTS_NAMES,
             "weights": FTS_WEIGHTS,
-            "marks": _marks(len(FTS_COLUMNS)),
+            "marks": placeholders(len(FTS_COLUMNS)),
         }
 
     async def open(self) -> None:
@@ -557,7 +571,10 @@ class LibsqlSearchBackend:
             copied = [
                 (
                     copy,
-                    [rowid, *_fts_row([*path.split(" / "), heading] if path else [heading], text)],
+                    [
+                        rowid,
+                        *fts_values([*path.split(" / "), heading] if path else [heading], text),
+                    ],
                 )
                 for rowid, heading, path, text in rows
             ]
@@ -579,10 +596,10 @@ class LibsqlSearchBackend:
             entries: Some of its entries.
         """
         upsert, index = (sql.format(**self._shaped) for sql in LIBSQL_SEARCH_PUT)
-        statements: list[_Statement] = []
+        statements: list[Statement] = []
         for e in entries:
             tags = json.dumps(list(e.tags))
-            fts = _fts_row(e.heading_path, e.content)
+            fts = fts_values(e.heading_path, e.content)
             statements.extend(
                 [
                     (upsert, (manifest.manifest_id, e.chunk_id, e.library, tags)),
@@ -600,7 +617,7 @@ class LibsqlSearchBackend:
         ids = sorted(set(manifest_ids))
         if not ids:
             return
-        names = {**self._tables, "ids": _marks(len(ids))}
+        names = {**self._tables, "ids": placeholders(len(ids))}
         await self.engine.run(
             [(sql.format(**names), ids) for sql in LIBSQL_SEARCH_DELETE], atomic=True
         )
@@ -617,7 +634,7 @@ class LibsqlSearchBackend:
         where, args = ("WHERE library = ?", [library]) if library is not None else ("", [])
         sql = LIBSQL_HELD.format(table=self._tables["entries"], where=where)
         (rows,) = await self.engine.run([(sql, args)], atomic=False)
-        return _held(rows)
+        return held_versions(rows)
 
     async def search(
         self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter, limit: int
@@ -636,8 +653,8 @@ class LibsqlSearchBackend:
         ids = list(dict.fromkeys(manifest_ids))
         if not ids or not query.terms or limit <= 0:
             return []
-        tags, tag_args = _tag_condition(tag_filter)
-        sql = LIBSQL_SEARCH.format(**self._shaped, ids=_marks(len(ids)), tags=tags)
+        tags, tag_args = tag_condition(tag_filter)
+        sql = LIBSQL_SEARCH.format(**self._shaped, ids=placeholders(len(ids)), tags=tags)
         (rows,) = await self.engine.run(
             [(sql, [fts_match(query.terms), *ids, *tag_args, limit])], atomic=False
         )
@@ -659,8 +676,8 @@ class LibsqlSearchBackend:
         ids = list(dict.fromkeys(manifest_ids))
         if not ids or not query.terms:
             return {}
-        tags, tag_args = _tag_condition(tag_filter)
-        sql = LIBSQL_COUNT.format(**self._tables, ids=_marks(len(ids)), tags=tags)
+        tags, tag_args = tag_condition(tag_filter)
+        sql = LIBSQL_COUNT.format(**self._tables, ids=placeholders(len(ids)), tags=tags)
         (rows,) = await self.engine.run(
             [(sql, [fts_match(query.terms), *ids, *tag_args])], atomic=False
         )
@@ -671,7 +688,7 @@ class LibsqlSearchBackend:
 class LibsqlVectorBackend:
     """Implements ``ports.driven.VectorBackend`` with libSQL's native vectors and vector index."""
 
-    engine: _Engine = field(repr=False)
+    engine: Engine = field(repr=False)
     """The server or the local file."""
     prefix: str = LIBSQL_DEFAULT_PREFIX
     """What every table name starts with."""
@@ -709,7 +726,7 @@ class LibsqlVectorBackend:
         await self.engine.open()
         try:
             await self.engine.run([(LIBSQL_VECTOR_CHECK, ())], atomic=False)
-        except _StatementError as error:
+        except StatementError as error:
             reason = f"no native vectors here, is it libSQL? ({error.reason})"
             raise IndexBackendUnavailableError(self.name, reason) from None
         await self.engine.run([(LIBSQL_SPACES_TABLE.format(spaces=self._spaces), ())], atomic=True)
@@ -729,10 +746,10 @@ class LibsqlVectorBackend:
             entries: Some of its entries, each with a vector.
 
         Raises:
-            _StatementError: A statement failed (a missing table is not an error here).
+            StatementError: A statement failed (a missing table is not an error here).
         """
         sql = LIBSQL_VECTOR_PUT.format(table=self._table(space.id))
-        statements: list[_Statement] = [
+        statements: list[Statement] = [
             (
                 sql,
                 (
@@ -740,7 +757,7 @@ class LibsqlVectorBackend:
                     e.chunk_id,
                     e.library,
                     json.dumps(list(e.tags)),
-                    _blob(e.vector),
+                    packed(e.vector),
                 ),
             )
             for e in entries
@@ -749,7 +766,7 @@ class LibsqlVectorBackend:
         await self._ensure(space)
         try:
             await self.engine.run(statements, atomic=True)
-        except _StatementError as error:
+        except StatementError as error:
             if not error.missing_table:
                 raise
             self.known.pop(space.id, None)  # dropped by another process since: make it again
@@ -808,15 +825,15 @@ class LibsqlVectorBackend:
             chunk_ids: The chunks.
 
         Raises:
-            _StatementError: A statement failed (a missing table is not an error here).
+            StatementError: A statement failed (a missing table is not an error here).
         """
         ids = sorted(set(chunk_ids))
         if not ids:
             return
-        sql = LIBSQL_VECTOR_REMOVE.format(table=self._table(space_id), ids=_marks(len(ids)))
+        sql = LIBSQL_VECTOR_REMOVE.format(table=self._table(space_id), ids=placeholders(len(ids)))
         try:
             await self.engine.run([(sql, [manifest_id, *ids])], atomic=True)
-        except _StatementError as error:
+        except StatementError as error:
             if not error.missing_table:
                 raise
             self.known.pop(space_id, None)
@@ -828,14 +845,14 @@ class LibsqlVectorBackend:
             manifest_ids: The versions.
 
         Raises:
-            _StatementError: A statement failed (a missing table is not an error here).
+            StatementError: A statement failed (a missing table is not an error here).
         """
         ids = sorted(set(manifest_ids))
         if not ids:
             return
         try:
             await self._delete(ids)
-        except _StatementError as error:
+        except StatementError as error:
             if not error.missing_table:
                 raise
             await self._delete(ids)  # a space was dropped meanwhile: the registry has moved on
@@ -849,7 +866,7 @@ class LibsqlVectorBackend:
         (spaces,) = await self.engine.run(
             [(LIBSQL_SPACE_IDS.format(spaces=self._spaces), ())], atomic=False
         )
-        marks = _marks(len(ids))
+        marks = placeholders(len(ids))
         await self.engine.run(
             [
                 (LIBSQL_VECTOR_DELETE.format(table=self._table(int(s)), ids=marks), ids)
@@ -882,18 +899,18 @@ class LibsqlVectorBackend:
             One per version held, by manifest ID.
 
         Raises:
-            _StatementError: A statement failed (a missing table is not an error here).
+            StatementError: A statement failed (a missing table is not an error here).
         """
         where, args = ("WHERE library = ?", [library]) if library is not None else ("", [])
         sql = LIBSQL_HELD.format(table=self._table(space_id), where=where)
         try:
             (rows,) = await self.engine.run([(sql, args)], atomic=False)
-        except _StatementError as error:
+        except StatementError as error:
             if not error.missing_table:
                 raise
             self.known.pop(space_id, None)
             return []
-        return _held(rows)
+        return held_versions(rows)
 
     async def nearest(
         self,
@@ -921,19 +938,19 @@ class LibsqlVectorBackend:
             The nearest entries, nearest first; ties by chunk ID, then manifest ID.
 
         Raises:
-            _StatementError: A statement failed (a missing table is not an error here).
+            StatementError: A statement failed (a missing table is not an error here).
         """
         ids = list(dict.fromkeys(manifest_ids))
         if not ids or limit <= 0:
             return []
-        tags, tag_args = _tag_condition(tag_filter)
-        names = {"table": self._table(space.id), "ids": _marks(len(ids)), "tags": tags}
+        tags, tag_args = tag_condition(tag_filter)
+        names = {"table": self._table(space.id), "ids": placeholders(len(ids)), "tags": tags}
         scoped, everything = (sql.format(**names) for sql in LIBSQL_NEAREST_SIZES)
         try:
             (held,), (top,) = await self.engine.run(
                 [(scoped, [*ids, *tag_args]), (everything, ())], atomic=False
             )
-        except _StatementError as error:
+        except StatementError as error:
             if not error.missing_table:
                 raise
             self.known.pop(space.id, None)
@@ -941,10 +958,10 @@ class LibsqlVectorBackend:
         count, rows = int(held[0]), int(top[0])
         if not count:
             return []
-        blob = _blob(query)
+        blob = packed(query)
         wanted = min(limit, count)
         k = math.ceil(wanted * LIBSQL_ANN_OVERFETCH * rows / count)
-        found: list[_Row] = []
+        found: list[Row] = []
         if k < min(rows, LIBSQL_ANN_MAX_CANDIDATES):
             sql = LIBSQL_NEAREST_INDEX.format(**names, k=k)
             (found,) = await self.engine.run(
@@ -960,10 +977,10 @@ class LibsqlVectorBackend:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Options:
+class LibsqlOptions:
     """The ``[index_backends.libsql]`` options, checked."""
 
-    engine: _Engine
+    engine: Engine
     """How to reach libSQL."""
     prefix: str
     """What every table name starts with."""
@@ -1060,7 +1077,7 @@ def _token(options: Mapping[str, object]) -> str | None:
         raise ValueError(message) from None
 
 
-def _file_engine(url: str, token: str | None) -> _Engine:
+def _file_engine(url: str, token: str | None) -> Engine:
     """Make the engine of a local file.
 
     Args:
@@ -1083,10 +1100,10 @@ def _file_engine(url: str, token: str | None) -> _Engine:
         )
         raise ValueError(message)
     path = url.removeprefix("file://").removeprefix("file:")
-    return _FileEngine(path=str(Path(path).expanduser()))
+    return FileEngine(path=str(Path(path).expanduser()))
 
 
-def _engine(url: str, token: str | None, timeout: float, network: OutboundNetwork) -> _Engine:
+def _engine(url: str, token: str | None, timeout: float, network: OutboundNetwork) -> Engine:
     """Make the engine the URL names: a server over HTTP, or a local file.
 
     Args:
@@ -1116,12 +1133,12 @@ def _engine(url: str, token: str | None, timeout: float, network: OutboundNetwor
         raise ValueError(message)
     tls = parse_qs(parts.query).get("tls", ["1"])[-1] != "0"
     http = ("https" if tls else "http") if scheme == "libsql" else scheme
-    return _HttpEngine(
-        url=f"{http}://{parts.netloc}", token=token, timeout=timeout, network=network
-    )
+    return HttpEngine(url=f"{http}://{parts.netloc}", token=token, timeout=timeout, network=network)
 
 
-def _options(options: Mapping[str, object], network: OutboundNetwork | None) -> _Options:
+def checked_options(
+    options: Mapping[str, object], network: OutboundNetwork | None
+) -> LibsqlOptions:
     """Check the ``[index_backends.libsql]`` options.
 
     Args:
@@ -1158,7 +1175,7 @@ def _options(options: Mapping[str, object], network: OutboundNetwork | None) -> 
         message = "max_neighbors must be a whole number"
         raise ValueError(message)
     timeout = _number(options, "timeout") or LIBSQL_DEFAULT_TIMEOUT_SECONDS
-    return _Options(
+    return LibsqlOptions(
         engine=_engine(url, _token(options), timeout, network or OutboundNetwork()),
         prefix=prefix,
         compress_neighbors=compression,
@@ -1181,7 +1198,7 @@ def search_backend(
     Returns:
         The backend, not connected yet.
     """
-    checked = _options(options, network)
+    checked = checked_options(options, network)
     return LibsqlSearchBackend(engine=checked.engine, prefix=checked.prefix)
 
 
@@ -1200,7 +1217,7 @@ def vector_backend(
     Returns:
         The backend, not connected yet.
     """
-    checked = _options(options, network)
+    checked = checked_options(options, network)
     return LibsqlVectorBackend(
         engine=checked.engine,
         prefix=checked.prefix,

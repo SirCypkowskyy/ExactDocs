@@ -85,6 +85,14 @@ from exactdocs.retrieval.models import (
     identifier_tokens,
 )
 
+__all__ = [
+    "LanceDBSearchBackend",
+    "LanceDBVectorBackend",
+    "lancedb_settings",
+    "search_backend",
+    "vector_backend",
+]
+
 logger = logging.getLogger(__name__)
 
 
@@ -130,7 +138,7 @@ class LanceDBSettings:
         return LANCEDB_SPACE_TABLE.format(prefix=self.prefix, space="")
 
 
-def _schema(dimensions: int | None) -> pa.Schema:
+def table_schema(dimensions: int | None) -> pa.Schema:
     """Describe a table: the search table, or a space's (with its vectors).
 
     Args:
@@ -153,7 +161,7 @@ def _schema(dimensions: int | None) -> pa.Schema:
     return pa.schema(fields)
 
 
-def _rows(entries: Sequence[IndexEntry], dimensions: int | None) -> pa.Table:
+def table_rows(entries: Sequence[IndexEntry], dimensions: int | None) -> pa.Table:
     """Turn entries into a table's rows.
 
     Args:
@@ -180,10 +188,10 @@ def _rows(entries: Sequence[IndexEntry], dimensions: int | None) -> pa.Table:
         if dimensions is not None:
             row["vector"] = list(as_float32(entry.vector or ()))
         rows.append(row)
-    return pa.Table.from_pylist(rows, schema=_schema(dimensions))
+    return pa.Table.from_pylist(rows, schema=table_schema(dimensions))
 
 
-def _words_index() -> FTS:
+def words_index() -> FTS:
     """Configure a full-text column: split on spaces only, the words as written.
 
     The columns hold ``identifier_tokens``' words (casefolded, ``retry_policy`` kept whole
@@ -202,7 +210,7 @@ def _words_index() -> FTS:
     )
 
 
-def _match(query: TextQuery) -> MultiMatchQuery:
+def words_match(query: TextQuery) -> MultiMatchQuery:
     """Match any of the query's terms in the three word columns, the heading weighing most.
 
     The terms are matched as words, never parsed: LanceDB splits them on spaces only.
@@ -220,7 +228,7 @@ def _match(query: TextQuery) -> MultiMatchQuery:
     )
 
 
-def _quoted(value: str) -> str:
+def quoted(value: str) -> str:
     """Quote a value as an SQL string literal.
 
     Args:
@@ -232,7 +240,7 @@ def _quoted(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def _listed(values: Collection[str]) -> str:
+def listed(values: Collection[str]) -> str:
     """Quote values as an SQL list.
 
     Args:
@@ -241,10 +249,10 @@ def _listed(values: Collection[str]) -> str:
     Returns:
         ``'a', 'b'``.
     """
-    return ", ".join(_quoted(v) for v in dict.fromkeys(values))
+    return ", ".join(quoted(v) for v in dict.fromkeys(values))
 
 
-def _where(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
+def search_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     """Filter a search to the versions and the tags (LanceDB applies it before ranking).
 
     Args:
@@ -254,14 +262,14 @@ def _where(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     Returns:
         The predicate.
     """
-    where = f"manifest_id IN ({_listed(manifest_ids)})"
+    where = f"manifest_id IN ({listed(manifest_ids)})"
     if tag_filter.tags:
         has = "array_has_all" if tag_filter.match is TagMatch.ALL else "array_has_any"
-        where += f" AND {has}(tags, [{_listed(tag_filter.tags)}])"
+        where += f" AND {has}(tags, [{listed(tag_filter.tags)}])"
     return where
 
 
-def _batches(values: Collection[str]) -> Iterator[list[str]]:
+def batches(values: Collection[str]) -> Iterator[list[str]]:
     """Cut values into lists short enough for one ``IN (...)``.
 
     Args:
@@ -275,7 +283,7 @@ def _batches(values: Collection[str]) -> Iterator[list[str]]:
         yield distinct[start : start + LANCEDB_IN_BATCH]
 
 
-def _held(rows: pa.Table) -> list[HeldVersion]:
+def held_versions(rows: pa.Table) -> list[HeldVersion]:
     """Count the rows of each version.
 
     Args:
@@ -452,7 +460,7 @@ class LanceDBStore:
         table = await self.table(name)
         if table is None:
             table = await self._connected().create_table(
-                name, schema=_schema(dimensions), exist_ok=True
+                name, schema=table_schema(dimensions), exist_ok=True
             )
             self._tables[name] = table
         elif dimensions is not None:
@@ -471,7 +479,7 @@ class LanceDBStore:
                 await table.create_index("manifest_id", config=Bitmap())
             for column in LANCEDB_WORD_COLUMNS:
                 if column not in have:
-                    await table.create_index(column, config=_words_index())
+                    await table.create_index(column, config=words_index())
             self._indexed.add(name)
         return table
 
@@ -631,7 +639,7 @@ class LanceDBSearchBackend:
                     table.merge_insert(["manifest_id", "chunk_id"])
                     .when_matched_update_all()
                     .when_not_matched_insert_all()
-                    .execute(_rows(rows, None))
+                    .execute(table_rows(rows, None))
                 )
             await self.store.wrote(name, len(rows))
 
@@ -647,8 +655,8 @@ class LanceDBSearchBackend:
                 table = await self.store.table(name)
                 if table is None:
                     return
-                for batch in _batches(manifest_ids):
-                    await table.delete(f"manifest_id IN ({_listed(batch)})")
+                for batch in batches(manifest_ids):
+                    await table.delete(f"manifest_id IN ({listed(batch)})")
             await self.store.wrote(name, 1)
 
     async def held(self, library: str | None) -> Sequence[HeldVersion]:
@@ -661,7 +669,7 @@ class LanceDBSearchBackend:
             One per version held.
         """
         with self.store.guard():
-            return await _held_in(self.store, self.store.settings.search_table, library)
+            return await held_in(self.store, self.store.settings.search_table, library)
 
     async def search(
         self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter, limit: int
@@ -685,8 +693,8 @@ class LanceDBSearchBackend:
                 return []
             rows = await (
                 table.query()
-                .nearest_to_text(_match(query))
-                .where(_where(manifest_ids, tag_filter))
+                .nearest_to_text(words_match(query))
+                .where(search_filter(manifest_ids, tag_filter))
                 .select(["manifest_id", "chunk_id", "_score"])
                 .limit(limit + LANCEDB_TIE_MARGIN)
                 .to_list()
@@ -721,12 +729,12 @@ class LanceDBSearchBackend:
             table = await self.store.table(self.store.settings.search_table)
             if table is None:
                 return {}
-            where = _where(manifest_ids, tag_filter)
+            where = search_filter(manifest_ids, tag_filter)
             if not (candidates := await table.count_rows(where)):
                 return {}
             rows = await (
                 table.query()
-                .nearest_to_text(_match(query))
+                .nearest_to_text(words_match(query))
                 .where(where)
                 .select(["manifest_id", "_score"])
                 .limit(candidates)
@@ -783,7 +791,7 @@ class LanceDBVectorBackend:
                     table.merge_insert(["manifest_id", "chunk_id"])
                     .when_matched_update_all()
                     .when_not_matched_insert_all()
-                    .execute(_rows(rows, dimensions))
+                    .execute(table_rows(rows, dimensions))
                 )
             await self.store.wrote(name, len(rows))
 
@@ -805,9 +813,9 @@ class LanceDBVectorBackend:
                 table = await self.store.table(name)
                 if table is None:
                     return
-                for batch in _batches(chunk_ids):
+                for batch in batches(chunk_ids):
                     await table.delete(
-                        f"manifest_id = {_quoted(manifest_id)} AND chunk_id IN ({_listed(batch)})"
+                        f"manifest_id = {quoted(manifest_id)} AND chunk_id IN ({listed(batch)})"
                     )
             await self.store.wrote(name, 1)
 
@@ -824,8 +832,8 @@ class LanceDBVectorBackend:
                     table = await self.store.table(name)
                     if table is None:
                         continue
-                    for batch in _batches(manifest_ids):
-                        await table.delete(f"manifest_id IN ({_listed(batch)})")
+                    for batch in batches(manifest_ids):
+                        await table.delete(f"manifest_id IN ({listed(batch)})")
             for name in names:
                 await self.store.wrote(name, 1)
 
@@ -851,7 +859,7 @@ class LanceDBVectorBackend:
             One per version held; empty for an unknown space.
         """
         with self.store.guard():
-            return await _held_in(self.store, self.store.settings.space_table(space_id), library)
+            return await held_in(self.store, self.store.settings.space_table(space_id), library)
 
     async def nearest(
         self,
@@ -883,7 +891,7 @@ class LanceDBVectorBackend:
                 table.query()
                 .nearest_to(list(as_float32(query)))
                 .distance_type("cosine")
-                .where(_where(manifest_ids, tag_filter))
+                .where(search_filter(manifest_ids, tag_filter))
                 .select(["manifest_id", "chunk_id", "_distance"])
                 .limit(limit + LANCEDB_TIE_MARGIN)
                 .to_list()
@@ -935,7 +943,7 @@ class LanceDBVectorBackend:
                 for n, h in enumerate(near, start=1)
             ]
         depth = max(RRF_DEPTH, limit)
-        where = _where(manifest_ids, tag_filter)
+        where = search_filter(manifest_ids, tag_filter)
         with self.store.guard():
             table = await self.store.table(self.store.settings.space_table(space.id))
             if table is None:
@@ -952,7 +960,7 @@ class LanceDBVectorBackend:
             )
             words = await (
                 table.query()
-                .nearest_to_text(_match(query))
+                .nearest_to_text(words_match(query))
                 .where(where)
                 .select(["manifest_id", "chunk_id", "_score"])
                 .with_row_id()
@@ -976,7 +984,7 @@ class LanceDBVectorBackend:
         return hits[:limit]
 
 
-async def _held_in(store: LanceDBStore, name: str, library: str | None) -> list[HeldVersion]:
+async def held_in(store: LanceDBStore, name: str, library: str | None) -> list[HeldVersion]:
     """List the versions a table holds rows of.
 
     Args:
@@ -992,8 +1000,8 @@ async def _held_in(store: LanceDBStore, name: str, library: str | None) -> list[
         return []
     query = table.query().select(["manifest_id", "library"])
     if library is not None:
-        query = query.where(f"library = {_quoted(library)}")
-    return _held(await query.to_arrow())
+        query = query.where(f"library = {quoted(library)}")
+    return held_versions(await query.to_arrow())
 
 
 # ---------------------------------------------------------------- options
