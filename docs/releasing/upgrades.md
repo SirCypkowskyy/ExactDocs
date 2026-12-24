@@ -19,9 +19,9 @@
 
 ### The search index records its format
 
-The format is `retrieval_search_format`, `FORMAT` in `retrieval/adapters/driven/sqlite_fts.py`. A
-change to how index entries are made from chunks (tokenizer, `identifier_tokens`, what goes in
-which column) bumps `FORMAT`. Then:
+The format is `retrieval_search_format`, `FORMAT` in
+`retrieval/constants/_indexes/_sqlite.py`. A change to how index entries are made from chunks
+(tokenizer, `identifier_tokens`, what goes in which column) bumps `FORMAT`. Then:
 
 - the old index keeps answering as it was built;
 - the server logs a warning, and `/api/health` says `"reindex_required": true`;

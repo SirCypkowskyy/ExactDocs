@@ -10,7 +10,8 @@ import { forgetLibrary, refreshLibraries, removeLibrary } from "../api/settings"
 import { DANGER_LISTED } from "../constants";
 import { errorMessages } from "../messages/errors";
 import { pageMessages } from "../messages/page";
-import { explainRemove, isAlreadyGone, listed, type SettingsLibrary } from "../model/settings";
+import { explainRemove, isAlreadyGone } from "../model/explain";
+import { listed, type SettingsLibrary } from "../model/settings";
 import { SettingsSection } from "./settings-section";
 
 /** Removing the whole library: kept apart at the bottom, and behind its ID typed in full. */

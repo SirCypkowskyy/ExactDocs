@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -62,7 +63,8 @@ function mount(path: string, filtered: () => Response | Promise<Response>) {
       return json({});
     }),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false } });
   const router = createAppRouter(client, createMemoryHistory({ initialEntries: [path] }));
   render(
     <QueryClientProvider client={client}>

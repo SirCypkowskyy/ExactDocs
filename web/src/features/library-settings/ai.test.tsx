@@ -7,6 +7,7 @@ import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { LibrarySettingsPage } from "./index";
+import { explainRetrievalSave } from "./model/explain";
 import {
   bodyOf,
   ceilingHint,
@@ -18,7 +19,6 @@ import {
   rolesInUse,
   validateRetrieval,
 } from "./model/retrieval";
-import { explainRetrievalSave } from "./model/settings";
 
 const library = {
   id: "/acme/payments",

@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, RotateCcw, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { type FormEvent, type Ref, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { Button } from "@/shared/ui/button";
-import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { PathFields, TagRules } from "@/shared/ui/path-selection";
 import { LoadFailed } from "@/shared/ui/states/load-failed";
@@ -17,27 +16,28 @@ import {
 } from "../api/settings";
 import { pageMessages } from "../messages/page";
 import { pathsMessages } from "../messages/paths";
+import { explainSettings } from "../model/explain";
 import {
-  type Activity,
   draftOf,
   effectiveChange,
-  explainSettings,
-  type JobViews,
-  type Problem,
-  type ReprocessJob,
-  reprocessWarning,
-  type SavedSettings,
   type SelectionDraft,
-  type SettingsChange,
-  type SettingsLibrary,
   savedHeadline,
   saveHint,
   selectionChange,
   unhealedJob,
   validateSelection,
+} from "../model/selection";
+import type {
+  Activity,
+  JobViews,
+  Problem,
+  SavedSettings,
+  SettingsLibrary,
 } from "../model/settings";
 import { AccessGate } from "./access/access-gate";
 import { useReportDirty } from "./dirty";
+import { RunAgain, SavedStatus } from "./paths/last-run";
+import { ReprocessConfirm } from "./paths/reprocess-confirm";
 import { SettingsSection } from "./settings-section";
 
 interface Props {
@@ -48,36 +48,6 @@ interface Props {
   Preview: JobViews["Preview"];
   activity: Activity;
   onStart: () => void;
-}
-
-interface ConfirmProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  change: SettingsChange;
-  /** The newest re-processing failed: this one runs in full. */
-  afterFailure: boolean;
-  refs: readonly string[];
-  pending: boolean;
-  onConfirm: () => void;
-  onCloseAutoFocus: (event: Event) => void;
-}
-
-/** The warning saving waits for: every version is re-processed. It cannot close mid-request. */
-function ReprocessConfirm({ change, afterFailure, refs, ...p }: ConfirmProps) {
-  const language = useLanguage();
-  const words = reprocessWarning(change, refs, afterFailure, language);
-  return (
-    <ConfirmDialog
-      {...p}
-      tone="default"
-      icon={<RefreshCw aria-hidden="true" data-icon-motion="refresh" />}
-      title={words.title}
-      description={<span className="text-foreground [overflow-wrap:anywhere]">{words.what}</span>}
-      confirmLabel={words.confirm}
-    >
-      <p className="mt-1.5">{words.safe}</p>
-    </ConfirmDialog>
-  );
 }
 
 interface SaveRowProps {
@@ -106,76 +76,6 @@ function SaveRow({ ref, blocked, busy, hint }: SaveRowProps) {
       <p id="paths-save-hint" className="text-body text-muted-foreground">
         {hint}
       </p>
-    </div>
-  );
-}
-
-/** What saving did, and the job re-processing every version as it runs. Focus lands here after. */
-function SavedStatus({
-  saved,
-  Line,
-}: {
-  saved: SavedSettings | undefined;
-  Line: JobViews["Line"];
-}) {
-  const language = useLanguage();
-  const t = pathsMessages[language];
-  return (
-    <div
-      id="paths-status"
-      tabIndex={-1}
-      className={saved ? "mt-5 rounded outline-none" : "outline-none"}
-    >
-      <p role="status" className={saved ? "font-medium" : undefined}>
-        {saved && <span className="fade-in">{savedHeadline(saved, language)}</span>}
-      </p>
-      {saved?.job_id && (
-        <div className="fade-in mt-2 max-w-sm">
-          <Line jobId={saved.job_id} label={t.everyVersion} />
-          <p className="mt-1 text-body text-muted-foreground [overflow-wrap:anywhere]">
-            {saved.versions.join(", ")}
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-interface RunAgainProps {
-  job: ReprocessJob;
-  Line: JobViews["Line"];
-  lineShown: boolean;
-  pending: boolean;
-  onRun: () => void;
-}
-
-/** The newest re-processing failed: its line, and a way to run it again with what is stored. */
-function RunAgain({ job, Line, lineShown, pending, onRun }: RunAgainProps) {
-  const t = useMessages(pathsMessages);
-  const kind = job.kind === "retag" || job.kind === "rechunk" ? job.kind : "reprocess";
-  return (
-    <div className="fade-in mt-5 max-w-sm">
-      {!lineShown && (
-        <>
-          <p className="font-medium">{t.lastFailed[kind]}</p>
-          <div className="mt-2">
-            <Line jobId={job.id} label={t.everyVersion} />
-          </div>
-        </>
-      )}
-      <Button
-        type="button"
-        pending={pending}
-        onClick={() => {
-          if (!pending) onRun();
-        }}
-        variant="outline"
-        className="mt-3 min-w-32"
-      >
-        <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-        {t.runAgain}
-        <span className="sr-only">{t.runAgainWhat[kind]}</span>
-      </Button>
     </div>
   );
 }

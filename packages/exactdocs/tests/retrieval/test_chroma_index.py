@@ -11,15 +11,18 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import]
 import sys
 import textwrap
 import threading
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator, Awaitable, Callable, Generator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 
 import chromadb
 import pytest
 from chromadb.api.client import Client
+from chromadb.errors import NotFoundError
 
 import integration
 from chroma_server import chroma_vectors, place
@@ -27,11 +30,14 @@ from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.chroma_index import (
     ChromaVectorBackend,
+    _collections,
+    _vectors,
     close_client,
     record_metadata,
     search_filter,
     vector_backend,
 )
+from exactdocs.retrieval.constants._vector_databases import CHROMA_DIMENSIONS_KEY
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -398,6 +404,93 @@ async def test_a_collection_dropped_behind_its_back_is_made_again(
     ]
 
 
+@dataclass(frozen=True)
+class GoneCollection:
+    """A collection that was dropped after the client found it: every call answers "not found"."""
+
+    name: str
+    metadata: dict[str, object] = field(default_factory=lambda: {CHROMA_DIMENSIONS_KEY: 3})
+    configuration_json: dict[str, object] = field(default_factory=dict)
+
+    def gone(self, **_: object) -> None:
+        message = f"Collection [{self.name}] does not exist."
+        raise NotFoundError(message)
+
+    upsert = delete = get = query = gone
+
+
+class GoneClient:
+    """A Chroma client that finds and makes only collections that are gone."""
+
+    def __init__(self) -> None:
+        self.found: list[str] = []
+        self.made: list[str] = []
+
+    def get_max_batch_size(self) -> int:
+        return 100
+
+    def get_collection(self, name: str, **_: object) -> GoneCollection:
+        self.found.append(name)
+        return GoneCollection(name)
+
+    def get_or_create_collection(self, name: str, **_: object) -> GoneCollection:
+        self.made.append(name)
+        return GoneCollection(name)
+
+    def list_collections(self, limit: int, offset: int) -> list[GoneCollection]:
+        return [GoneCollection("docs_space1")][offset : offset + limit]
+
+    def delete_collection(self, name: str) -> None:
+        GoneCollection(name).gone()
+
+    def close(self) -> None: ...
+
+
+@pytest.fixture
+async def gone() -> tuple[ChromaVectorBackend, GoneClient]:
+    client = GoneClient()
+    backend = ChromaVectorBackend(connect=lambda: cast("Client", client), collection="docs")
+    await backend.open()
+    return backend, client
+
+
+@pytest.mark.parametrize(
+    ("call", "answer"),
+    [
+        (lambda b: b.held(EmbeddingSpaceId(1), None), []),
+        (lambda b: b.nearest(space(), ["m1"], [1, 0, 0], TagFilter(), 5), []),
+        (lambda b: b.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")]), None),
+        (lambda b: b.delete(["m1"]), None),
+    ],
+    ids=["held", "nearest", "remove", "delete"],
+)
+async def test_a_call_to_a_gone_collection_forgets_it(
+    gone: tuple[ChromaVectorBackend, GoneClient],
+    call: Callable[[ChromaVectorBackend], Awaitable[object]],
+    answer: object,
+) -> None:
+    backend, client = gone
+    for _ in range(2):
+        assert await call(backend) == answer
+    assert client.found == ["docs_space1"] * 2  # looked up again: the first was forgotten
+
+
+async def test_a_gone_space_is_dropped_without_an_error(
+    gone: tuple[ChromaVectorBackend, GoneClient],
+) -> None:
+    await gone[0].drop_space(EmbeddingSpaceId(1))
+
+
+async def test_a_collection_that_disappears_twice_stops_the_write(
+    gone: tuple[ChromaVectorBackend, GoneClient],
+) -> None:
+    backend, client = gone
+    v1 = manifest("m1")
+    with pytest.raises(IndexBackendUnavailableError, match="disappeared while written"):
+        await backend.put(space(), v1, [entry(v1, "a", (1.0, 0.0, 0.0))])
+    assert client.made == ["docs_space1"] * 2  # made again, once
+
+
 async def test_another_instances_collection_is_never_written_to(
     fresh: tuple[ChromaVectorBackend, dict],
 ) -> None:
@@ -459,7 +552,8 @@ async def test_held_reads_every_page(
     fresh: tuple[ChromaVectorBackend, dict], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     backend, _ = fresh
-    monkeypatch.setattr("exactdocs.retrieval.adapters.driven.chroma_index.CHROMA_READ_PAGE", 2)
+    for reader in (_collections, _vectors):
+        monkeypatch.setattr(reader, "CHROMA_READ_PAGE", 2)
     s, v1, v2 = space(), manifest("m1"), manifest("m2", ref="v2")
     await backend.put(s, v1, [entry(v1, c, (1.0, 0.0, 0.0)) for c in "abc"])
     await backend.put(s, v2, [entry(v2, c, (0.0, 1.0, 0.0)) for c in "ab"])

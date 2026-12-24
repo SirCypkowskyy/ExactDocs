@@ -147,9 +147,9 @@ from the database (*Drift* and *Rebuild* below):
 
 ### Adapters
 
-Each adapter is a module in `retrieval/adapters/driven/`.
+Each adapter is a module or a package in `retrieval/adapters/driven/`.
 
-??? info "`memory`: `memory_index.py`"
+??? info "`memory`: the `memory_index` package"
 
     In process, tests only.
 
@@ -165,7 +165,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - No emulator: CI runs it on an in-process fake of the REST API, a manual workflow on a real
       service ([Configuration](../configuration/index-backends/azure-search.md)).
 
-??? info "`chroma`: `chroma_index.py`"
+??? info "`chroma`: the `chroma_index` package"
 
     - A collection per space (cosine, no embedding function: ExactDocs passes its vectors).
     - Scalar metadata `manifest_id` / `library` / one `tag:<tag>` key per tag, filtered in Chroma
@@ -173,7 +173,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - The HTTP client (a server, Chroma Cloud) or the embedded persistent client, synchronous, in
       worker threads ([Configuration](../configuration/index-backends/chroma.md)).
 
-??? info "`duckdb`: `duckdb_index.py`"
+??? info "`duckdb`: the `duckdb_index` package"
 
     - One embedded database file (#357).
     - BM25 from the `fts` extension, loaded from the installed `duckdb-extension-fts` wheel, never
@@ -248,7 +248,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
 
 ## Adding a backend
 
-1. One adapter module in `retrieval/adapters/driven/` (the reference is `memory_index.py`; it holds
+1. One adapter in `retrieval/adapters/driven/` (the reference is the `memory_index` package; it holds
    nothing across a restart and is for tests).
 2. Its extra in `packages/exactdocs/pyproject.toml`.
 3. One `IndexBackendKind` in `INDEX_BACKENDS` (`bootstrap/indexes/constants.py`: name, module, the factory

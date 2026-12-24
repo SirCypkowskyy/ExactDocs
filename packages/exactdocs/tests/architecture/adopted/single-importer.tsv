@@ -126,8 +126,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	si
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	stopping_errors	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	single-importer	guidance_capabilities	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	single-importer	guidance_workspace	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	single-importer	fts_match	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	single-importer	fts_row	1
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	single-importer	convex_fusion	1
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	single-importer	convex_fusion_across_manifests	1
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_terms.py	single-importer	phrase_runs	1
