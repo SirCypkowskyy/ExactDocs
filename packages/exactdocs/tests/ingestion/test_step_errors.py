@@ -28,6 +28,7 @@ import exactdocs_kernel
 from exactdocs.ingestion.errors import (
     InvalidRepositoryUrlError,
     RepositoryTooLargeError,
+    RepositoryUnreachableError,
     TreeTooLargeError,
     UrlProblem,
 )
@@ -295,3 +296,18 @@ def test_a_jobs_12_error_still_decodes_with_its_attributes() -> None:
     assert isinstance(error, InvalidRepositoryUrlError)
     assert error.problem is UrlProblem.EMPTY
     assert error.args == ("not a usable git URL: it is empty",)
+
+
+def test_a_git_error_stored_under_the_old_module_path_still_decodes() -> None:
+    # Protocol 4 from 33ea9e15, when ``git_cli`` was one module and the class had an underscore.
+    payload = (
+        b"\x80\x04\x95\xbc\x00\x00\x00\x00\x00\x00\x00\x8c\x17exactdocs_kernel.errors"
+        b"\x94\x8c\x08_rebuild\x94\x93\x94\x8c+exactdocs.ingestion.adapters.driven.git_cli"
+        b"\x94\x8c\x12_OutputTooBigError\x94\x93\x94\x8cF"
+        b"the repository is unreachable: the repository advertises too many refs"
+        b"\x94\x85\x94\x86\x94R\x94."
+    )
+    error = pickle.loads(payload)  # ruff: ignore[suspicious-pickle-usage]  # literal above
+    assert isinstance(error, RepositoryUnreachableError)
+    assert type(error) in ERRORS
+    assert error.args == ("the repository is unreachable: the repository advertises too many refs",)
