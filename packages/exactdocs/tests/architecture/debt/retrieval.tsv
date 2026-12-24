@@ -1,5 +1,5 @@
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	5
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	15
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	13
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
@@ -142,54 +142,8 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_store.
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_store.py	class-helper	ledger_key	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/http_reranker.py	class-helper	_scores	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/http_reranker.py	extra-class	HttpReranker	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_batches	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_held	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_held_in	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_listed	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_match	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_quoted	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_rows	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_schema	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_seconds	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_storage_options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_store	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_switch	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_where	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_words_index	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	lancedb_settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	search_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBSearchBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBStore	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	module-size	lines	870
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_match	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_row	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_as_float	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_blob	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_decoded	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_engine	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_fetched	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_file_engine	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_fts_row	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_held	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_marks	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_number	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_tag_condition	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_text	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_token	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_value	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	search_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	LibsqlSearchBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	LibsqlVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_Cursor	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_Engine	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_FileEngine	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_HttpEngine	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_Options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	module-size	lines	909
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index/_rows.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_row	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index/_search.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_match	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_embeddings.py	extra-class	LocalEmbeddings	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_loaded.py	extra-class	CrossEncoderModel	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_loaded.py	extra-class	LocalEmbedder	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py

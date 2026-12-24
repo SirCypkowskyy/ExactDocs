@@ -56,7 +56,7 @@ none of these constants.
    `constants/` that defines the name (`constants/_queries.py`, or `constants/_indexes/` for one
    of retrieval's backends). That is how private names were already imported. Where the facade
    already holds a name, a module may read it there when that keeps its import block from
-   growing: retrieval's `libsql_index.py` reads the four FTS5 names from the facade on one line.
+   growing: retrieval's `libsql_index/_search.py` reads the four FTS5 names from the facade on one line.
 3. A module over the size limit that would grow if its import were split by topic module keeps
    its import from the facade, and the facade keeps the names it reads. A module with a
    `module-size` row cannot grow. The modules this rule was written for are split:

@@ -188,14 +188,14 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
     See [Elasticsearch and OpenSearch](#elasticsearch-and-opensearch) below and
     [Configuration](../configuration/index-backends/elasticsearch.md).
 
-??? info "`lancedb`: `lancedb_index.py`"
+??? info "`lancedb`: the `lancedb_index` package"
 
     - Embedded, a directory or an object-store URI.
     - A table for search and one per space, filtered on `manifest_id` before ranking.
     - Writers on a local directory take turns on a `flock`; an object store needs
       `single_writer = true` ([Configuration](../configuration/index-backends/lancedb.md)).
 
-??? info "`libsql`: `libsql_index.py`"
+??? info "`libsql`: the `libsql_index` package"
 
     - FTS5 with SQLite's columns and `bm25()` weights.
     - A table per space with an `F32_BLOB` column and a `libsql_vector_idx` index read by
