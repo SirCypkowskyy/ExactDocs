@@ -45,7 +45,8 @@ from exactdocs.bootstrap.storage.constants import MOVE_TARGET_PREFIXES
 from exactdocs.bootstrap.storage.database import schema_head
 from exactdocs.bootstrap.storage.instance_lock import instance_exclusively, instance_lock_path
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
-from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex, pack, unpack
+from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex, unpack
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._rows import pack
 from exactdocs.retrieval.models import (
     Chunk,
     ChunkId,

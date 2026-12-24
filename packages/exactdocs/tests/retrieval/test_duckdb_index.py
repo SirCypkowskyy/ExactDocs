@@ -19,12 +19,13 @@ import duckdb
 import pytest
 
 from exactdocs.bootstrap.indexes.constants import INDEX_BACKENDS
-from exactdocs.retrieval.adapters.driven import duckdb_index
 from exactdocs.retrieval.adapters.driven.duckdb_index import (
     DuckDBSearchBackend,
+    _database,
     search_backend,
     vector_backend,
 )
+from exactdocs.retrieval.adapters.driven.duckdb_index._extension import fts_extension
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -156,11 +157,11 @@ async def test_fts_is_loaded_from_the_installed_wheel_and_nothing_installs_itsel
 async def test_a_tampered_extension_is_refused(path: Path, tmp_path: Path, monkeypatch) -> None:
     version = duckdb_version()
     tampered = tmp_path / "fts.duckdb_extension"
-    shutil.copy(duckdb_index.fts_extension(version), tampered)
+    shutil.copy(fts_extension(version), tampered)
     data = bytearray(tampered.read_bytes())
     data[len(data) // 2] ^= 0xFF
     tampered.write_bytes(bytes(data))
-    monkeypatch.setattr(duckdb_index, "fts_extension", lambda _: tampered)
+    monkeypatch.setattr(_database, "fts_extension", lambda _: tampered)
     backend = search_backend({"path": str(path)})
 
     with pytest.raises(IndexBackendUnavailableError, match="fts extension did not load"):
@@ -175,7 +176,7 @@ async def test_a_missing_extension_stops_the_start_instead_of_a_download(
         message = f"duckdb-extension-fts has no fts extension for DuckDB {version}"
         raise FileNotFoundError(message)
 
-    monkeypatch.setattr(duckdb_index, "fts_extension", missing)
+    monkeypatch.setattr(_database, "fts_extension", missing)
     backend = search_backend({"path": str(path)})
 
     with pytest.raises(IndexBackendUnavailableError, match=r"exactdocs\[duckdb\]"):
@@ -185,7 +186,7 @@ async def test_a_missing_extension_stops_the_start_instead_of_a_download(
 
 def test_the_wheel_has_the_extension_of_the_installed_duckdb() -> None:
     version = duckdb_version()
-    assert duckdb_index.fts_extension(version).is_file()
+    assert fts_extension(version).is_file()
 
 
 # ---------------------------------------------------------------- one writer process

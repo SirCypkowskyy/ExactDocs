@@ -1,6 +1,6 @@
-import importlib
+"""The vector index: the spaces, their vectors and the search."""
+
 import json
-import sqlite3
 import struct
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -8,11 +8,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import batched
 
-import aiosqlite
 from sqlalchemy import bindparam, insert, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._extension import (
+    load_extension,
+    sqlite_vec_path,
+)
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._rows import pack
 from exactdocs.retrieval.adapters.driven.vector_tables import (
     chunk_ids,
     iso,
@@ -39,7 +43,6 @@ from exactdocs.retrieval.constants._indexes._vectors import (
     _VECTOR_PENDING_ARTICLES,
     _VECTOR_READ,
     _VECTOR_UPSERT,
-    SQLITE_VEC_MODULE,
     VECTOR_BATCH,
     VECTOR_MMAP_BYTES,
 )
@@ -63,54 +66,6 @@ from exactdocs.retrieval.models import (
     VectorHit,
     checked_vector,
 )
-
-__all__ = [
-    "SqliteVectorIndex",
-    "unpack",
-]
-
-# The tables (`vector_tables.py`) are plain SQLite: each vector is a little-endian float32 BLOB,
-# the format sqlite-vec reads, so storing, backing up and restoring them needs no extension; only
-# the distance function in `nearest` does.
-
-
-def pack(vector: Sequence[float]) -> bytes:
-    """Encode a vector as sqlite-vec reads a BLOB: little-endian float32.
-
-    Args:
-        vector: The checked values.
-
-    Returns:
-        The BLOB.
-    """
-    return struct.pack(f"<{len(vector)}f", *vector)
-
-
-def unpack(blob: bytes) -> tuple[float, ...]:
-    """Decode a stored vector BLOB: what ``pack`` wrote (a move to PostgreSQL reads it, #698).
-
-    Args:
-        blob: Little-endian float32 values.
-
-    Returns:
-        The values, each exactly the float32 that was stored.
-
-    Raises:
-        ValueError: The BLOB's length is not a whole number of float32 values.
-    """
-    if len(blob) % 4:
-        message = f"a stored vector of {len(blob)} bytes is not float32 values"
-        raise ValueError(message)
-    return struct.unpack(f"<{len(blob) // 4}f", blob)
-
-
-def sqlite_vec_path() -> str:
-    """Find sqlite-vec's loadable extension, importing its package (``[ai]`` extra) only now.
-
-    Returns:
-        The path ``load_extension`` takes.
-    """
-    return importlib.import_module(SQLITE_VEC_MODULE).loadable_path()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -571,27 +526,3 @@ class SqliteVectorIndex:
         if space_id not in known:
             known[space_id] = (await self._live(connection, space_id)).spec.dimensions
         return known[space_id]
-
-
-async def load_extension(driver: aiosqlite.Connection | None, path: str) -> None:
-    """Load an extension into an aiosqlite connection, allowing it only for this call.
-
-    Args:
-        driver: The aiosqlite connection under SQLAlchemy's adapter.
-        path: The extension's path.
-
-    Raises:
-        VectorStoreUnavailableError: This Python cannot load extensions, or this one.
-    """
-    if driver is None:
-        raise VectorStoreUnavailableError
-    try:
-        await driver.enable_load_extension(value=True)
-    except (AttributeError, sqlite3.Error) as exc:  # built without loadable extensions
-        raise VectorStoreUnavailableError from exc
-    try:
-        await driver.load_extension(path)
-    except sqlite3.Error as exc:
-        raise VectorStoreUnavailableError from exc
-    finally:
-        await driver.enable_load_extension(value=False)
