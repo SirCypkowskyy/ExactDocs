@@ -16,6 +16,10 @@ MAX_INCLUDES: Final[int] = 64
 root's ``conf.py`` counted; more are left out with a problem."""
 MAX_INCLUDE_DEPTH: Final[int] = 8
 """How deep ``include`` directives may nest (a file included by an included file is depth 2)."""
+_MAX_PARAMETER_REFERENCES: Final[int] = 100_000
+"""How many references to files of declarations (``%name;``) the DOCTYPEs of one version's DocBook
+files may have followed; each such file is read once, and all of them count as one article's
+includes."""
 _MAX_FRAGMENT_DEPTH: Final[int] = 8
 """How deep the content of unknown directives is parsed again inside each other."""
 _MAX_REPEATED: Final[int] = 2 * 2**20

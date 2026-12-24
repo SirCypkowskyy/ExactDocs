@@ -8,8 +8,8 @@ command), laid out like PostgreSQL's `doc/src/sgml` (#753). The content is origi
 | Need | Where |
 |---|---|
 | the book: a DOCTYPE with internal entities, parameter entities and `SYSTEM` file entities | `doc/src/sgml/acme.sgml` |
-| a file of entity declarations only (skipped: no root element) | `doc/src/sgml/filelist.sgml` |
-| a chapter without a DOCTYPE: `sect1`/`sect2`, `programlisting`, inline names, a `note`, a `table`, an `xref` in the file and one to another file, HTML character entities, an undefined entity | `doc/src/sgml/rowsecurity.sgml` |
-| a reference page: `refnamediv`, `refsynopsisdiv` with a `synopsis`, `refsect1`, a `variablelist` | `doc/src/sgml/ref/create_rule.sgml` |
+| files of entity declarations only, read through the book's parameter entities (skipped as articles: no root element) | `doc/src/sgml/filelist.sgml`, `doc/src/sgml/version.sgml` |
+| a chapter without a DOCTYPE: `sect1`/`sect2`, `programlisting`, inline names, a `note`, a `table`, an `xref` in the file, ones to another file and one to an id no file has, HTML character entities, entities the book declares, an undefined entity | `doc/src/sgml/rowsecurity.sgml` |
+| a reference page: `refnamediv`, `refsynopsisdiv` with a `synopsis`, `refsect1`, a `variablelist` whose entry has an `xreflabel`, an `xref` to a chapter's section | `doc/src/sgml/ref/create_rule.sgml` |
 | DocBook 5 with a namespace, taken only when a path names `.xml` | `doc/xml/guide.xml` |
 | an `.xml` file that is no DocBook (skipped with its root element) | `doc/xml/pom.xml` |

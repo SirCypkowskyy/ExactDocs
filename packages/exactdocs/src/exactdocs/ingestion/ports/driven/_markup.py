@@ -1,5 +1,6 @@
 """What reads the markups of a repository's files: other markups as Markdown, the root README."""
 
+from collections.abc import Iterable
 from typing import Protocol
 
 from exactdocs.ingestion.models import Conversion, IncludeRefused, ReadmeSummary
@@ -48,6 +49,34 @@ class MarkupConverter(Protocol):
 
         Returns:
             The Markdown body and the problems, or why the file is not in this markup (skipped).
+        """
+        ...
+
+
+class MarkupIndexer(Protocol):
+    """Reads a version's articles in a markup whose files refer to each other (DocBook).
+
+    What an article takes from another file is then in ``ConvertedArticle.used``.
+    """
+
+    @property
+    def suffixes(self) -> tuple[str, ...]:
+        """The file suffixes (lowercase) of the articles it reads."""
+        ...
+
+    def index(self, sources: Iterable[tuple[str, str]], files: IncludedFiles) -> MarkupConverter:
+        """Read a version's articles, then give the converter that knows them all.
+
+        Never raises for what a file holds. CPU-bound and synchronous, like ``convert``. The same
+        sources give the same converter, so a resumed import may build it again.
+
+        Args:
+            sources: Each article's path and text, in a fixed order; reads the files again each
+                time it is iterated, so an indexer keeps no text it does not need.
+            files: Reads the other files their declarations name, for the whole version.
+
+        Returns:
+            The converter of this version's articles.
         """
         ...
 

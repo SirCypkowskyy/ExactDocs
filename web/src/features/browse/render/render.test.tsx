@@ -263,6 +263,11 @@ describe("relative links (table)", () => {
     ["docs/a/b.md", "./c.mdx", { kind: "doc", path: "docs/a/c.mdx", hash: "" }],
     // A converted reStructuredText article links to the .rst files it names (:doc:).
     ["doc/a/b.rst", "../install.rst", { kind: "doc", path: "doc/install.rst", hash: "" }],
+    // A converted DocBook article links to the sections of the others (#863).
+    ["doc/a.sgml", "ref/b.sgml#c-d", { kind: "doc", path: "doc/ref/b.sgml", hash: "#c-d" }],
+    ["doc/a.xml", "b.xml#c", { kind: "doc", path: "doc/b.xml", hash: "#c" }],
+    ["doc/a.adoc", "b.adoc", { kind: "doc", path: "doc/b.adoc", hash: "" }],
+    ["README.md", "pom.xml", { kind: "file", path: "pom.xml" }],
     ["docs/a/b.md", "/README.md#top", { kind: "doc", path: "README.md", hash: "#top" }],
     ["docs/a/b.md", "c%20d.md", { kind: "doc", path: "docs/a/c d.md", hash: "" }],
     ["docs/a/b.md", "../x.png", { kind: "file", path: "docs/x.png" }],

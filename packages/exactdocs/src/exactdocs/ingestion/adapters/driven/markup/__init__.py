@@ -5,7 +5,7 @@ one-line problem text, so they live together and import each other's helpers as 
 """
 
 from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
-from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter
+from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookIndexer
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 
-__all__ = ["AsciiDocConverter", "DocBookConverter", "RestructuredTextConverter"]
+__all__ = ["AsciiDocConverter", "DocBookIndexer", "RestructuredTextConverter"]

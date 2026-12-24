@@ -58,7 +58,9 @@ SELECT * FROM accounts WHERE owner = current_user &amp;&amp; balance &gt; 0;
    </table>
 
    <para>
-    Version &acmeversion; added the <literal>audit</literal> mode.
+    Version &acmeversion; of &productname; added the <literal>audit</literal> mode.
+    It is not in the &nowhere; edition, and <xref linkend="guard-sets"/> do not
+    use it. A guard needs a <xref linkend="sql-createrule-condition"/>.
    </para>
   </sect2>
  </sect1>

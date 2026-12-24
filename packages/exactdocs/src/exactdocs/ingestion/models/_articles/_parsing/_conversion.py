@@ -41,6 +41,8 @@ class ConvertedArticle:
     """The Markdown the chunker cuts and the reader shows."""
     problems: tuple[str, ...] = ()
     """What was not converted (unknown directives and roles, unread includes); imported anyway."""
+    used: tuple[str, ...] = ()
+    """What its text took from other files through the version's index (``MarkupIndexer``)."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -77,24 +79,32 @@ def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
     )
 
 
-def converted_key(path: str, source: str, read: Sequence[tuple[str, str]], converter: str) -> str:
+def converted_key(
+    path: str,
+    source: str,
+    read: Sequence[tuple[str, str]],
+    converter: str,
+    used: Sequence[str] = (),
+) -> str:
     """Key a converted article by everything its Markdown depends on, as a blob SHA would.
 
     A converted article's text depends on its path (relative links) and on every file
     its includes read, not only on its own bytes, and must never share a key with a Markdown
-    file of the same bytes: chunk sets and stored contents are found by this key.
+    file of the same bytes: chunk sets and stored contents are found by this key. Of a version's
+    index only what the article took counts, so a change elsewhere leaves the other keys alone.
 
     Args:
         path: The article's repository path.
         source: Its text.
         read: ``(path, text)`` of every file the conversion read, in order.
         converter: The converter's version (``MarkupConverter.version``).
+        used: What it took from other files (``ConvertedArticle.used``).
 
     Returns:
         A 64-character hex SHA-256, shaped like a SHA-256 git object ID.
     """
     digest = hashlib.sha256(b"exactdocs restructuredtext\0")
-    for part in (converter, path, source, *(f"{p}\0{t}" for p, t in read)):
+    for part in (converter, path, source, *(f"{p}\0{t}" for p, t in read), *used):
         digest.update(part.encode(errors="surrogatepass"))
         digest.update(b"\0")
     return digest.hexdigest()

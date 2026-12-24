@@ -4,7 +4,7 @@ import asyncio
 import codecs
 import errno
 import os
-from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -16,7 +16,7 @@ import pytest
 from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
-from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter
+from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter, DocBookIndexer
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCheckpoints,
@@ -82,8 +82,10 @@ from exactdocs.ingestion.models import (
 )
 from exactdocs.ingestion.ports import (
     GuidancePolicy,
+    IncludedFiles,
     LibraryLogos,
     MarkupConverter,
+    MarkupIndexer,
     ReadmeParser,
     RenameSource,
     RepositoryFiles,
@@ -435,6 +437,7 @@ def build_world(
     guidance: GuidancePolicy | None = None,
     reader: RepositoryFiles | None = None,
     converters: Sequence[MarkupConverter] = (),
+    indexers: Sequence[MarkupIndexer] = (),
     readme: ReadmeParser = PARSER,
     logos: LibraryLogos | None = None,
 ) -> World:
@@ -462,7 +465,7 @@ def build_world(
         imported_tags=NoStoredTags(),
         copier=NoCopier(),
         extras=ImportExtras(files=reader, guidance=guidance, logos=logos),
-        markup=MarkupReaders(converters=converters, readme=readme),
+        markup=MarkupReaders(converters=converters, indexers=indexers, readme=readme),
     )
     run = handlers[kind]
     return World(run, gateway, catalog, chunks, chunker, Progress())  # ty: ignore[invalid-argument-type]
@@ -2509,7 +2512,7 @@ async def test_docbook_is_imported_and_a_file_that_is_no_docbook_is_skipped_with
         tmp_path,
         files,
         selection=PathSelection.of(["doc/**", "doc/*.xml"]),
-        converters=(DocBookConverter(),),
+        indexers=(DocBookIndexer(),),
     )
 
     await world.run(make_job(), world.progress)
@@ -2526,6 +2529,101 @@ async def test_docbook_is_imported_and_a_file_that_is_no_docbook_is_skipped_with
         ("doc/filelist.sgml", ProblemCode.UNPARSABLE, "not DocBook: no root element"),
         ("doc/pom.xml", ProblemCode.UNPARSABLE, "not DocBook: root element <project>"),
     ]
+
+
+DOCBOOK = {
+    "docs/a.sgml": b'<chapter><title>A</title><para>&v; <xref linkend="z"/></para></chapter>',
+    "docs/b.sgml": b"<chapter><title>B</title><para>alone</para></chapter>",
+    "docs/book.sgml": b"<!DOCTYPE book [<!ENTITY % v SYSTEM 'v.ent'> %v;]>"
+    b"<book><title>K</title></book>",
+    "docs/v.ent": b'<!ENTITY v "18">',
+    "docs/z.sgml": b'<chapter id="z"><title>Zed</title></chapter>',
+}
+"""Four DocBook files, a.sgml taking from two others, and a file of declarations."""
+
+
+class CountingIndexer(DocBookIndexer):
+    """The real indexer, counting how often it runs and listing the articles it is given."""
+
+    def __init__(self) -> None:
+        self.indexed: list[list[str]] = []
+
+    def index(self, sources: Iterable[tuple[str, str]], files: IncludedFiles) -> DocBookConverter:
+        self.indexed.append([path for path, _ in sources])
+        return super().index(sources, files)
+
+
+async def test_docbook_files_take_from_files_of_other_batches_through_one_index(
+    tmp_path: Path,
+) -> None:
+    indexer = CountingIndexer()
+    world = build_world(tmp_path, DOCBOOK, indexers=(indexer,))
+    world.run = replace(world.run, batch_files=1)
+
+    await world.run(make_job(), world.progress)
+
+    articles = {a.path: a.content for a in world.catalog.stored[0].articles}
+    assert articles["docs/a.sgml"] == "# A\n\n18 [Zed](z.sgml#zed)\n"
+    assert indexer.indexed == [["docs/a.sgml", "docs/b.sgml", "docs/book.sgml", "docs/z.sgml"]]
+    assert world.progress.problems == []
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new"), [("docs/z.sgml", b"Zed", b"New"), ("docs/v.ent", b"18", b"19")]
+)
+async def test_a_change_in_one_docbook_file_cuts_again_only_what_uses_it(
+    tmp_path: Path, path: str, old: bytes, new: bytes
+) -> None:
+    (tmp_path / "1").mkdir()
+    (tmp_path / "2").mkdir()
+    first = build_world(tmp_path / "1", DOCBOOK, indexers=(DocBookIndexer(),))
+    await first.run(make_job(), first.progress)
+    changed = {**DOCBOOK, path: DOCBOOK[path].replace(old, new)}
+    second = build_world(tmp_path / "2", changed, indexers=(DocBookIndexer(),))
+    second.chunks.known_sets = {
+        a.blob_sha: tuple(a.chunks) for a in first.catalog.stored[0].articles
+    }
+
+    await second.run(make_job(), second.progress)
+
+    assert set(second.chunker.chunked) == {"docs/a.sgml", path} - {"docs/v.ent"}
+    articles = {a.path: a.content for a in second.catalog.stored[0].articles}
+    assert new.decode() in articles["docs/a.sgml"]
+
+
+async def test_the_docbook_index_reads_only_what_the_import_may_read(tmp_path: Path) -> None:
+    indexer = CountingIndexer()
+    world = build_world(tmp_path, DOCBOOK, indexers=(indexer,))
+    world.gateway.left = ("docs/z.sgml",)  # another file's text is on the disk under this name
+
+    await world.run(make_job(), world.progress)
+
+    articles = {a.path: a.content for a in world.catalog.stored[0].articles}
+    assert articles["docs/a.sgml"] == "# A\n\n18 z\n"
+    assert indexer.indexed == [["docs/a.sgml", "docs/b.sgml", "docs/book.sgml"]]
+
+
+async def test_an_import_without_docbook_indexes_nothing(tmp_path: Path) -> None:
+    indexer = CountingIndexer()
+    world = build_world(tmp_path, {"docs/a.md": b"# A\n"}, indexers=(indexer,))
+
+    await world.run(make_job(), world.progress)
+
+    assert indexer.indexed == []
+
+
+async def test_docbook_files_over_the_import_byte_budget_fail_it_while_they_are_indexed(
+    tmp_path: Path,
+) -> None:
+    indexer = CountingIndexer()
+    world = build_world(tmp_path, DOCBOOK, max_import_bytes=150, indexers=(indexer,))
+    world.run = replace(world.run, batch_files=1)
+
+    with pytest.raises(ImportTooLargeError):
+        await world.run(make_job(), world.progress)
+
+    assert indexer.indexed == []
+    assert world.catalog.stored == []
 
 
 async def test_without_a_docbook_converter_docbook_is_skipped_with_a_reason(

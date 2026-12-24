@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from xml.etree.ElementTree import Element  # ruff: ignore[suspicious-xml-etree-import] - a type
 
+from exactdocs.ingestion.adapters.driven.markup.docbook._index._lookup import Lookup
 from exactdocs.ingestion.constants._markup import _MAX_EXPANDED
 
 
@@ -22,6 +23,8 @@ class Context:
     """What was not converted, in words for users."""
     blocks: dict[Element, bool] = field(default_factory=dict)
     """Whether each element looked at so far is a block of its own (see ``is_block``)."""
+    lookup: Lookup = field(default_factory=Lookup)
+    """Finds the elements of other files; finds none until the file's own headings are known."""
     budget: int = _MAX_EXPANDED
     """Characters that entities and cross reference titles may still add: one budget for both,
     so text written more than once cannot multiply the article."""

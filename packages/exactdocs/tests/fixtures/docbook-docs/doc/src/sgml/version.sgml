@@ -1,0 +1,4 @@
+<!-- doc/src/sgml/version.sgml -->
+
+<!ENTITY acmeversion "18.1">
+<!ENTITY acmemajor "18">
