@@ -10,17 +10,28 @@ semantic configuration made or added, the request shape, a ranker over capacity)
 of credentials, the key never shown.
 """
 
+import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from azure.core.credentials import AccessToken
 from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
 
-from azure_search_fake import API_KEY, ENDPOINT, TOKEN, FakeSearchService, documents_of
+from azure_search_fake import (
+    API_KEY,
+    ENDPOINT,
+    TOKEN,
+    FakeError,
+    FakeSearchService,
+    _Adapter,
+    documents_of,
+)
 from azure_search_server import fake_options
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import build_index_backends
@@ -48,6 +59,7 @@ from exactdocs.retrieval.models import (
     search_terms,
 )
 from exactdocs.retrieval.ports import NativeHybrid, NativeRerank
+from exactdocs_kernel import OutboundNetwork
 
 T0 = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 LIB = "/acme/payments"
@@ -87,6 +99,31 @@ def space(dimensions: int = 3, space_id: int = 1) -> EmbeddingSpace:
         state=SpaceState.ACTIVE,
         created_at=T0,
     )
+
+
+def answering(
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    path: str,
+    answer: Callable[[Callable[[Any], tuple[int, Any]], Any], tuple[int, Any]],
+) -> None:
+    """Let ``answer`` handle the fake service's requests of this kind.
+
+    It is given what the service does with a payload, and the payload.
+    """
+    handle = FakeSearchService.handle_locked
+
+    def handled(
+        self: FakeSearchService, sent: str, url: str, headers: Any, body: bytes | None
+    ) -> tuple[int, Any]:
+        def usual(payload: Any) -> tuple[int, Any]:
+            return handle(self, sent, url, headers, json.dumps(payload).encode())
+
+        if sent == method and urlsplit(url).path.endswith(path):
+            return answer(usual, json.loads(body or b"null"))
+        return handle(self, sent, url, headers, body)
+
+    monkeypatch.setattr(FakeSearchService, "handle_locked", handled)
 
 
 def query(text: str) -> TextQuery:
@@ -302,6 +339,53 @@ async def test_an_index_dropped_behind_its_back_is_made_again_on_the_next_write(
     assert documents_of_index(service, "exactdocs") == ["a"]
 
 
+async def test_an_index_another_process_makes_first_is_checked_and_used(
+    service: FakeSearchService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def lose_the_race(create: Any, definition: Any) -> tuple[int, Any]:
+        create(definition)
+        return create(definition)  # 409: it exists now
+
+    answering(monkeypatch, "POST", "/indexes", lose_the_race)
+    backend = search_backend(fake_options(service), transport=service.transport)
+
+    await backend.open()
+    await backend.close()
+
+    made, checked = ("POST", "/indexes"), ("GET", "/indexes('exactdocs')")
+    assert service.requests == [checked, made, made, checked]
+
+
+async def test_an_index_another_process_makes_first_with_another_schema_is_refused(
+    service: FakeSearchService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def lose_the_race(create: Any, definition: Any) -> tuple[int, Any]:
+        others = [f for f in definition["fields"] if f["name"] != "tags"]
+        create(definition | {"fields": others})
+        return create(definition)
+
+    answering(monkeypatch, "POST", "/indexes", lose_the_race)
+    backend = search_backend(fake_options(service), transport=service.transport)
+
+    with pytest.raises(IndexBackendUnavailableError, match="it has no field 'tags'"):
+        await backend.open()
+    await backend.close()
+
+
+async def test_a_refused_index_creation_names_the_services_reason(
+    service: FakeSearchService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: Any) -> tuple[int, Any]:
+        raise FakeError(400, "Index quota has been exceeded")
+
+    answering(monkeypatch, "POST", "/indexes", refuse)
+    backend = search_backend(fake_options(service), transport=service.transport)
+
+    with pytest.raises(IndexBackendUnavailableError, match="HTTP 400: Index quota has been"):
+        await backend.open()
+    await backend.close()
+
+
 # ---------------------------------------------------------------- documents and queries
 
 
@@ -355,6 +439,98 @@ async def test_writes_return_once_the_index_counts_them(service: FakeSearchServi
         assert service.visible("exactdocs") == {}
     finally:
         await backend.close()
+
+
+async def test_a_write_the_index_does_not_count_in_time_fails(
+    service: FakeSearchService, search: AzureSearchBackend
+) -> None:
+    service.lag = 100
+    connection = search.service.connection
+    search.service.connection = replace(connection, index_timeout=0.0)
+
+    with pytest.raises(
+        IndexBackendUnavailableError, match="the index 'exactdocs' did not catch up within 0 s"
+    ):
+        await search.put(manifest(), [entry(manifest(), "a", "retry")])
+
+
+async def test_documents_the_service_refuses_fail_the_write(
+    search: AzureSearchBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse_one(write: Any, payload: Any) -> tuple[int, Any]:
+        _, answer = write(payload)
+        answer["value"][0] |= {"status": False, "errorMessage": "Too\nlarge", "statusCode": 413}
+        return 207, answer
+
+    answering(monkeypatch, "POST", "/docs/search.index", refuse_one)
+    v1 = manifest()
+
+    with pytest.raises(
+        IndexBackendUnavailableError, match=r"1 of 2 documents were refused \(HTTP 413: Too large\)"
+    ):
+        await search.put(v1, [entry(v1, "a", "retry"), entry(v1, "b", "retry")])
+
+
+async def test_a_refused_write_or_delete_fails_and_keeps_the_index_known(
+    service: FakeSearchService, vectors: AzureHybridVectorBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    v1, s = manifest(), space()
+    one = [entry(v1, "a", "retry", vector=(1, 0, 0))]
+    await vectors.put(s, v1, one)
+
+    def refuse(*_: Any) -> tuple[int, Any]:
+        raise FakeError(400, "The request is invalid")
+
+    with monkeypatch.context() as patched:
+        answering(patched, "POST", "/docs/search.index", refuse)
+        with pytest.raises(IndexBackendUnavailableError, match="HTTP 400: The request is invalid"):
+            await vectors.put(s, v1, one)
+        with pytest.raises(IndexBackendUnavailableError, match="HTTP 400: The request is invalid"):
+            await vectors.remove(s.id, "m14", [ChunkId("a")])
+    service.requests.clear()
+    await vectors.put(s, v1, one)
+
+    assert ("GET", "/indexes('exactdocs-space1')") not in service.requests
+
+
+async def test_removing_chunks_of_a_space_without_an_index_does_nothing(
+    service: FakeSearchService, vectors: AzureHybridVectorBackend
+) -> None:
+    service.requests.clear()
+
+    await vectors.remove(space().id, "m14", [ChunkId("a")])
+
+    assert service.requests == [("POST", "/indexes('exactdocs-space1')/docs/search.index")]
+
+
+async def test_a_request_for_nothing_is_not_sent(service: FakeSearchService) -> None:
+    v1, s, words, tags = manifest(), space(), query("retry"), TagFilter()
+    search = search_backend(fake_options(service), transport=service.transport)
+    semantic = vector_backend(
+        fake_options(service, semantic_configuration=SEMANTIC), transport=service.transport
+    )
+    assert isinstance(semantic, AzureSemanticVectorBackend)
+    await search.open()
+    await semantic.open()
+    service.requests.clear()
+
+    try:
+        await search.put(v1, [])
+        await search.delete([])
+        assert await search.search([], words, tags, 5) == []
+        assert await search.count([], words, tags) == {}
+        await semantic.put(s, v1, [entry(v1, "a", "no vector")])
+        await semantic.remove(s.id, "m14", [])
+        await semantic.delete([])
+        assert await semantic.nearest(s, [], [1, 0, 0], tags, 5) == []
+        assert await semantic.hybrid(s, ["m14"], words, [1, 0, 0], tags, 0) == []
+        ranking = await semantic.hybrid_reranked(s, [], words, [1, 0, 0], tags, 5)
+        assert (ranking.hits, ranking.reranked) == ((), 0)
+    finally:
+        await search.close()
+        await semantic.close()
+
+    assert service.requests == []
 
 
 async def test_native_hybrid_is_one_azure_hybrid_query(
@@ -451,6 +627,57 @@ async def test_entra_id_tokens_authenticate_every_request(service: FakeSearchSer
     with pytest.raises(IndexBackendUnavailableError, match=r"authentication failed \(HTTP 401\)"):
         await refused.open()
     await refused.close()
+
+
+async def test_a_sovereign_clouds_audience_is_asked_for_the_token(
+    service: FakeSearchService,
+) -> None:
+    credential = StaticToken(TOKEN)
+    options = {"endpoint": ENDPOINT, "audience": "https://search.azure.us"}
+    backend = search_backend(options, transport=service.transport, credential=credential)
+
+    await backend.open()
+    await backend.held(None)
+    await backend.close()
+
+    assert set(credential.scopes) == {("https://search.azure.us/.default",)}
+
+
+async def test_every_request_goes_through_the_outbound_proxy(
+    service: FakeSearchService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    proxies: list[Any] = []
+    send = _Adapter.send
+
+    def seen(self: _Adapter, *args: Any, **kwargs: Any) -> Any:
+        proxies.append(dict(kwargs["proxies"]))
+        return send(self, *args, **kwargs)
+
+    monkeypatch.setattr(_Adapter, "send", seen)
+    network = OutboundNetwork(https_proxy="http://proxy.corp.example:3128")
+    backend = search_backend(fake_options(service), transport=service.transport, network=network)
+
+    await backend.open()
+    await backend.held(None)
+    await backend.close()
+
+    assert len(proxies) == len(service.requests) == 3
+    assert {p.get(ENDPOINT) for p in proxies} == {"http://proxy.corp.example:3128"}
+
+
+async def test_a_backend_that_is_not_open_says_so(service: FakeSearchService) -> None:
+    search = search_backend(fake_options(service), transport=service.transport)
+    vectors = vector_backend(fake_options(service), transport=service.transport)
+
+    for _ in range(2):  # before it is opened, and after it was closed
+        with pytest.raises(IndexBackendUnavailableError, match="not opened"):
+            await search.held(LIB)
+        with pytest.raises(IndexBackendUnavailableError, match="not opened"):
+            await vectors.drop_space(space().id)
+        await search.open()
+        await vectors.open()
+        await search.close()
+        await vectors.close()
 
 
 async def test_a_service_that_does_not_answer_is_unavailable(
@@ -707,6 +934,37 @@ async def test_an_existing_space_index_gets_the_semantic_configuration_added_in_
     assert "content" not in documents["old"]  # written before: the rebuild writes it again
     assert documents["new"]["content"] == "retry again"
     assert "exactdocs index rebuild" in caplog.text
+
+
+async def test_a_space_index_with_the_semantic_configuration_is_not_updated(
+    service: FakeSearchService, semantic: AzureSemanticVectorBackend
+) -> None:
+    v1, s = manifest(), space()
+    await semantic.put(s, v1, [entry(v1, "a", "retry", vector=(1, 0, 0))])
+    options = fake_options(service, semantic_configuration=SEMANTIC)
+    again = vector_backend(options, transport=service.transport)  # the next process
+    await again.open()
+
+    await again.put(s, v1, [entry(v1, "b", "retry", vector=(0, 1, 0))])
+    await again.close()
+
+    assert not [r for r in service.requests if r[0] == "PUT"]
+    assert sorted(documents_of_index(service, "exactdocs-space1")) == ["a", "b"]
+
+
+async def test_a_question_without_text_is_not_sent_to_the_semantic_ranker(
+    service: FakeSearchService, semantic: AzureSemanticVectorBackend
+) -> None:
+    s = space()
+    await _put_guide(semantic, s)
+    service.requests.clear()
+
+    ranking = await semantic.hybrid_reranked(s, ["m14"], query(" "), [1, 0, 0], TagFilter(), 2)
+
+    assert ranking.reranked == 0
+    assert ranking.hits[0].chunk_id == "noise"
+    assert len(service.requests) == 1
+    assert "semanticQuery" not in service.bodies[-1]
 
 
 async def test_a_semantic_configuration_of_that_name_over_other_fields_is_refused(
