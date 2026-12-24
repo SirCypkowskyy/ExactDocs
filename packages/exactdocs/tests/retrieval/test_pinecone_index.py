@@ -17,16 +17,18 @@ from typing import Any
 import pytest
 from pinecone import PineconeConnectionError
 
-from exactdocs.retrieval.adapters.driven import pinecone_index
 from exactdocs.retrieval.adapters.driven.pinecone_index import (
     PineconeHybridVectorBackend,
     PineconeVectorBackend,
+    _vectors,
     entry_terms,
-    parse_record_id,
     pinecone_options,
+    vector_backend,
+)
+from exactdocs.retrieval.adapters.driven.pinecone_index._rows import (
+    parse_record_id,
     record_id,
     sparse_vector,
-    vector_backend,
     version_prefix,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
@@ -211,7 +213,7 @@ class FakeClient:
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeIndex:
     index = FakeIndex()
-    monkeypatch.setattr(pinecone_index, "AsyncPinecone", lambda **_: FakeClient(index))
+    monkeypatch.setattr(_vectors, "AsyncPinecone", lambda **_: FakeClient(index))
     return index
 
 
@@ -362,7 +364,7 @@ async def test_the_client_gets_the_key_the_timeout_the_proxy_and_the_ca_bundle(
 ) -> None:
     given: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        pinecone_index, "AsyncPinecone", lambda **kw: given.append(kw) or FakeClient(FakeIndex())
+        _vectors, "AsyncPinecone", lambda **kw: given.append(kw) or FakeClient(FakeIndex())
     )
     network = OutboundNetwork(
         https_proxy="http://proxy.corp.example:3128", no_proxy=no_proxy, ca_bundle="/ca.pem"
