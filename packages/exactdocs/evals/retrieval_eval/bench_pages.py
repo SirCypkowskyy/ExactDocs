@@ -64,6 +64,8 @@ TEI_MODERNBERT: Final[str] = "retrieval-tei-modernbert.json"
 """BM25 with and without ``gte-reranker-modernbert-base`` behind TEI on a GPU (#744)."""
 TEI_BGE: Final[str] = "retrieval-tei-bge.json"
 """The same with ``bge-reranker-v2-m3`` (#735)."""
+SYSTEM_ONE: Final[str] = "retrieval-system-one-nimble.json"
+"""BM25 with and without the open decision model ``nimble`` as the judge, in Ollama (#1101)."""
 VARIANT_SECTIONS: Final[tuple[str, ...]] = (
     "## Every configuration",
     "## Against the budget's default",
@@ -420,6 +422,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
             ("retrieval-variants-lexical", VARIANTS_LEXICAL),
             ("retrieval-tei-modernbert", TEI_MODERNBERT),
             ("retrieval-tei-bge", TEI_BGE),
+            ("retrieval-system-one", SYSTEM_ONE),
         )
         if (path := results / file).exists()
     }

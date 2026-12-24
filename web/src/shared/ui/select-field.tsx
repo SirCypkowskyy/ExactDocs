@@ -2,12 +2,15 @@ import { ChevronDown } from "lucide-react";
 import type * as React from "react";
 import { select } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
+import { FieldError } from "./states/field-error";
 
 interface SelectFieldProps extends Omit<React.ComponentProps<"select">, "id"> {
   id: string;
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
+  /** The failure behind `error`, when saving the choice failed. */
+  cause?: unknown;
 }
 
 /** A labelled native select whose hint and error are announced with it. */
@@ -16,6 +19,7 @@ export function SelectField({
   label,
   hint,
   error,
+  cause,
   className,
   children,
   ...props
@@ -48,9 +52,9 @@ export function SelectField({
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="fade-in text-small font-medium text-destructive">
+        <FieldError id={`${id}-error`} cause={cause}>
           {error}
-        </p>
+        </FieldError>
       )}
     </div>
   );

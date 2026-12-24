@@ -1,7 +1,6 @@
 import { CircleSlash, Copy, FileWarning, Info } from "lucide-react";
 import { useMemo } from "react";
-import { toast } from "sonner";
-import { useMessages } from "@/shared/lib/i18n";
+import { formatNumber, useMessages } from "@/shared/lib/i18n";
 import { Badge } from "@/shared/ui/badge";
 import { StateBadge } from "@/shared/ui/data-table/cells";
 import { DataTable } from "@/shared/ui/data-table/data-table";
@@ -10,6 +9,7 @@ import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import type { RowAction } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useLocalDataTable } from "@/shared/ui/data-table/use-data-table";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { PROBLEMS_TABLE, type SKIPPED_RESULTS } from "../constants";
 
 import { progressMessages } from "../messages/progress";
@@ -132,10 +132,7 @@ export function SkippedList({ summary }: { summary: ProblemSummary }) {
       icon: Copy,
       motion: "pop",
       onSelect: () => {
-        void navigator.clipboard?.writeText(row.path).then(
-          () => toast.success(t.pathCopied),
-          () => {},
-        );
+        void copyText(row.path, t.pathCopied);
       },
     },
   ];
@@ -147,7 +144,7 @@ export function SkippedList({ summary }: { summary: ProblemSummary }) {
         <span>
           {leftOut ? t.title : t.notes}{" "}
           <span className="font-normal text-muted-foreground tabular-nums">
-            ({leftOut ? skippedLabel(summary) : notes.length})
+            ({leftOut ? skippedLabel(summary) : formatNumber(notes.length)})
           </span>
         </span>
       </h3>

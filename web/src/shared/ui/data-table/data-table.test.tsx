@@ -14,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import type { ColumnDef } from "@/shared/ui/data-table/features";
@@ -183,6 +184,24 @@ afterEach(() => {
 });
 
 describe("DataTable v2 in client mode", () => {
+  it("says that rows kept after a failed refresh may be out of date, and tries again", async () => {
+    const refetch = vi.fn(async () => {});
+    const failed = {
+      ...ready(THINGS),
+      isError: true,
+      error: new NetworkError(new TypeError("offline")),
+      refetch,
+    };
+    renderAt("/things", () => <ClientThings query={failed} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't refresh this, so it may be out of date. ExactDocs didn't answer.",
+    );
+    expect(rowNames()).toHaveLength(20);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
   it("pages a bounded list in the browser, with Last and no size above its cap", async () => {
     const history = renderAt("/things", () => <ClientThings query={ready(THINGS)} />);
 
@@ -444,11 +463,14 @@ describe("DataTable v2's states", () => {
     expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
   });
 
-  it("offers Clear filters when the filters match nothing", async () => {
-    const history = renderAt("/things?q=nothing%20like%20this", () => (
+  it("names the search and the filters that match nothing, and clears them", async () => {
+    const history = renderAt("/things?q=nothing%20like%20this&state=failed", () => (
       <ClientThings query={ready(THINGS)} />
     ));
     expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
+    expect(
+      screen.getByText("Search: “nothing like this”. Filters: State: failed."),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 

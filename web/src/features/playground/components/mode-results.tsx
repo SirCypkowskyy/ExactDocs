@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { SearchX } from "lucide-react";
 import { useId } from "react";
 import { HttpError } from "@/shared/lib/http";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
-import { EmptyState } from "@/shared/ui/page";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
+import { failureReason } from "@/shared/ui/states/failure";
+import { RequestId } from "@/shared/ui/states/load-failed";
+import { RetryButton } from "@/shared/ui/states/retry-button";
 import { playgroundSearchQueryOptions } from "../api/playground-queries";
 import { MODE_ICONS, resultCard, resultList } from "../constants";
 import { messages } from "../messages";
@@ -17,6 +18,7 @@ import {
   type PlaygroundMode,
   rankLabels,
 } from "../model/playground";
+import { NoLibraries, NoResults } from "./no-results";
 import { Notice, ResultHead, ResultsHeading, ResultsSkeleton } from "./parts";
 
 function Hit({ hit, place }: { hit: PlaygroundHit; place: number }) {
@@ -52,29 +54,35 @@ export function ModeResults({
   q,
   mode,
   libraries,
+  onSearchAll,
 }: {
   q: string;
   mode: PlaygroundMode;
   libraries: readonly string[];
+  /** Runs the same query over every library, from a search of a few that found nothing. */
+  onSearchAll: () => void;
 }) {
   const t = useMessages(messages);
   const language = useLanguage();
   const headingId = useId();
-  const { data, error, isFetching } = useQuery(playgroundSearchQueryOptions(q, mode, libraries));
+  const { data, error, isLoadingError, isFetching, refetch } = useQuery(
+    playgroundSearchQueryOptions(q, mode, libraries),
+  );
   const ranked = data ? librariesRanked(libraries, data) : 0;
   return (
     <section aria-labelledby={headingId} aria-busy={isFetching} className="min-w-0 space-y-3">
       <ResultsHeading id={headingId} icon={MODE_ICONS[mode]}>
         {t.modes[mode]}
       </ResultsHeading>
-      {error && (
-        <Notice tone="error">
+      {isLoadingError && (
+        <Notice tone="error" action={<RetryButton onRetry={refetch} />}>
           {error instanceof HttpError && error.code === "mode_unavailable"
             ? t.results.unavailable(error.message)
-            : error.message}
+            : `${t.results.failed} ${failureReason(error, language)}`}
+          <RequestId error={error} />
         </Notice>
       )}
-      {!error && !data && isFetching && (
+      {!isLoadingError && !data && (
         <>
           <p role="status" className="text-body text-muted-foreground">
             {t.results.searching}
@@ -82,7 +90,8 @@ export function ModeResults({
           <ResultsSkeleton />
         </>
       )}
-      {data && (
+      {data?.libraries_searched === 0 && <NoLibraries />}
+      {data && data.libraries_searched > 0 && (
         <>
           <p className="text-body text-muted-foreground">
             {t.results.answeredBy(
@@ -99,14 +108,17 @@ export function ModeResults({
             </Notice>
           )}
           {data.libraries_without_vectors.length > 0 && (
-            <p className="text-body text-muted-foreground">
+            <p className="text-body text-muted-foreground [overflow-wrap:anywhere]">
               {t.results.withoutVectors(data.libraries_without_vectors.join(", "))}
             </p>
           )}
           {data.results.length === 0 ? (
-            <EmptyState icon={<SearchX aria-hidden="true" />} title={t.results.none}>
-              {t.results.noneHint}
-            </EmptyState>
+            <NoResults
+              q={q}
+              libraries={ranked < data.libraries_searched ? libraries : []}
+              searched={data.libraries_searched}
+              onSearchAll={onSearchAll}
+            />
           ) : (
             <ol aria-label={t.results.list(t.modes[mode])} className={resultList}>
               {data.results.map((hit, i) => (

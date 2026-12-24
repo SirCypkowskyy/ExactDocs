@@ -20,17 +20,23 @@ const job = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function renderLine(body: unknown) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json(body)),
-  );
+/** Answers the job with each reply in turn; the last one stays. */
+function renderLine(...replies: (object | number)[]) {
+  let asked = 0;
+  const fetchMock = vi.fn(async () => {
+    const reply = replies[Math.min(asked++, replies.length - 1)];
+    return typeof reply === "number"
+      ? Response.json({ error: "x", detail: "d", fields: [] }, { status: reply })
+      : Response.json(reply);
+  });
+  vi.stubGlobal("fetch", fetchMock);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <JobLine jobId="j1" label="main" />
     </QueryClientProvider>,
   );
+  return fetchMock;
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -56,6 +62,37 @@ describe("a re-sync job line", () => {
     );
     expect(await screen.findByText(/Stopped after 2 of 5 files/)).toBeInTheDocument();
     expect(screen.getAllByText(/git fetch failed/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a job line that stops hearing about its job", () => {
+  const LATER = { timeout: 4000 };
+
+  it("keeps the last count and says contact was lost, until an answer comes", async () => {
+    renderLine(job({}), 500, job({ done: 3 }));
+    expect(await screen.findByText("2 of 5 files")).toBeInTheDocument();
+    expect(await screen.findByText(/Lost contact, retrying…/, {}, LATER)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(await screen.findByText("3 of 5 files", {}, LATER)).toBeInTheDocument();
+    expect(screen.queryByText(/Lost contact/)).not.toBeInTheDocument();
+  });
+
+  it("stops asking and leads to sign-in when the session ended", async () => {
+    const fetchMock = renderLine(job({}), 401);
+    const link = await screen.findByRole("link", { name: "Sign in" }, LATER);
+    expect(link).toHaveAttribute("href", "/sign-in");
+    expect(screen.getByText(/Its progress can't be shown\./)).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    const asked = fetchMock.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 1800));
+    expect(fetchMock).toHaveBeenCalledTimes(asked);
+  });
+
+  it("says the progress is gone when the job is, even after it was shown", async () => {
+    renderLine(job({}), 404);
+    expect(await screen.findByText("2 of 5 files")).toBeInTheDocument();
+    expect(await screen.findByText("Progress for main is gone.", {}, LATER)).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });
 

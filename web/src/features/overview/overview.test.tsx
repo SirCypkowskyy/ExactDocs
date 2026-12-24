@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
@@ -181,9 +181,11 @@ function linkSearch(link: HTMLElement): Record<string, string> {
   );
 }
 
+let queryClient: QueryClient;
+
 function renderPage(start = "/overview") {
   const history = createMemoryHistory({ initialEntries: [start] });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -383,6 +385,60 @@ describe("the overview page", () => {
     await waitFor(() => expect(urls(fetchMock, "/stats/jobs").length).toBeGreaterThan(asked));
     // The other blocks still show what they have.
     expect(await screen.findByText("5 versions · 120 articles")).toBeInTheDocument();
+  });
+
+  it("keeps the numbers when every refresh fails, says so once, and tries all again", async () => {
+    const fetchMock = serve();
+    renderPage();
+    expect(await screen.findByText("5 versions · 120 articles")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
+    vi.stubGlobal("fetch", async () => Response.json({ error: "unexpected" }, { status: 500 }));
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /may be out of date.*server failed to answer/,
+    );
+    expect(screen.getByText("5 versions · 120 articles")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
+    vi.stubGlobal("fetch", fetchMock);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("says it in the blocks when only some of them could not be refreshed", async () => {
+    const fetchMock = serve();
+    renderPage();
+    expect(await screen.findByText("5 versions · 120 articles")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
+    vi.stubGlobal("fetch", async (input: string) =>
+      input.includes("/stats/jobs") ? Response.json({}, { status: 500 }) : fetchMock(input),
+    );
+    await act(() => queryClient.refetchQueries());
+    // The tile and the chart read the same answer.
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    const jobs = screen.getByRole("heading", { name: "Jobs per day" }).closest("section");
+    expect(within(jobs as HTMLElement).getByRole("alert")).toHaveTextContent("may be out of date");
+  });
+
+  it("keeps the shown range, dimmed, until another one arrives", async () => {
+    const fetchMock = serve();
+    renderPage();
+    const card = (await screen.findByRole("heading", { name: "Jobs per day" })).closest(
+      "section",
+    ) as HTMLElement;
+    expect(await within(card).findByText(/in the last 30 days/)).toBeInTheDocument();
+    const answer = fetchMock.getMockImplementation() as (input: string) => Promise<Response>;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fetchMock.mockImplementation(async (input) => gate.then(() => answer(input)));
+    await userEvent.click(screen.getByRole("radio", { name: "7 days" }));
+    await waitFor(() => expect(card).toHaveAttribute("aria-busy", "true"));
+    expect(within(card).getByRole("img", { name: "Jobs per day" })).toBeInTheDocument();
+    // The old numbers are never described with the new range.
+    expect(within(card).queryByText(/in the last/)).not.toBeInTheDocument();
+    release();
+    expect(await within(card).findByText(/in the last 7 days/)).toBeInTheDocument();
+    expect(card).not.toHaveAttribute("aria-busy");
   });
 
   it("speaks Polish", async () => {

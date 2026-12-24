@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Link2, RefreshCw, Unlink } from "lucide-react";
+import { CircleCheck, Link2, Unlink } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HttpError } from "@/shared/lib/http";
-import { common, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
+import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTime } from "@/shared/lib/time";
 import { Badge } from "@/shared/ui/badge";
 import { ProviderMark } from "@/shared/ui/brand-marks";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { TableError } from "@/shared/ui/data-table/states";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { failureReason } from "@/shared/ui/states/failure";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { accountProvidersQueryOptions, browser, startLink, unlink } from "../api/providers-query";
 import { DATES, PROVIDERS_ALERT_ID, STALE_CODES } from "../constants";
@@ -120,11 +122,14 @@ export function LinkedProviders({
   const explained = explainProblem(problem, language);
   return (
     <Section id="providers" title={t.title} icon={<Link2 />} description={t.description}>
-      <FormAlert id={PROVIDERS_ALERT_ID} message={explained?.message} link={explained?.link} />
+      <FormAlert id={PROVIDERS_ALERT_ID} {...explained} />
       {query.isPending ? (
         <ProvidersSkeleton label={t.loading} rows={session?.providers?.length || 2} />
-      ) : query.isError ? (
-        <LoadFailed message={t.loadFailed} onRetry={() => void query.refetch()} />
+      ) : query.isLoadingError ? (
+        <TableError
+          message={`${t.loadFailed} ${failureReason(query.error, language)}`}
+          query={query}
+        />
       ) : (
         <ul
           ref={list}
@@ -167,7 +172,6 @@ function UnlinkDialog({
   list: RefObject<HTMLUListElement | null>;
 }) {
   const t = useMessages(messages).providers;
-  const language = useLanguage();
   const queryClient = useQueryClient();
   const focusAfter = useRef<string>(undefined);
   const remove = useMutation({
@@ -194,12 +198,10 @@ function UnlinkDialog({
       title={t.confirmTitle(name)}
       description={t.confirmBody(name)}
       confirmLabel={t.confirm}
-      pendingLabel={t.pending}
       icon={<Unlink aria-hidden="true" data-icon-motion="warn" />}
       pending={remove.isPending}
-      error={
-        remove.isError ? explainProviderError(remove.error, name, language).message : undefined
-      }
+      error={remove.isError ? explainProviderError(remove.error, name).message : undefined}
+      cause={remove.error}
       onConfirm={() => target && remove.mutate(target)}
       onCloseAutoFocus={(event) => {
         const gone = focusAfter.current;
@@ -219,7 +221,7 @@ function ProviderRow({ provider, children }: { provider: AccountProvider; childr
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
       <ProviderMark icon={provider.icon} iconUrl={provider.icon_url} size="md" />
       <div className="min-w-0 flex-1 basis-48">
-        <p className="flex flex-wrap items-center gap-2 text-body font-medium">
+        <p className="flex flex-wrap items-center gap-2 text-body font-medium [overflow-wrap:anywhere]">
           {provider.display_name}
           {provider.origin && <Badge>{t.origin}</Badge>}
         </p>
@@ -267,9 +269,10 @@ function RowAction({
         size="sm"
         pending={linking}
         aria-disabled={busy && !linking ? true : undefined}
+        className="max-w-full [overflow-wrap:anywhere]"
         onClick={() => !busy && onLink()}
       >
-        {!linking && <ProviderMark icon={provider.icon} iconUrl={provider.icon_url} />}
+        <ProviderMark icon={provider.icon} iconUrl={provider.icon_url} />
         {t.link(name)}
       </Button>
     );
@@ -338,21 +341,6 @@ function ProvidersSkeleton({ label, rows }: { label: string; rows: number }) {
           <Skeleton className="h-8 w-28" />
         </div>
       ))}
-    </div>
-  );
-}
-
-function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const c = useMessages(common);
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <p role="alert" className="text-body text-destructive-ink">
-        {message}
-      </p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-        {c.retry}
-      </Button>
     </div>
   );
 }

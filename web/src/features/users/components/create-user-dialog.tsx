@@ -3,10 +3,17 @@ import { type FormEvent, useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { SelectField } from "@/shared/ui/select-field";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { createUser } from "../api/users-query";
 import { ROLES, usersKey } from "../constants";
 import { messages } from "../messages";
@@ -29,6 +36,16 @@ export function CreateUserDialog({ open, onOpenChange, onCreated }: Props) {
   );
 }
 
+const valuesOf = (form: HTMLFormElement) => {
+  const data = new FormData(form);
+  return {
+    username: String(data.get("new-username") ?? "").trim(),
+    password: String(data.get("new-password") ?? ""),
+    confirm: String(data.get("new-confirm") ?? ""),
+    role: String(data.get("new-role") ?? "user") as Role,
+  };
+};
+
 function Body({ onDone, onCreated }: { onDone: () => void; onCreated: (name: string) => void }) {
   const queryClient = useQueryClient();
   const language = useLanguage();
@@ -38,17 +55,12 @@ function Body({ onDone, onCreated }: { onDone: () => void; onCreated: (name: str
   // The failure itself, so its words follow the language if it changes meanwhile.
   const [failure, setFailure] = useState<{ error: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const form = new FormData(event.currentTarget);
-    const values = {
-      username: String(form.get("new-username") ?? "").trim(),
-      password: String(form.get("new-password") ?? ""),
-      confirm: String(form.get("new-confirm") ?? ""),
-      role: String(form.get("new-role") ?? "user") as Role,
-    };
+    const values = valuesOf(event.currentTarget);
     const found = validateNewUser(values, language);
     setFields(found);
     setFailure(undefined);
@@ -74,14 +86,20 @@ function Body({ onDone, onCreated }: { onDone: () => void; onCreated: (name: str
     }
   }
 
+  function correct(event: FormEvent<HTMLFormElement>) {
+    const found = validateNewUser(valuesOf(event.currentTarget), language);
+    setFields(standingErrors(fields, found, event));
+  }
+
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={submit} onInput={correct} noValidate>
       <DialogTitle>{t.title}</DialogTitle>
       <DialogDescription>{t.description}</DialogDescription>
       <div className="mt-5">
         <FormAlert
           id="new-user-alert"
           message={failure && explainUserError(failure.error, language)}
+          cause={failure?.error}
         />
       </div>
       <div className="flex flex-col gap-4">

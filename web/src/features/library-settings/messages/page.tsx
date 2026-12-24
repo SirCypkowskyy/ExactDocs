@@ -36,14 +36,15 @@ export const pageMessages = defineMessages(
       titleHint: "Shown in the library list and as the page heading.",
       descriptionLabel: "Description",
       descriptionHint: (most: number) =>
-        `Shown on the library page. Up to ${most} characters, and it can be empty.`,
+        `Shown on the library page. Up to ${formatNumber(most, "en")} characters, and it can be empty.`,
       editedNote:
         "Edited fields are kept when the library is re-imported. Fields you leave alone keep following the repository's README.",
       save: "Save changes",
       savedToast: "Saved the library details",
       noTitle: "Give the library a title.",
-      titleTooLong: (most: number) => `Titles can be up to ${most} characters.`,
-      descriptionTooLong: (most: number) => `Descriptions can be up to ${most} characters.`,
+      titleTooLong: (most: number) => `Titles can be up to ${formatNumber(most, "en")} characters.`,
+      descriptionTooLong: (most: number) =>
+        `Descriptions can be up to ${formatNumber(most, "en")} characters.`,
     },
     sharing: {
       description:
@@ -75,7 +76,6 @@ export const pageMessages = defineMessages(
     confirm: {
       /** `thing`: the version or the library ID, set in mono. */
       title: (thing: ReactNode) => <>Remove {thing}?</>,
-      removing: "Removing",
     },
   },
   {
@@ -148,7 +148,6 @@ export const pageMessages = defineMessages(
     },
     confirm: {
       title: (thing) => <>Usunąć {thing}?</>,
-      removing: "Usuwanie",
     },
   },
 );

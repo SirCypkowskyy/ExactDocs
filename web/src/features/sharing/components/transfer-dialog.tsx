@@ -2,9 +2,16 @@ import { type FormEvent, useState } from "react";
 import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { transferLibrary } from "../api/grants";
 import { messages } from "../messages";
 import { explainSharingError } from "../model/grant";
@@ -39,23 +46,26 @@ function Body({
   const t = useMessages(messages);
   const c = useMessages(common);
   const language = useLanguage();
-  const [fieldError, setFieldError] = useState<string>();
-  const [problem, setProblem] = useState<string>();
+  const [errors, setErrors] = useState<{ username?: string }>({});
+  const [problem, setProblem] = useState<{ message: string; cause: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
+
+  const check = (form: HTMLFormElement) => {
+    const username = String(new FormData(form).get("transfer-username") ?? "").trim();
+    return { username, found: username ? {} : { username: t.transfer.enterUsername } };
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const username = String(
-      new FormData(event.currentTarget).get("transfer-username") ?? "",
-    ).trim();
+    const { username, found } = check(event.currentTarget);
     setProblem(undefined);
+    setErrors(found);
     if (!username) {
-      setFieldError(t.transfer.enterUsername);
       document.getElementById("transfer-username")?.focus();
       return;
     }
-    setFieldError(undefined);
     setPending(true);
     try {
       await transferLibrary(owner, repo, username);
@@ -66,10 +76,10 @@ function Body({
         error instanceof HttpError &&
         (error.code === "unknown_account" || error.code === "invalid_grant");
       if (onField) {
-        setFieldError(explainSharingError(error, language));
+        setErrors({ username: explainSharingError(error, language) });
         document.getElementById("transfer-username")?.focus();
       } else {
-        setProblem(explainSharingError(error, language));
+        setProblem({ message: explainSharingError(error, language), cause: error });
       }
     } finally {
       setPending(false);
@@ -77,11 +87,15 @@ function Body({
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form
+      onSubmit={submit}
+      onInput={(e) => setErrors(standingErrors(errors, check(e.currentTarget).found, e))}
+      noValidate
+    >
       <DialogTitle>{t.transfer.title(libraryId)}</DialogTitle>
       <DialogDescription>{t.transfer.description}</DialogDescription>
       <div className="mt-5">
-        <FormAlert id="transfer-alert" message={problem} />
+        <FormAlert id="transfer-alert" {...problem} />
       </div>
       <Field
         id="transfer-username"
@@ -89,7 +103,7 @@ function Body({
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        error={fieldError}
+        error={errors.username}
       />
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="ghost" aria-disabled={pending} onClick={() => !pending && onDone()}>

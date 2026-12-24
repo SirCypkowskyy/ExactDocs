@@ -75,6 +75,10 @@ NOTES_SCHEMA: Final[Mapping[str, object]] = MappingProxyType(
     }
 )
 """The ``notes`` property every structured tool result may carry (#573)."""
+REQUEST_ID_HEADER: Final[str] = "X-Request-Id"
+"""Header of every HTTP answer with the ID the server gave the request."""
+REQUEST_ID_BYTES: Final[int] = 8
+"""Random bytes in a request ID: 16 hex digits, short enough to read out."""
 V1_PREFIX: Final[str] = "/api/v1"
 """Path prefix of version 1 of the REST API."""
 OPENAPI_PATH: Final[str] = f"{V1_PREFIX}/openapi.json"

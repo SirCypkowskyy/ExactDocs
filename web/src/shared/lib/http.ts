@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "@/shared/config/env";
 import type { components, paths } from "./api-schema";
+import { NetworkError } from "./async/network-error";
 
 /** The API's error envelope: a stable code, a sentence, and per-field problems. */
 type ErrorBody = components["schemas"]["ErrorResponse"];
@@ -25,6 +26,9 @@ export class HttpError extends Error {
   /** On `library_id_taken`: the library that already has the ID, when the server named it. */
   readonly libraryId: string | undefined;
 
+  /** The ID the server gave the request; an answer from anything in front of it has none. */
+  readonly requestId: string | undefined;
+
   constructor(status: number, path: string, body?: Partial<ErrorBody>, retryAfter?: number) {
     super(body?.detail ?? `Request to ${path} failed with status ${status}`);
     this.name = "HttpError";
@@ -35,6 +39,7 @@ export class HttpError extends Error {
     this.closeMatches = body?.close_matches ?? [];
     this.retryAfter = retryAfter;
     this.libraryId = body?.library_id ?? undefined;
+    this.requestId = body?.request_id;
   }
 }
 
@@ -72,6 +77,8 @@ async function request<T>(path: ApiPath, init: RequestInit, query?: Query): Prom
   const response = await fetch(`${API_BASE_URL}${path}${queryString(query)}`, {
     ...init,
     headers: { Accept: "application/json", ...init.headers },
+  }).catch((error: unknown) => {
+    throw error instanceof TypeError ? new NetworkError(error) : error;
   });
   if (!response.ok) {
     const body = await response.json().catch(() => undefined);

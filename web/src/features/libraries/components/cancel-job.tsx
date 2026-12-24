@@ -65,6 +65,7 @@ export function CancelJob({ job, label }: { job: Cancellable; label: string }) {
         icon={<Ban aria-hidden="true" data-icon-motion="warn" />}
         pending={cancel.isPending}
         error={cancel.isError ? explainCancel(cancel.error, t) : undefined}
+        cause={cancel.error}
         onConfirm={() => {
           if (!cancel.isPending) cancel.mutate();
         }}

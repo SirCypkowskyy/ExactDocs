@@ -712,6 +712,19 @@ def test_csv_and_dsv_tables() -> None:
     assert "| k | v |\n| --- | --- |" in text
 
 
+def test_a_table_may_name_any_separator() -> None:
+    text = body(
+        """
+        [separator=¦]
+        |===
+        ¦a|b ¦c
+        ¦d ¦e
+        |===
+        """
+    )
+    assert text == "| a\\|b | c |\n| --- | --- |\n| d | e |\n"
+
+
 # --- inline markup ---
 
 

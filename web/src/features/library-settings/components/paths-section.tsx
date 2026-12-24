@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { PathFields, TagRules } from "@/shared/ui/path-selection";
+import { LoadFailed } from "@/shared/ui/states/load-failed";
 import {
   accessQueryOptions,
   refreshLibraries,
@@ -16,7 +17,6 @@ import {
 } from "../api/settings";
 import { pageMessages } from "../messages/page";
 import { pathsMessages } from "../messages/paths";
-import { sharedMessages } from "../messages/shared";
 import {
   type Activity,
   draftOf,
@@ -36,6 +36,7 @@ import {
   unhealedJob,
   validateSelection,
 } from "../model/settings";
+import { AccessGate } from "./access/access-gate";
 import { useReportDirty } from "./dirty";
 import { SettingsSection } from "./settings-section";
 
@@ -65,7 +66,6 @@ interface ConfirmProps {
 function ReprocessConfirm({ change, afterFailure, refs, ...p }: ConfirmProps) {
   const language = useLanguage();
   const words = reprocessWarning(change, refs, afterFailure, language);
-  const shared = sharedMessages[language];
   return (
     <ConfirmDialog
       {...p}
@@ -74,7 +74,6 @@ function ReprocessConfirm({ change, afterFailure, refs, ...p }: ConfirmProps) {
       title={words.title}
       description={<span className="text-foreground [overflow-wrap:anywhere]">{words.what}</span>}
       confirmLabel={words.confirm}
-      pendingLabel={shared.saving}
     >
       <p className="mt-1.5">{words.safe}</p>
     </ConfirmDialog>
@@ -91,7 +90,6 @@ interface SaveRowProps {
 
 function SaveRow({ ref, blocked, busy, hint }: SaveRowProps) {
   const t = useMessages(pathsMessages);
-  const shared = useMessages(sharedMessages);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Button
@@ -102,8 +100,8 @@ function SaveRow({ ref, blocked, busy, hint }: SaveRowProps) {
         aria-describedby="paths-save-hint"
         className="min-w-32 aria-disabled:cursor-default"
       >
-        {!busy && <Save aria-hidden="true" data-icon-motion="pop" />}
-        {busy ? shared.saving : t.save}
+        <Save aria-hidden="true" data-icon-motion="pop" />
+        {t.save}
       </Button>
       <p id="paths-save-hint" className="text-body text-muted-foreground">
         {hint}
@@ -154,7 +152,6 @@ interface RunAgainProps {
 /** The newest re-processing failed: its line, and a way to run it again with what is stored. */
 function RunAgain({ job, Line, lineShown, pending, onRun }: RunAgainProps) {
   const t = useMessages(pathsMessages);
-  const shared = useMessages(sharedMessages);
   const kind = job.kind === "retag" || job.kind === "rechunk" ? job.kind : "reprocess";
   return (
     <div className="fade-in mt-5 max-w-sm">
@@ -168,8 +165,7 @@ function RunAgain({ job, Line, lineShown, pending, onRun }: RunAgainProps) {
       )}
       <Button
         type="button"
-        aria-disabled={pending}
-        aria-busy={pending}
+        pending={pending}
         onClick={() => {
           if (!pending) onRun();
         }}
@@ -177,7 +173,7 @@ function RunAgain({ job, Line, lineShown, pending, onRun }: RunAgainProps) {
         className="mt-3 min-w-32"
       >
         <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-        {pending ? shared.queueing : t.runAgain}
+        {t.runAgain}
         <span className="sr-only">{t.runAgainWhat[kind]}</span>
       </Button>
     </div>
@@ -209,9 +205,9 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
   // Where focus goes once the warning closes: back to Save, or to what the server refused.
   const after = useRef<() => HTMLElement | null | undefined>(() => save.current);
 
-  const { data: recent } = useQuery(reprocessJobsQueryOptions(owner, repo));
-  const { data: access } = useQuery(accessQueryOptions(owner, repo));
-  const failed = unhealedJob(recent);
+  const jobs = useQuery(reprocessJobsQueryOptions(owner, repo));
+  const access = useQuery(accessQueryOptions(owner, repo));
+  const failed = unhealedJob(jobs.data);
 
   const change = selectionChange(base, draft);
   useReportDirty("paths", change !== null);
@@ -222,9 +218,7 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
     mutationFn: (settings: SelectionDraft) => saveSelection(owner, repo, settings),
     onSuccess: (data) => {
       setStored(data);
-      toast.success(t.savedToast, {
-        description: savedHeadline(data, language),
-      });
+      toast.success(t.savedToast, { description: savedHeadline(data, language) });
       setEdits(undefined);
       setShowRuleErrors(false);
       setProblem(undefined);
@@ -238,8 +232,7 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
       const p = explainSettings(error, language);
       if (p.field === "paths" || p.field === "tags") {
         setErrors({ [p.field]: p.message });
-        const id = p.field === "paths" ? "include" : "add-rule";
-        after.current = () => document.getElementById(id);
+        after.current = () => document.getElementById(p.field === "paths" ? "include" : "add-rule");
       } else {
         setProblem(p);
         after.current = () => save.current;
@@ -278,7 +271,7 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
     // With no version yet nothing is re-processed: there is nothing to warn about.
     if (refs.length === 0) mutation.mutate(draft);
     else {
-      setWarned(effectiveChange(change, recent));
+      setWarned(effectiveChange(change, jobs.data));
       setConfirming(true);
     }
   }
@@ -293,7 +286,6 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
       description={t.description}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-        <FormAlert id="paths-alert" message={shownProblem?.message} link={shownProblem?.link} />
         <PathFields
           include={draft.include}
           exclude={draft.exclude}
@@ -301,28 +293,34 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
           onInclude={(include) => edit({ include })}
           onExclude={(exclude) => edit({ exclude })}
         />
-        {access?.private ? (
-          <p className="text-body text-muted-foreground">{t.privatePreview}</p>
-        ) : (
-          <Preview
-            url={library.source_url}
-            version={library.default_version}
-            include={draft.include}
-            exclude={draft.exclude}
-          />
-        )}
+        <AccessGate access={access}>
+          {access.data?.private ? (
+            <p className="text-body text-muted-foreground">{t.privatePreview}</p>
+          ) : (
+            <Preview
+              url={library.source_url}
+              version={library.default_version}
+              include={draft.include}
+              exclude={draft.exclude}
+            />
+          )}
+        </AccessGate>
         <TagRules
           rules={draft.rules}
           showErrors={showRuleErrors}
           error={errors.tags}
           onChange={(rules) => edit({ rules })}
         />
-        <SaveRow
-          ref={save}
-          blocked={mutation.isPending || change === null}
-          busy={mutation.isPending && !confirming}
-          hint={saveHint(change, refs.length, language)}
-        />
+        {jobs.isLoadingError && <LoadFailed query={jobs}>{t.jobsFailed}</LoadFailed>}
+        <div>
+          <FormAlert id="paths-alert" {...shownProblem} />
+          <SaveRow
+            ref={save}
+            blocked={mutation.isPending || change === null}
+            busy={mutation.isPending && !confirming}
+            hint={saveHint(change, refs.length, language)}
+          />
+        </div>
       </form>
       <SavedStatus saved={shown} Line={Line} />
       {failed && (

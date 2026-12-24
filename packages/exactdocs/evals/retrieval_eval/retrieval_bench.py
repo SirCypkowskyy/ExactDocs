@@ -100,6 +100,9 @@ class Row(_Model):
     """Model tokens it cost."""
     usd: float
     """What it cost in USD."""
+    fallback_reason: str | None = None
+    """Why the search did not answer as configured (``reranker_timeout``, ``reranker_failed``, a
+    cheaper mode); None when it did, or in a row recorded without it."""
     context_tokens: int | None = None
     """Estimated tokens (characters / 4, as ``CHARS_PER_TOKEN``) of all the text it returned:
     each chunk's content, or each text result (#575). None in a row recorded without it."""
@@ -213,6 +216,7 @@ def row_of(
         search_ms=answer.search_ms or 0.0,
         tokens=answer.tokens,
         usd=answer.usd,
+        fallback_reason=answer.fallback_reason,
         context_tokens=context,
         tokens_to_hit=to_hit,
     )
@@ -477,8 +481,8 @@ class ConfigResult(_Model):
     changed, and only some configurations were run again): that run's ``exactdocs_commit``,
     ``platform``, ``cpus`` and ``date``. None: the report's own run."""
     versus_default: Versus | None = None
-    """Paired tests against its budget's default; None for the default itself, for a budget
-    with no default, and when either has no rows."""
+    """Paired tests against its budget's default, or the model-free one when its budget has none;
+    None for the default itself, without any default, and when either has no rows."""
 
     def with_breakdowns(self, rows: Sequence[Row]) -> Self:
         """Add the metrics overall, by question kind and by project.
@@ -735,6 +739,9 @@ def against_defaults(
 ) -> list[ConfigResult]:
     """Test every result against its budget's default, on the cases both answered.
 
+    A budget has no default when each of its results fell back at least once (``recommend``);
+    they are tested against the model-free default then (#1101).
+
     Args:
         results: Every result of the run.
         picks: The default of each budget (``recommend``).
@@ -747,7 +754,7 @@ def against_defaults(
     defaults = {p.budget: by_name.get((p.configuration or "", p.chunking or "")) for p in picks}
     tested = []
     for r in results:
-        default = defaults.get(r.budget)
+        default = defaults.get(r.budget) or defaults.get(Budget.NONE)
         same = default is not None and (default.configuration, default.chunking) == (
             r.configuration,
             r.chunking,

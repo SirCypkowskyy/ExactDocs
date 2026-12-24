@@ -68,6 +68,11 @@ describe("the library page", () => {
     expect(within(crumbs).getByText("/acme/payments")).toHaveAttribute("aria-current", "page");
     // An imported version with no articles says so in the table's frame.
     expect(await screen.findByText("No articles.")).toBeInTheDocument();
+    expect(screen.getByText(/The import found no documentation/)).toBeInTheDocument();
+    // One way on for the tree and the table together.
+    const jobs = screen.getAllByRole("link", { name: "Show its jobs" });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.getAttribute("href")).toMatch(/^\/jobs\?.*payments.*v1\.4\.0/);
   });
 
   it("puts the library's logo beside its title, and only there", async () => {
@@ -123,6 +128,9 @@ describe("the library page", () => {
     show(() => <BrowsePage owner="acme" repo="payments" search={{}} />);
     const empty = await screen.findByText("Nothing imported yet");
     expect(empty.closest("div")?.parentElement?.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Show its jobs" }).getAttribute("href")).toMatch(
+      /^\/jobs\?library=[^&]*payments$/,
+    );
   });
 
   it("waits in its final layout: a busy page with a heading that says it loads", async () => {

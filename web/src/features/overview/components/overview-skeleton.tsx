@@ -7,6 +7,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { overviewMessages } from "../messages";
 import { ChartSkeleton } from "./chart-card";
 import { NeedsAttentionSkeleton } from "./needs-attention";
+import { RangeSwitch } from "./range-switch";
 import { StatTilesSkeleton } from "./stat-tiles";
 
 /** The overview before its chunk and data arrive: the final layout, bars where the values go. */
@@ -18,7 +19,7 @@ export function OverviewSkeleton() {
         title={t.title}
         icon={<LayoutDashboard />}
         description={t.description}
-        actions={<Skeleton className="h-11 w-60 fine:h-9" />}
+        actions={<RangeSwitch />}
       />
       <p role="status" className="sr-only">
         {t.loading}
@@ -26,15 +27,18 @@ export function OverviewSkeleton() {
       <div className="flex flex-col gap-10">
         <StatTilesSkeleton />
         <div className="grid gap-4 lg:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={cn(card, "p-4")}>
-              <Skeleton className="h-5 w-36" />
-              <Skeleton className="mt-1 h-[2.125rem] w-28" />
-              <div className="mt-4">
-                <ChartSkeleton />
+          {[t.charts.reads.title, t.charts.spend.title, t.charts.jobs.title, t.top.title].map(
+            (title) => (
+              <div key={title} className={cn(card, "p-4")}>
+                <h3 className="text-section font-semibold">{title}</h3>
+                <Skeleton className="mt-1 h-[2.125rem] w-28" />
+                <div className="mt-4">
+                  <ChartSkeleton />
+                  <Skeleton className="mt-2 h-4.5 w-3/4" />
+                </div>
               </div>
-            </div>
-          ))}
+            ),
+          )}
         </div>
         <Section title={t.attention.title} icon={<ShieldAlert />}>
           <NeedsAttentionSkeleton />

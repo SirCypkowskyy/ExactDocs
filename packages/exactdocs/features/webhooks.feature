@@ -23,7 +23,7 @@ Feature: A push to the docs repository triggers a sync
   Scenario: Bad requests are refused alike
     Given the library "/fixture/docs-repo" has the branch version "main" and a webhook secret
     When a push arrives without a signature, with a wrong signature, or for a library that does not exist
-    Then each answer is 401 with the same body
+    Then each answer is 401 with the same body but for its request ID
     And no job is queued
 
   Scenario: A redelivered webhook is ignored

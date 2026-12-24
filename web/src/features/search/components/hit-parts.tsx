@@ -106,17 +106,13 @@ export function Crumbs({ hit }: { hit: Pick<SearchHit, "heading_path" | "article
   );
 }
 
-/** Same shape as the real list (optional chip row, count line, rows), so nothing moves when it lands. */
+/**
+ * Same shape as the real list (count line, rows), so nothing moves when it lands. `chips` adds the
+ * library facets: a row above the hits on a phone, a column beside them from `lg`.
+ */
 export function Skeleton({ chips = false }: { chips?: boolean }) {
-  return (
-    <div aria-hidden="true" className="pending-in">
-      {chips && (
-        <div className="mb-5 flex gap-2">
-          {["a", "b", "c"].map((id) => (
-            <Bar key={id} className="h-11 w-24 lg:h-8" />
-          ))}
-        </div>
-      )}
+  const list = (
+    <div className="min-w-0 max-w-[72ch]">
       <Bar className="mb-4 h-5 w-28" />
       <ul className="divide-y divide-rule">
         {["a", "b", "c", "d"].map((id) => (
@@ -128,6 +124,24 @@ export function Skeleton({ chips = false }: { chips?: boolean }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "pending-in",
+        chips && "grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10",
+      )}
+    >
+      {chips && (
+        <div className="flex gap-2 lg:flex-col lg:gap-1">
+          {["a", "b", "c"].map((id) => (
+            <Bar key={id} className="h-11 w-24 lg:h-9 lg:w-full" />
+          ))}
+        </div>
+      )}
+      {list}
     </div>
   );
 }

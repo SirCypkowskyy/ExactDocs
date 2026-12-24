@@ -1,11 +1,11 @@
 import { flexRender, type RowData } from "@tanstack/react-table";
-import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/use-media-query";
 import { cn } from "@/shared/lib/utils";
 import { messages } from "../messages";
 import { Skeleton } from "../skeleton";
+import { RefreshFailed, stateOf, type TableStates } from "../states/table-state";
 import {
   Table,
   TableBody,
@@ -18,21 +18,20 @@ import {
 import { columnLabel, SortHeader } from "./columns";
 import type { Cell, Row } from "./features";
 import { type RowActions, RowActionsMenu, RowContextMenu } from "./row-actions";
-import { SkeletonRows, TableEmpty, TableError, TableNoMatch } from "./states";
+import { SkeletonRows } from "./states";
 import type { DataTableModel } from "./use-data-table";
 
 /*
  * DataTable v2 (blocks-map §2.2), after the free shadcnblocks Data Table 1 (`data-table1`) for its
  * structure and Data Table 4 (`data-table4`) for the horizontal scroll, on the shadcn/ui table
- * primitives. The rows of one page in a hairline frame; the states (loading, empty, no match,
- * error) in the same place; below `md` each row becomes a card (title, two or three meta cells by
- * `meta.priority`, the kebab on the right), so the main lists never scroll sideways.
+ * primitives. The rows of one page in a hairline frame, its states in the same place; below `md`
+ * each row is a card (title, two or three meta cells by `meta.priority`, the kebab on the right).
  *
  * Page changes swap rows at once; only rows that arrive while a page is shown (a polled list) fade
  * in (`row-in`). `aria-rowcount` and `aria-rowindex` place the page within the whole list.
  */
 
-interface DataTableProps<T extends RowData> {
+interface DataTableProps<T extends RowData> extends TableStates {
   model: DataTableModel<T>;
   /** The table's accessible name (usually the page title). */
   label: string;
@@ -40,14 +39,6 @@ interface DataTableProps<T extends RowData> {
   rowActions?: RowActions<T>;
   /** Names a row for its kebab ("More actions for …"); the row ID otherwise. */
   rowLabel?: (row: T) => string;
-  /** Nothing to list yet (no filter): what the list is for and how to fill it. */
-  empty?: { icon?: LucideIcon; title: ReactNode; body?: ReactNode; action?: ReactNode };
-  /** Filters that match nothing (default: "Nothing matches these filters."). */
-  noMatch?: { title: ReactNode; body?: ReactNode };
-  /** The sentence when the list fails to load. */
-  errorMessage?: ReactNode;
-  /** The retry button's label when the default "Try again" would be ambiguous on the page. */
-  retryLabel?: ReactNode;
 }
 
 /** Rows that arrived while the same page was shown (a refresh), so they can fade in. */
@@ -74,38 +65,6 @@ function cellClass<T extends RowData>(cell: Cell<T>) {
   return cn(meta?.align === "end" && "num text-right", meta?.className);
 }
 
-type TableStates = Pick<
-  DataTableProps<RowData>,
-  "empty" | "noMatch" | "errorMessage" | "retryLabel"
->;
-
-/** The frame's message instead of rows: the list failed, is empty, or nothing matches. */
-function stateOf<T extends RowData>(
-  model: DataTableModel<T>,
-  { empty, noMatch, errorMessage, retryLabel }: TableStates,
-): ReactNode {
-  if (model.status === "error") {
-    return <TableError message={errorMessage} onRetry={model.retry} retryLabel={retryLabel} />;
-  }
-  if (model.status !== "ready" || model.rows.length > 0 || model.busy) return null;
-  if (model.filtered) {
-    return (
-      <TableNoMatch title={noMatch?.title} onClear={model.clearFilters}>
-        {noMatch?.body}
-      </TableNoMatch>
-    );
-  }
-  return (
-    <TableEmpty
-      {...(empty?.icon && { icon: empty.icon })}
-      title={empty?.title}
-      action={empty?.action}
-    >
-      {empty?.body}
-    </TableEmpty>
-  );
-}
-
 export function DataTable<T extends RowData>({
   model,
   label,
@@ -129,6 +88,7 @@ export function DataTable<T extends RowData>({
   };
   return (
     <div ref={model.frameRef} className="scroll-mt-20">
+      <RefreshFailed model={model} />
       {stateOf(model, states) ?? (phone ? <PhoneRows {...rows} /> : <DesktopRows {...rows} />)}
     </div>
   );
@@ -229,7 +189,7 @@ function DesktopRows<T extends RowData>({
                   className={cn(
                     link && "relative",
                     fresh.has(row.id) && "row-in",
-                    model.busy && "opacity-60",
+                    model.busy && "refreshing",
                   )}
                 >
                   {row.getVisibleCells().map((cell) => {
@@ -312,7 +272,7 @@ function Cards<T extends RowData>({ model, label, actionsOf, nameOf, fresh }: Ro
                 link &&
                   "relative transition-colors duration-(--dur-fast) first:rounded-t-lg last:rounded-b-lg can-hover:hover:bg-raised",
                 fresh.has(row.id) && "row-in",
-                model.busy && "opacity-60",
+                model.busy && "refreshing",
               )}
             >
               <div className="min-w-0 flex-1">

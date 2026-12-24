@@ -1,6 +1,0 @@
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	documented-enum	_Writer._alert.kind	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	documented-enum	_Writer._cells.separator	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	documented-enum	_Writer._delimited_rows.form	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	documented-enum	_Writer._table.kind	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	documented-enum	_strong.marker	1

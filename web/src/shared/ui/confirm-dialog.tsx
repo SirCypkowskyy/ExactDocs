@@ -15,6 +15,7 @@ import { Button } from "./button";
 import { useReturnFocus } from "./dialog";
 import { FormAlert } from "./form-alert";
 import { messages } from "./messages";
+import { KeepWhileClosing } from "./states/keep-while-closing";
 
 /*
  * Confirmations (DESIGN.md, "Confirm with AlertDialog"). The typed confirmation follows the
@@ -38,8 +39,6 @@ interface ConfirmDialogProps {
   children?: ReactNode;
   /** The verb that does it: "Cancel job", "Remove". */
   confirmLabel: string;
-  /** The confirm's label while the request runs (the label stays otherwise, with a spinner). */
-  pendingLabel?: string | undefined;
   /** "Cancel" unless the action is itself a cancel ("Keep it"). */
   cancelLabel?: string | undefined;
   /** `destructive` (the default) fills the confirm red; `default` makes it the primary button. */
@@ -52,6 +51,8 @@ interface ConfirmDialogProps {
   pending?: boolean;
   /** Why it did not work, announced inside the dialog; `info` for a wait, not a mistake. */
   error?: string | undefined;
+  /** The failure behind `error`: a server error shows its request ID. */
+  cause?: unknown;
   errorTone?: "error" | "info" | undefined;
   /** A way out of the refusal, after its sentence ("Sign in" after the session ended). */
   errorLink?: { href: string; label: string } | undefined;
@@ -76,12 +77,12 @@ function ConfirmShell({
   title,
   body,
   confirmLabel,
-  pendingLabel,
   cancelLabel,
   tone = "destructive",
   icon,
   pending = false,
   error,
+  cause,
   errorTone,
   errorLink,
   armed,
@@ -121,11 +122,19 @@ function ConfirmShell({
         {...focus}
       >
         <form onSubmit={submit} noValidate>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {body}
-          <div className="mt-4">
-            <FormAlert id={alertId} message={error} link={errorLink} tone={errorTone} />
-          </div>
+          <KeepWhileClosing open={open}>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            {body}
+            <div className="mt-4">
+              <FormAlert
+                id={alertId}
+                message={error}
+                cause={cause}
+                link={errorLink}
+                tone={errorTone}
+              />
+            </div>
+          </KeepWhileClosing>
           <AlertDialogFooter className="mt-2">
             <AlertDialogCancel aria-disabled={pending || undefined}>
               {cancelLabel ?? c.cancel}
@@ -143,13 +152,12 @@ function ConfirmShell({
                   "aria-disabled:cursor-not-allowed aria-disabled:bg-secondary aria-disabled:text-muted-foreground aria-disabled:ring-1 aria-disabled:ring-border aria-disabled:ring-inset aria-disabled:hover:bg-secondary",
               )}
             >
-              {!pending &&
-                (icon === undefined && tone === "destructive" ? (
-                  <Trash2 aria-hidden="true" data-icon-motion="warn" />
-                ) : (
-                  icon
-                ))}
-              {pending && pendingLabel ? pendingLabel : confirmLabel}
+              {icon === undefined && tone === "destructive" ? (
+                <Trash2 aria-hidden="true" data-icon-motion="warn" />
+              ) : (
+                icon
+              )}
+              {confirmLabel}
             </Button>
           </AlertDialogFooter>
         </form>

@@ -56,7 +56,8 @@ export const messages = defineMessages(
         "Once a day, ask PyPI for the latest ExactDocs release, through the instance's outbound proxy, and tell operators here when it is newer. The request carries nothing but the ExactDocs version.",
       configured:
         "Set by update_check in the server's configuration (EXACTDOCS_UPDATE_CHECK or exactdocs.toml); change it there.",
-      failed: "The switch could not be saved. Try again.",
+      loadFailed: "Couldn't load this setting.",
+      failed: "Couldn't save the switch, so it is back as it was.",
     },
   },
   {
@@ -107,7 +108,8 @@ export const messages = defineMessages(
         "Raz dziennie pytaj PyPI o najnowsze wydanie ExactDocs, przez wychodzące proxy instancji, i informuj tu operatorów, gdy jest nowsze. Zapytanie nie niesie nic poza wersją ExactDocs.",
       configured:
         "Ustawione przez update_check w konfiguracji serwera (EXACTDOCS_UPDATE_CHECK lub exactdocs.toml); zmień je tam.",
-      failed: "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+      loadFailed: "Nie udało się wczytać tego ustawienia.",
+      failed: "Nie udało się zapisać zmiany, więc przywrócono poprzednie ustawienie.",
     },
   },
 );

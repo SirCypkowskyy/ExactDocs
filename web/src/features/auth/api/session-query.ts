@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/shared/config/env";
-import { getJson, sendJson } from "@/shared/lib/http";
+import { getJson, HttpError, sendJson } from "@/shared/lib/http";
 import { sessionKey } from "../constants";
 import { AdminCreated } from "../model/errors";
 import type { PasswordChange } from "../model/password";
@@ -9,7 +9,13 @@ import type { Account, Credentials, SessionState } from "../model/session";
 export const sessionQueryOptions = () =>
   queryOptions({
     queryKey: sessionKey,
-    queryFn: ({ signal }) => getJson<SessionState>("/v1/session", { signal }),
+    // No abort signal: with it, a component that unmounts would cancel the check a guard waits for.
+    queryFn: () =>
+      getJson<SessionState>("/v1/session").catch((error: unknown): SessionState => {
+        // A 401 (from a proxy in front of the server) is an answer: it replaces a cached session.
+        if (error instanceof HttpError && error.status === 401) return { state: "signed_out" };
+        throw error;
+      }),
     staleTime: 30_000,
   });
 
@@ -17,6 +23,20 @@ export const sessionQueryOptions = () =>
 export function fetchSession(queryClient: QueryClient) {
   return queryClient.fetchQuery({ ...sessionQueryOptions(), staleTime: 5_000 });
 }
+
+/**
+ * Records what a request other than the check said about the session. A check asked before it may
+ * still be on its way: its older answer must not win. These requests do not name the providers.
+ */
+async function recordSession(queryClient: QueryClient, state: SessionState) {
+  await queryClient.cancelQueries({ queryKey: sessionKey });
+  const providers = queryClient.getQueryData<SessionState>(sessionKey)?.providers ?? [];
+  queryClient.setQueryData<SessionState>(sessionKey, { ...state, providers });
+}
+
+/** The server refused a request for want of a session (a 401). */
+export const expireSession = (queryClient: QueryClient) =>
+  recordSession(queryClient, { state: "signed_out" });
 
 /** Nothing fetched for one account may outlive it: sign-in, sign-out and expiry all clear it. */
 function forgetAccountData(queryClient: QueryClient) {
@@ -26,7 +46,7 @@ function forgetAccountData(queryClient: QueryClient) {
 export async function signIn(queryClient: QueryClient, credentials: Credentials) {
   const state = await sendJson<SessionState>("POST", "/v1/session", credentials);
   forgetAccountData(queryClient);
-  queryClient.setQueryData(sessionKey, state);
+  await recordSession(queryClient, state);
   return state;
 }
 
@@ -52,7 +72,7 @@ export function externalSignInHref(provider: string, next?: string) {
 export async function signOut(queryClient: QueryClient) {
   await sendJson<void>("DELETE", "/v1/session");
   forgetAccountData(queryClient);
-  queryClient.setQueryData<SessionState>(sessionKey, { state: "signed_out" });
+  await expireSession(queryClient);
 }
 
 /**

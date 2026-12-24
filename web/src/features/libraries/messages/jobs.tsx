@@ -4,7 +4,7 @@ import { defineMessages, plural } from "@/shared/lib/i18n";
 export const jobsMessages = defineMessages(
   {
     title: "Jobs",
-    count: (n: number) => `${n} ${plural.en(n, { one: "job", other: "jobs" })}`,
+    count: (n: number) => plural.en(n, { one: "# job", other: "# jobs" }),
     columns: {
       id: "Job ID",
       library: "Library",

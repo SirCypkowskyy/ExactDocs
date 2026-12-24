@@ -6,7 +6,7 @@ import {
   refusedCredential,
 } from "@/shared/lib/credentials";
 import { HttpError } from "@/shared/lib/http";
-import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { currentLanguage, formatNumber, type Language } from "@/shared/lib/i18n";
 import {
   filledRules,
   lines,
@@ -15,6 +15,7 @@ import {
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
+import { explained, type Failure } from "@/shared/ui/states/failure";
 import { MAX_URL_LENGTH, SKIP_CODES } from "../constants";
 import { addMessages } from "../messages/add";
 
@@ -30,9 +31,8 @@ export type AddedVersion = components["schemas"]["AddedVersion"];
 
 /** Where a failed request belongs in the form: next to the field it is about, else the alert. */
 export type AddField = "url" | "credential" | "id" | "ref" | "paths" | "tags";
-export interface AddProblem {
+export interface AddProblem extends Failure {
   field?: AddField;
-  message: string;
   /** The session is gone or the server is not set up: the way out is another page. */
   link?: { href: "/sign-in" | "/setup"; label: string };
   /** The library this repository already is (`/owner/repo`): the field links to it. */
@@ -78,16 +78,12 @@ const session = (error: HttpError, language: Language): AddProblem | undefined =
   if (error.status === 403 && error.code === "setup_required") {
     return { message: t.noAdmin, link: { href: "/setup", label: t.setUp } };
   }
-  if (error.status === 403) {
-    return { message: t.forbidden };
-  }
+  if (error.status === 403) return { message: t.forbidden };
   return undefined;
 };
 
-const generic = (error: HttpError, language: Language): AddProblem => ({
-  message: errorsIn(language).server(error.status),
-});
-const offline = (language: Language): AddProblem => ({ message: errorsIn(language).offline });
+/** A failure nothing below has better words for: what failed (when the page does not say it), and why. */
+const generic: (what: string, error: unknown, language: Language) => AddProblem = explained;
 
 /**
  * The address step: what to tell a person who pasted a URL that does not work. `sent` is the
@@ -98,10 +94,10 @@ export function explainCheckError(
   sent?: CredentialKind,
   language: Language = currentLanguage(),
 ): AddProblem {
-  if (!(error instanceof HttpError)) return offline(language);
+  const t = errorsIn(language);
+  if (!(error instanceof HttpError)) return generic(t.checkFailed, error, language);
   const gone = session(error, language);
   if (gone) return gone;
-  const t = errorsIn(language);
   switch (error.code) {
     case "invalid_repository_url":
       return { field: "url", message: t.invalidUrl };
@@ -126,18 +122,19 @@ export function explainCheckError(
         ? { field: "url", message: t.idTakenBy(error.libraryId), library: error.libraryId }
         : { field: "url", message: t.idTakenByRepository };
     default:
-      return generic(error, language);
+      return generic(t.checkFailed, error, language);
   }
 }
 
-/** The submit step. */
+/** The submit step. `failed` opens a failure without words of its own. */
 export function explainAddError(
   error: unknown,
   ref: string | null,
   sent?: CredentialKind,
   language: Language = currentLanguage(),
+  failed: string = errorsIn(language).addFailed,
 ): AddProblem {
-  if (!(error instanceof HttpError)) return offline(language);
+  if (!(error instanceof HttpError)) return generic(failed, error, language);
   const gone = session(error, language);
   if (gone) return gone;
   const t = errorsIn(language);
@@ -169,7 +166,7 @@ export function explainAddError(
       // The server names the limit and the setting an admin raises: say it as it is (#694).
       return { message: error.message };
     default:
-      return error.status === 422 ? { message: t.refused } : generic(error, language);
+      return error.status === 422 ? { message: t.refused } : generic(failed, error, language);
   }
 }
 
@@ -247,8 +244,8 @@ export function validateForm(
 }
 
 /** `1000` listed and a truncation marker: the real count is higher, so say "1000+". */
-export const skippedLabel = (summary: ProblemSummary) =>
-  summary.truncated ? `${summary.skipped}+` : String(summary.skipped);
+export const skippedLabel = (summary: ProblemSummary, language: Language = currentLanguage()) =>
+  `${formatNumber(summary.skipped, language)}${summary.truncated ? "+" : ""}`;
 
 /** The preview step: the same refusals as an add (minus the ID), and a busy server. */
 export function explainPreviewError(
@@ -260,7 +257,7 @@ export function explainPreviewError(
   if (error instanceof HttpError && error.code === "preview_busy") {
     return { message: errorsIn(language).busyPreviewing(error.retryAfter) };
   }
-  return explainAddError(error, ref, sent, language);
+  return explainAddError(error, ref, sent, language, errorsIn(language).previewFailed);
 }
 
 /** Why an older version ticked in the preview was not queued, and whether trying again can help. */
@@ -285,7 +282,7 @@ export function explainOlderVersionError(
   }
   // Offline, a busy or failing server: worth another go. A refusal about the tag itself is not.
   const retry = !(error instanceof HttpError) || error.status >= 500 || error.status === 429;
-  return { message: explainAddError(error, tag, undefined, language).message, retry };
+  return { message: explainAddError(error, tag, undefined, language, "").message, retry };
 }
 
 /** What a preview was asked for; a different one means the result on screen is out of date. */

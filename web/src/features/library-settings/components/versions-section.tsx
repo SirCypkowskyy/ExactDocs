@@ -34,6 +34,7 @@ import {
   type SettingsLibrary,
   type SettingsVersion,
 } from "../model/settings";
+import { AccessGate } from "./access/access-gate";
 import { SettingsSection } from "./settings-section";
 import { VersionsTable } from "./versions-table";
 
@@ -81,7 +82,8 @@ function AddVersionForm({
   const queryClient = useQueryClient();
   const focusAfterRender = useFocusAfterRender();
   // Known before the picker asks anything: a private repository's refs need a credential.
-  const { data: access, isPending: accessPending } = useQuery(accessQueryOptions(owner, repo));
+  const access = useQuery(accessQueryOptions(owner, repo));
+  const isPrivate = access.data?.private;
   // No version is preselected: adding one is a decision, not a default.
   const [choice, setChoice] = useState<RefChoice>({ kind: "none" });
   const [typed, setTyped] = useState("");
@@ -99,7 +101,7 @@ function AddVersionForm({
 
   const ref = refToSend(choice, typed);
   const kind = credentialKindFor(library.source_url);
-  const showCredential = Boolean(kind && (access?.private || askCredential));
+  const showCredential = Boolean(kind && (isPrivate || askCredential));
 
   function typedCredential(): { credential?: Credential; error?: string } {
     if (!kind || !showCredential || !draft.secret.trim()) return {};
@@ -167,9 +169,7 @@ function AddVersionForm({
       setDraft(EMPTY_CREDENTIAL);
       setListedWith(undefined);
       setAdded(result);
-      toast.success(t.importingToast(ref), {
-        description: t.importingDescription,
-      });
+      toast.success(t.importingToast(ref), { description: t.importingDescription });
     } catch (error) {
       refuse(explainAddVersion(error, ref, sent.credential?.kind, language));
     } finally {
@@ -198,7 +198,7 @@ function AddVersionForm({
     <form onSubmit={submit} noValidate>
       <h3 className="text-section font-semibold">{t.add}</h3>
       <div className="mt-4">
-        <FormAlert id="add-version-alert" message={problem?.message} link={problem?.link} />
+        <FormAlert id="add-version-alert" {...problem} />
       </div>
       <div className="flex flex-col gap-5">
         {showCredential && kind && (
@@ -208,7 +208,7 @@ function AddVersionForm({
               kind={kind}
               draft={draft}
               error={credentialError}
-              hint={access?.private ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint}
+              hint={isPrivate ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint}
               onChange={(d) => {
                 setDraft(d);
                 setCredentialError(undefined);
@@ -217,12 +217,12 @@ function AddVersionForm({
             />
           </div>
         )}
-        {!accessPending && (
+        <AccessGate access={access}>
           <RefPicker
             url={library.source_url}
             credential={listedWith}
             explainRefusal={listRefused}
-            unlisted={access?.private ? t.unlisted : undefined}
+            unlisted={isPrivate ? t.unlisted : undefined}
             choice={choice}
             typed={typed}
             error={fieldError}
@@ -241,15 +241,15 @@ function AddVersionForm({
               setFieldError(undefined);
             }}
           />
-        )}
+        </AccessGate>
         <p className="text-body text-muted-foreground">{t.sameRules}</p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="ghost" onClick={onClose}>
             {cancel}
           </Button>
-          <Button type="submit" pending={pending} aria-disabled={pending} className="min-w-32">
-            {!pending && <Plus aria-hidden="true" data-icon-motion="turn" />}
-            {pending ? t.adding : t.addVersion}
+          <Button type="submit" pending={pending} className="min-w-32">
+            <Plus aria-hidden="true" data-icon-motion="turn" />
+            {t.addVersion}
           </Button>
         </div>
       </div>
@@ -299,9 +299,7 @@ export function VersionsSection(props: Props) {
       refreshLibraries(queryClient);
     },
     onError: (error, version) => {
-      setProblem(
-        explainRemove(error, errorMessages[language].remove.version(version.ref), language),
-      );
+      setProblem(explainRemove(error, errorMessages[language].remove.version(version.ref)));
       refreshLibraries(queryClient);
     },
   });
@@ -383,9 +381,9 @@ export function VersionsSection(props: Props) {
         phrase={removing?.ref ?? ""}
         initialFocus="phrase"
         confirmLabel={t.confirm}
-        pendingLabel={page.confirm.removing}
         pending={remove.isPending}
         error={problem?.message}
+        cause={problem?.cause}
         errorTone={problem?.tone}
         errorLink={problem?.link}
         onConfirm={() => removing && remove.mutate(removing)}

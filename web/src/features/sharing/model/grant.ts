@@ -1,6 +1,7 @@
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import { messages } from "../messages";
 
 export type Grant = components["schemas"]["LibraryGrantSummary"];
@@ -34,7 +35,7 @@ export function explainSharingError(
   language: Language = currentLanguage(),
 ): string {
   const t = messagesFor(messages, language).errors;
-  if (!(error instanceof HttpError)) return t.offline;
+  if (!(error instanceof HttpError)) return failureReason(error, language);
   switch (error.code) {
     case "forbidden":
       return error.message.includes("creator") ? t.creatorOnly : t.adminOnly;
@@ -53,5 +54,5 @@ export function explainSharingError(
     if (first) return t.refusedField(String(first.loc.at(-1)), first.msg);
     return t.refused(error.message);
   }
-  return t.other(error.status);
+  return failureReason(error, language);
 }

@@ -182,11 +182,27 @@ describe("TagEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add tag" }));
     await userEvent.type(screen.getByRole("textbox", { name: "New tag" }), "fine{Enter}");
     expect(await screen.findByText(/starts with a letter or digit/)).toBeVisible();
+    // The error has a mark as well as a colour, and goes as soon as the value changes.
+    const status = screen.getByRole("status");
+    expect(status.querySelector("svg")).not.toBeNull();
+    const input = screen.getByRole("textbox", { name: "New tag" });
+    await userEvent.type(input, "r");
+    expect(status).toHaveTextContent("");
+    expect(input).not.toHaveAttribute("aria-invalid");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("textbox", { name: "New tag" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("");
     // Focus goes back where the field was opened from, not to the top of the page.
     expect(screen.getByRole("button", { name: "Add tag" })).toHaveFocus();
+  });
+
+  it("says why the tags could not be saved when the server fails", async () => {
+    serve(() => Response.json({ error: "internal", detail: "x", fields: [] }, { status: 500 }));
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Remove tag onboarding" }));
+    expect(
+      await screen.findByText(/^The tags could not be saved. The server failed to answer/),
+    ).toBeInTheDocument();
   });
 
   it("returns focus to Add tag when the field is cancelled", async () => {

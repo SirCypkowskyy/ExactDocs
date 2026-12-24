@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiLabels } from "@/shared/lib/ai-queries";
@@ -183,6 +183,7 @@ function renderPage() {
       />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 const section = async () =>
@@ -455,6 +456,45 @@ describe("profiles while they load or fail", () => {
     expect(within(profile).queryByText(/not available/)).not.toBeInTheDocument();
   });
 
+  it("reads the profiles again on Try again", async () => {
+    let healthy = false;
+    serve(stored, undefined, async () =>
+      healthy
+        ? Response.json({ providers: PROVIDERS })
+        : Response.json({ error: "internal", detail: "x", fields: [] }, { status: 500 }),
+    );
+    renderPage();
+    const ai = await section();
+    healthy = true;
+    await userEvent.click(await ai.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(ai.getByLabelText("LLM profile")).toBeEnabled());
+    expect(ai.queryByText(/could not be read/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the form and its edits when reading the settings again fails", async () => {
+    serve(HYBRID);
+    const queryClient = renderPage();
+    const ai = await section();
+    const budget = await ai.findByLabelText(/US dollars per day/);
+    await userEvent.type(budget, "1");
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    await act(() => queryClient.refetchQueries());
+
+    expect(ai.getByLabelText(/US dollars per day/)).toBe(budget);
+    expect(budget).toHaveValue("1");
+    expect(ai.queryByText(/Couldn't load the retrieval settings/)).not.toBeInTheDocument();
+  });
+
+  it("offers to load the settings again when the first load failed", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    renderPage();
+    const ai = await section();
+    expect(await ai.findByText(/Couldn't load the retrieval settings\. .*500/)).toBeInTheDocument();
+    serve(HYBRID);
+    await userEvent.click(ai.getByRole("button", { name: "Try again" }));
+    expect(await ai.findByLabelText(/US dollars per day/)).toBeInTheDocument();
+  });
+
   it("keeps a stored budget above a lowered instance limit, warns, and saves other changes", async () => {
     const lowered = {
       ...HYBRID,
@@ -626,7 +666,9 @@ describe("retrieval model", () => {
     expect(explainRetrievalSave(e("budget_above_instance")).message).toBe("the words");
     expect(explainRetrievalSave(e("provider_unsupported")).message).toBe("the words");
     expect(explainRetrievalSave(e("thinking_unsupported")).message).toBe("the words");
-    expect(explainRetrievalSave(new TypeError("offline")).message).toMatch(/Can't reach/);
+    expect(explainRetrievalSave(new TypeError("offline")).message).toMatch(
+      /^Couldn't save the changes\. /,
+    );
   });
 });
 

@@ -32,28 +32,27 @@ function enKind(w: {
   /** “imported”: what a counted item is once done. */
   done: string;
 }): JobKindMessages {
-  const units = (n: number) => plural.en(n, { one: w.unit, other: `${w.unit}s` });
+  const units = (n: number) => plural.en(n, { one: `# ${w.unit}`, other: `# ${w.unit}s` });
   const after = (done: number, total: number | null) =>
-    `${done}${total !== null ? ` of ${total}` : ""} ${units(total ?? done)}`;
+    total !== null ? `${formatNumber(done, "en")} of ${units(total)}` : units(done);
   return {
     queued: `${w.noun} queued.`,
     running: w.running,
     finished: (done, skipped) =>
       w.unit === "file"
-        ? `${w.noun} finished. ${done} ${units(done)} ${w.done}, ${skipped} skipped.`
-        : `${w.noun} finished. ${done} ${units(done)} ${w.done}.`,
+        ? `${w.noun} finished. ${units(done)} ${w.done}, ${skipped} skipped.`
+        : `${w.noun} finished. ${units(done)} ${w.done}.`,
     failed: (error) => `${w.noun} failed. ${error ?? ""}`.trim(),
     cancelled: `${w.noun} cancelled.`,
     meter: (id) => `${w.noun} progress for ${id}`,
-    progress: (done, total) => `${done} of ${total} ${units(total)}`,
+    progress: (done, total) => after(done, total),
     starting: w.unit === "file" ? "Reading the repository" : "Starting",
     doneCount: (done, skipped) =>
-      `${done} ${units(done)} ${w.done}${w.unit === "file" && skipped !== "0" ? `, ${skipped} skipped` : ""}`,
+      `${units(done)} ${w.done}${w.unit === "file" && skipped !== "0" ? `, ${skipped} skipped` : ""}`,
     cancelledAfter: (by, done, total) =>
       `Cancelled${by ? ` by ${by}` : ""} after ${after(done, total)}`,
     stoppedAfter: (done, total) => `Stopped after ${after(done, total)}`,
-    triedAll: (total) =>
-      `Failed: all ${total} ${units(total)} tried, not every one could be ${w.done}`,
+    triedAll: (total) => `Failed: all ${units(total)} tried, not every one could be ${w.done}`,
   };
 }
 
@@ -134,7 +133,8 @@ export const progressMessages = defineMessages(
       }),
     },
     waitingForWorker: "Waiting for a free worker",
-    valueText: (done: number, total: number) => `${done} of ${total}`,
+    valueText: (done: number, total: number) =>
+      `${formatNumber(done, "en")} of ${formatNumber(total, "en")}`,
     heading: {
       failed: "Import failed",
       cancelled: "Import cancelled",
@@ -145,6 +145,7 @@ export const progressMessages = defineMessages(
     gone: "We can't find this import any more, so its progress can't be shown. The library list shows where things stand.",
     lostContact: "Lost contact, retrying…",
     lineGone: (label: string) => `Progress for ${label} is gone.`,
+    stopped: "Its progress can't be shown.",
     cancelLabel: (id: string) => `the import of ${id}`,
     libraryFailed: (settings: (text: string) => ReactNode) => (
       <>
@@ -163,7 +164,7 @@ export const progressMessages = defineMessages(
     toast: {
       imported: (what: string) => `Imported ${what}`,
       importedDetail: (done: number, skipped: string) =>
-        `${done} ${plural.en(done, { one: "file", other: "files" })} imported${skipped !== "0" ? `, ${skipped} skipped` : ""}.`,
+        `${plural.en(done, { one: "# file", other: "# files" })} imported${skipped !== "0" ? `, ${skipped} skipped` : ""}.`,
       failed: (what: string) => `Import of ${what} failed`,
     },
     cancel: {
@@ -173,16 +174,15 @@ export const progressMessages = defineMessages(
       stopsAfterStep: "It stops after the current step and keeps what it finished.",
       confirm: "Yes, cancel",
       keep: "Keep it",
-      offline: "Can't reach the server. Try again.",
+      failed: "Couldn't cancel the job.",
       forbidden: "Your role on this library doesn't allow cancelling jobs.",
       ended: "The job ended before it could be cancelled.",
-      server: (status: number) => `Something went wrong on the server (${status}). Try again.`,
     },
     skipped: {
       title: "Skipped files",
       leftOut: "These were left out of the version. The rest was imported.",
       firstOnly: (n: number) =>
-        `Showing the first ${n} skipped files. More were skipped for the same kinds of reasons.`,
+        `Showing the first ${plural.en(n, { one: "skipped file", other: "# skipped files" })}. More were skipped for the same kinds of reasons.`,
       notes: "Imported with a note",
       columns: { path: "Path", problem: "Problem", result: "Result" },
       results: { skipped: "Skipped" },
@@ -252,6 +252,7 @@ export const progressMessages = defineMessages(
     gone: "Nie można już znaleźć tego importu, więc nie da się pokazać jego postępu. Aktualny stan widać na liście bibliotek.",
     lostContact: "Utracono połączenie, ponawianie…",
     lineGone: (label) => `Postęp dla ${label} nie jest już dostępny.`,
+    stopped: "Nie można pokazać postępu.",
     cancelLabel: (id) => `import ${id}`,
     libraryFailed: (settings) => (
       <>
@@ -281,10 +282,9 @@ export const progressMessages = defineMessages(
       stopsAfterStep: "Zatrzyma się po bieżącym kroku i zachowa to, co już ukończyło.",
       confirm: "Tak, anuluj",
       keep: "Zostaw",
-      offline: "Nie można połączyć się z serwerem. Spróbuj ponownie.",
+      failed: "Nie udało się anulować zadania.",
       forbidden: "Twoja rola w tej bibliotece nie pozwala anulować zadań.",
       ended: "Zadanie zakończyło się, zanim udało się je anulować.",
-      server: (status) => `Wystąpił błąd na serwerze (${status}). Spróbuj ponownie.`,
     },
     skipped: {
       title: "Pominięte pliki",

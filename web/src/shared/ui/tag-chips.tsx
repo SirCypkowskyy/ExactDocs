@@ -5,6 +5,8 @@ import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { parseTags, sameTag, toggleTag, visibleTags } from "../lib/tags";
 import { messages } from "./messages";
+import { stateMessages } from "./states/messages";
+import { RetryButton } from "./states/retry-button";
 import { Tag } from "./tags";
 
 interface TagChipsProps {
@@ -13,6 +15,9 @@ interface TagChipsProps {
   /** The `tags` URL param. */
   value: string | undefined;
   loading: boolean;
+  /** The tags failed to load; `onRetry` asks for them again. */
+  failed: boolean;
+  onRetry: () => unknown;
   /** The version has more tags than are offered. */
   truncated: boolean;
   onChange: (tags: string | undefined) => void;
@@ -30,19 +35,22 @@ export function TagChips({
   facets,
   value,
   loading,
+  failed,
+  onRetry,
   truncated,
   onChange,
   trailing,
   fixedRow = false,
 }: TagChipsProps) {
   const t = useMessages(messages).tags;
+  const s = useMessages(stateMessages);
   const selected = parseTags(value);
   const counts = new Map(facets.map((f) => [f.tag.toLowerCase(), f.count]));
   const shown = visibleTags(
     selected,
     facets.map((f) => f.tag),
   );
-  if (!loading && shown.length === 0) return null;
+  if (!loading && !failed && shown.length === 0) return null;
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{t.filter}</legend>
@@ -84,6 +92,12 @@ export function TagChips({
               );
             })}
       </div>
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-small font-medium">{s.tagsFailed}</p>
+          <RetryButton variant="ghost" onRetry={onRetry} />
+        </div>
+      )}
       {truncated && <p className="mt-1.5 text-small text-muted-foreground">{t.truncated}</p>}
     </fieldset>
   );

@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, Copy, FileText, FolderOpen, Link2 } from "lucide-react";
 import { useId, useMemo } from "react";
-import { toast } from "sonner";
 import { useMessages } from "@/shared/lib/i18n";
 import { tagsQueryOptions } from "@/shared/lib/tags-query";
 import { Bytes, Chips } from "@/shared/ui/data-table/cells";
@@ -17,6 +16,8 @@ import {
   useDataTable,
 } from "@/shared/ui/data-table/use-data-table";
 import { Section } from "@/shared/ui/page";
+import { Skeleton as Bar } from "@/shared/ui/skeleton";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { articlesSource, type VersionArgs } from "../api/browse-queries";
 import { ARTICLES_TABLE, SHOWN_TAGS } from "../constants";
 import { messages } from "../messages";
@@ -29,6 +30,7 @@ import {
   type Version,
 } from "../model/browse";
 import { blobUrl } from "../render/urls";
+import { JobsLink } from "./states/jobs-link";
 
 /*
  * Every article of the version (blocks-map §2.3, up to 7,000): numbered pages sorted and filtered
@@ -125,15 +127,13 @@ function useTagsFilter(
     const known = (counted.data?.tags ?? []).map((f) => f.tag);
     const seen = new Set(known);
     const values = [...known, ...(picked ?? []).filter((p) => !seen.has(p))];
-    return { id: "tags", title: t.tags, options: values.map((v) => ({ value: v, label: v })) };
-  }, [counted.data, picked, t]);
-}
-
-function copy(text: string, done: string) {
-  void navigator.clipboard?.writeText(text).then(
-    () => toast.success(done),
-    () => {},
-  );
+    return {
+      id: "tags",
+      title: t.tags,
+      options: values.map((v) => ({ value: v, label: v })),
+      ...(counted.isLoadingError && { onRetry: counted.refetch }),
+    };
+  }, [counted.data, counted.isLoadingError, counted.refetch, picked, t]);
 }
 
 export function ArticlesTable({ owner, repo, library, version, search }: Props) {
@@ -185,7 +185,7 @@ export function ArticlesTable({ owner, repo, library, version, search }: Props) 
         label: t.copyPath,
         icon: Copy,
         motion: "pop",
-        onSelect: () => copy(article.path, t.pathCopied),
+        onSelect: () => void copyText(article.path, t.pathCopied),
       },
       {
         id: "copy-link",
@@ -199,7 +199,7 @@ export function ArticlesTable({ owner, repo, library, version, search }: Props) 
             params: { owner, repo },
             search: { version: version.ref, path: article.path },
           });
-          copy(new URL(href, window.location.href).href, t.linkCopied);
+          void copyText(new URL(href, window.location.href).href, t.linkCopied);
         },
       },
       ...(onHost
@@ -233,7 +233,15 @@ export function ArticlesTable({ owner, repo, library, version, search }: Props) 
       id={`${id}-articles`}
       title={t.articles}
       icon={<FileText />}
-      description={model.total !== undefined && <span className="num">{t.count(model.total)}</span>}
+      description={
+        model.total !== undefined ? (
+          <span className="num">{t.count(model.total)}</span>
+        ) : (
+          model.status === "pending" && (
+            <Bar className="pending-in inline-block h-4 w-20 align-middle" />
+          )
+        )
+      }
       className="mt-8 border-t border-rule pt-5"
     >
       <DataTableToolbar
@@ -245,7 +253,12 @@ export function ArticlesTable({ owner, repo, library, version, search }: Props) 
         label={t.articles}
         rowActions={actions}
         rowLabel={(a) => a.path}
-        empty={{ icon: FileText, title: t.none }}
+        empty={{
+          icon: FileText,
+          title: t.none,
+          body: t.noneHint,
+          action: <JobsLink library={library.id} version={version.ref} />,
+        }}
         noMatch={{ title: t.noMatch }}
         errorMessage={t.loadFailed}
         // Not the kit's "Try again": the file tree beside it has that one.

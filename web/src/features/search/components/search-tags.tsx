@@ -24,6 +24,8 @@ export function SearchTags({ ctx, onTags, onMatch, tagCount }: SearchTagsProps) 
       facets={counted.data?.tags ?? []}
       value={ctx.tags}
       loading={counted.isPending}
+      failed={counted.isLoadingError}
+      onRetry={counted.refetch}
       truncated={counted.data?.truncated ?? false}
       onChange={onTags}
       fixedRow

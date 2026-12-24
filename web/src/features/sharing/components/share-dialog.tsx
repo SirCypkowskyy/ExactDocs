@@ -2,10 +2,17 @@ import { type FormEvent, useState } from "react";
 import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { SelectField } from "@/shared/ui/select-field";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { putGrant } from "../api/grants";
 import { messages } from "../messages";
 import {
@@ -51,21 +58,27 @@ function Body({
   const language = useLanguage();
   const [kind, setKind] = useState<SubjectKind>("user");
   const [role, setRole] = useState<GrantedRole>("viewer");
-  const [subjectError, setSubjectError] = useState<string>();
-  const [problem, setProblem] = useState<string>();
+  const [errors, setErrors] = useState<{ subject?: string }>({});
+  const [problem, setProblem] = useState<{ message: string; cause: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
+
+  const check = (form: HTMLFormElement) => {
+    const subject = String(new FormData(form).get("share-subject") ?? "").trim();
+    const missing = kind === "user" ? t.share.enterUsername : t.share.enterGroup;
+    return { subject, found: subject ? {} : { subject: missing } };
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const subject = String(new FormData(event.currentTarget).get("share-subject") ?? "").trim();
+    const { subject, found } = check(event.currentTarget);
     setProblem(undefined);
+    setErrors(found);
     if (!subject) {
-      setSubjectError(kind === "user" ? t.share.enterUsername : t.share.enterGroup);
       document.getElementById("share-subject")?.focus();
       return;
     }
-    setSubjectError(undefined);
     setPending(true);
     try {
       await putGrant(owner, repo, { kind, subject, role });
@@ -73,10 +86,10 @@ function Body({
       onDone();
     } catch (error) {
       if (error instanceof HttpError && error.code === "unknown_account") {
-        setSubjectError(explainSharingError(error, language));
+        setErrors({ subject: explainSharingError(error, language) });
         document.getElementById("share-subject")?.focus();
       } else {
-        setProblem(explainSharingError(error, language));
+        setProblem({ message: explainSharingError(error, language), cause: error });
       }
     } finally {
       setPending(false);
@@ -84,11 +97,15 @@ function Body({
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form
+      onSubmit={submit}
+      onInput={(e) => setErrors(standingErrors(errors, check(e.currentTarget).found, e))}
+      noValidate
+    >
       <DialogTitle>{t.share.title(libraryId)}</DialogTitle>
       <DialogDescription>{t.share.description}</DialogDescription>
       <div className="mt-5">
-        <FormAlert id="share-alert" message={problem} />
+        <FormAlert id="share-alert" {...problem} />
       </div>
       <div className="flex flex-col gap-4">
         <fieldset className="flex flex-col gap-2">
@@ -101,7 +118,10 @@ function Body({
                   name="share-kind"
                   value={k}
                   checked={kind === k}
-                  onChange={() => setKind(k)}
+                  onChange={() => {
+                    setKind(k);
+                    setErrors({});
+                  }}
                   className="size-4 accent-primary"
                 />
                 {k === "user" ? t.share.person : t.share.group}
@@ -116,7 +136,7 @@ function Body({
           autoCapitalize="none"
           spellCheck={false}
           hint={kind === "group" ? t.share.groupHint : undefined}
-          error={subjectError}
+          error={errors.subject}
         />
         <SelectField
           id="share-role"

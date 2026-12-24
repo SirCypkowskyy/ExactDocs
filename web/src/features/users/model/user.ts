@@ -6,6 +6,7 @@ import {
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import { RESERVED_IN_USERNAME } from "../constants";
 import { messages } from "../messages";
 
@@ -51,7 +52,7 @@ export function validateNewUser(
 /** One sentence a person can act on, for any failure of the users API. */
 export function explainUserError(error: unknown, language: Language = currentLanguage()): string {
   const t = messages[language].errors;
-  if (!(error instanceof HttpError)) return t.offline;
+  if (!(error instanceof HttpError)) return failureReason(error, language);
   switch (error.code) {
     case "username_taken":
       return t.usernameTaken;
@@ -68,7 +69,7 @@ export function explainUserError(error: unknown, language: Language = currentLan
   }
   if (error.status === 401) return t.sessionEnded;
   if (error.status === 422) return explainInvalidRequest(error, language);
-  return t.other(error.status);
+  return failureReason(error, language);
 }
 
 /** A 422 without a domain code: name the field the server refused, with its reason. */

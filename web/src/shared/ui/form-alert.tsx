@@ -1,8 +1,11 @@
 import { CircleAlert, Info } from "lucide-react";
+import { RequestId } from "./states/load-failed";
 
 interface FormAlertProps {
   id: string;
   message?: string | undefined;
+  /** The error behind the message: a server error shows its request ID. */
+  cause?: unknown;
   /** A way out of the problem: a plain link after the message. */
   link?: { href: string; label: string } | undefined;
   /** `info` is for a wait state, not a mistake: neutral ink, no red. */
@@ -13,7 +16,7 @@ interface FormAlertProps {
  * Form-level error. The `role="alert"` region is always mounted, so screen readers announce the
  * text when it arrives; it fades in (opacity and a 4 px rise, never the height).
  */
-export function FormAlert({ id, message, link, tone = "error" }: FormAlertProps) {
+export function FormAlert({ id, message, cause, link, tone = "error" }: FormAlertProps) {
   const open = Boolean(message);
   return (
     <div id={id} role="alert">
@@ -30,7 +33,7 @@ export function FormAlert({ id, message, link, tone = "error" }: FormAlertProps)
               className="mt-0.5 size-4 shrink-0"
             />
           )}
-          <span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             {message}
             {link && (
               <>
@@ -40,6 +43,7 @@ export function FormAlert({ id, message, link, tone = "error" }: FormAlertProps)
                 </a>
               </>
             )}
+            <RequestId error={cause} />
           </span>
         </p>
       )}

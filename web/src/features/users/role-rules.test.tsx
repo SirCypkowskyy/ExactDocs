@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/shared/lib/http";
+import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { ruleText } from "@/shared/lib/role-rules";
 import { TestRouter } from "@/shared/lib/test-router";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { RulesCell } from "./components/rule-cells";
 import { RoleRulesPage, UsersPage } from "./index";
 import { explainRuleError, sourcesOf } from "./model/role-rule";
 
@@ -63,8 +65,11 @@ const providers = [
 ];
 
 /** A role rules API: list, add, remove (removing `r1` refused as the last admin when asked). */
-function stubApi({ lastAdmin = false, extra = [] as Record<string, unknown>[] } = {}) {
-  let rules: Record<string, unknown>[] = [configured, ...extra, stored];
+function stubApi({
+  lastAdmin = false,
+  extra = [] as Record<string, unknown>[],
+  rules = [configured, ...extra, stored] as Record<string, unknown>[],
+} = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/api/v1/role-rules" && method === "GET") return json({ rules, providers });
@@ -119,6 +124,7 @@ function renderAt(path: "/users/rules" | "/users") {
       </TooltipProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 describe("role rules page", () => {
@@ -129,6 +135,8 @@ describe("role rules page", () => {
     renderAt("/users/rules");
 
     const table = await screen.findByRole("table", { name: "Role rules" });
+    // Its headers are there at once; the rows follow.
+    await within(table).findByText(/group ops/);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("group ops");
     expect(rows[0]).toHaveTextContent("Configuration file");
@@ -143,11 +151,48 @@ describe("role rules page", () => {
     renderAt("/users/rules");
 
     const table = await screen.findByRole("table", { name: "Role rules" });
-    const row = within(table).getByRole("row", { name: /every account/ });
+    const row = await within(table).findByRole("row", { name: /every account/ });
     expect(row).toHaveTextContent("viewer on every library");
     expect(row).toHaveTextContent("Every account (local included)");
     expect(row).toHaveTextContent("Configuration file");
     expect(within(row).queryByRole("button")).toBeNull();
+  });
+
+  it("offers the first rule where there is none", async () => {
+    stubApi({ rules: [] });
+    renderAt("/users/rules");
+    await screen.findByText("No rules yet");
+    // The page header's, then the empty state's own.
+    const [, add] = screen.getAllByRole("button", { name: "Add rule" });
+    await userEvent.click(add as HTMLElement);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+  });
+
+  it("says why the list did not load, and tries again", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    renderAt("/users/rules");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't load the role rules. ExactDocs didn't answer.",
+    );
+    stubApi();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/group ops/)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the rules when a refresh fails, and says that they may be out of date", async () => {
+    stubApi();
+    const client = renderAt("/users/rules");
+    expect(await screen.findByText(/group ops/)).toBeVisible();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't refresh this, so it may be out of date. ExactDocs didn't answer.",
+    );
+    expect(screen.getByText(/group ops/)).toBeVisible();
+    stubApi();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("adds a rule for a provider that takes stored rules", async () => {
@@ -211,6 +256,33 @@ describe("role rules page", () => {
     const row = (await within(table).findByText("carol")).closest("tr") as HTMLElement;
     expect(await within(row).findByText("From a rule")).toBeVisible();
     expect(within(row).getByText("group ops → instance admin")).toBeInTheDocument();
+  });
+});
+
+describe("an account's rules before the rules list is there", () => {
+  afterEach(() => act(() => resetPreferences()));
+
+  const cell = (count: number) => (
+    <RulesCell user={{ rules: Array(count).fill("x") } as never} rules={undefined} />
+  );
+
+  it("are counted, in every plural form", () => {
+    const { container, rerender } = render(cell(1));
+    expect(container).toHaveTextContent(/^1 rule$/);
+    rerender(cell(2));
+    expect(container).toHaveTextContent(/^2 rules$/);
+    act(() => setPreferences({ language: "pl" }));
+    for (const [n, text] of [
+      [1, "1 reguła"],
+      [2, "2 reguły"],
+      [5, "5 reguł"],
+      [22, "22 reguły"],
+    ] as const) {
+      rerender(cell(n));
+      expect(container).toHaveTextContent(text);
+    }
+    rerender(cell(0));
+    expect(container).toHaveTextContent("–");
   });
 });
 

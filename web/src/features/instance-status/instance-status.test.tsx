@@ -438,6 +438,31 @@ describe("the release check's switch", () => {
     await waitFor(() => expect(toggle).toBeChecked());
   });
 
+  it("turns at once, and turns back with the reason when the server refuses", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    serve({}).mockImplementation(async (_input: string, init?: RequestInit) => {
+      if (init?.method !== "PUT") return Response.json(releaseOf({}));
+      await gate;
+      return Response.json({ error: "internal" }, { status: 503 });
+    });
+    renderSetting();
+    const toggle = await screen.findByRole("switch", { name: "Release check" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await userEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    release();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't save.*error 503/);
+    expect(toggle).not.toBeChecked();
+  });
+
+  it("says when the setting could not be loaded, instead of showing it as off", async () => {
+    serve({}).mockImplementation(async () => Response.json({ error: "x" }, { status: 500 }));
+    renderSetting();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Couldn't load this setting/);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   it("cannot change a check the server's configuration sets", async () => {
     serve({ configured: true });
     renderSetting();

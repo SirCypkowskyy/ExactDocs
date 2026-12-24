@@ -14,6 +14,7 @@ from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.identity.dtos import CreateFirstAdminCommand, CreateTokenCommand
+from request_ids import same_but_for_id
 from scripted_explorer import ScriptedModels, answering, scripted_ai
 
 ALLOWED = "/acme/payments"
@@ -63,7 +64,7 @@ async def test_search_of_a_library_outside_the_token_is_a_404_like_a_missing_one
     ]
 
     assert [r.status_code for r in refused] == [404, 404]
-    assert refused[0].text.replace(HIDDEN, MISSING) == refused[1].text
+    assert same_but_for_id(refused[0]).replace(HIDDEN, MISSING) == same_but_for_id(refused[1])
 
 
 async def test_an_answer_over_a_library_outside_the_token_is_a_404_like_a_missing_one(
@@ -75,4 +76,4 @@ async def test_an_answer_over_a_library_outside_the_token_is_a_404_like_a_missin
     ]
 
     assert [r.status_code for r in refused] == [404, 404]
-    assert refused[0].text.replace(HIDDEN, MISSING) == refused[1].text
+    assert same_but_for_id(refused[0]).replace(HIDDEN, MISSING) == same_but_for_id(refused[1])

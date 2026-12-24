@@ -125,6 +125,7 @@ function Body({
         <FormAlert
           id="token-alert"
           message={failure && explainTokenError(failure.error, language)}
+          cause={failure?.error}
           link={
             failure && isSessionEnded(failure.error)
               ? { href: "/sign-in", label: t.signIn }
@@ -143,7 +144,10 @@ function Body({
           placeholder={t.namePlaceholder}
           hint={t.nameHint}
           error={nameMissing ? t.nameRequired : undefined}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (e.target.value.trim()) setNameMissing(false);
+          }}
         />
         <SelectField
           id="token-expiry"
@@ -183,7 +187,7 @@ function Body({
           {c.cancel}
         </Button>
         <Button type="submit" pending={pending}>
-          {!pending && <Plus aria-hidden="true" data-icon-motion="turn" />}
+          <Plus aria-hidden="true" data-icon-motion="turn" />
           {t.submit}
         </Button>
       </div>

@@ -3,9 +3,17 @@ import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { restoreRowFocus } from "@/shared/ui/data-table/row-actions";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { KeepWhileClosing } from "@/shared/ui/states/keep-while-closing";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { resetUserPassword } from "../api/users-query";
 import { messages } from "../messages";
 import { explainUserError, type FieldErrors, type User, validatePassword } from "../model/user";
@@ -22,11 +30,21 @@ export function ResetPasswordDialog({ user, onClose, onReset }: Props) {
     <DialogRoot open={user !== undefined} onOpenChange={(open) => !open && onClose()}>
       {/* Opened from a row's menu: focus goes back to that row when it closes. */}
       <DialogContent onCloseAutoFocus={restoreRowFocus}>
-        {user && <Body user={user} onClose={onClose} onReset={() => onReset(user)} />}
+        <KeepWhileClosing open={user !== undefined}>
+          {user && <Body user={user} onClose={onClose} onReset={() => onReset(user)} />}
+        </KeepWhileClosing>
       </DialogContent>
     </DialogRoot>
   );
 }
+
+const valuesOf = (form: HTMLFormElement) => {
+  const data = new FormData(form);
+  return {
+    password: String(data.get("reset-password") ?? ""),
+    confirm: String(data.get("reset-confirm") ?? ""),
+  };
+};
 
 function Body({
   user,
@@ -44,13 +62,13 @@ function Body({
   // The failure itself, so its words follow the language if it changes meanwhile.
   const [failure, setFailure] = useState<{ error: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const form = new FormData(event.currentTarget);
-    const password = String(form.get("reset-password") ?? "");
-    const found = validatePassword(password, String(form.get("reset-confirm") ?? ""), language);
+    const { password, confirm } = valuesOf(event.currentTarget);
+    const found = validatePassword(password, confirm, language);
     setFields(found);
     setFailure(undefined);
     const first = (["password", "confirm"] as const).find((k) => found[k]);
@@ -69,14 +87,20 @@ function Body({
     }
   }
 
+  function correct(event: FormEvent<HTMLFormElement>) {
+    const { password, confirm } = valuesOf(event.currentTarget);
+    setFields(standingErrors(fields, validatePassword(password, confirm, language), event));
+  }
+
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={submit} onInput={correct} noValidate>
       <DialogTitle>{t.title(user.username)}</DialogTitle>
       <DialogDescription>{t.description}</DialogDescription>
       <div className="mt-5">
         <FormAlert
           id="reset-alert"
           message={failure && explainUserError(failure.error, language)}
+          cause={failure?.error}
         />
       </div>
       <div className="flex flex-col gap-4">

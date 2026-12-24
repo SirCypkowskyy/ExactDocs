@@ -13,13 +13,6 @@ export const ROLE_ICONS: Record<GrantedRole, { icon: LucideIcon; motion: IconMot
   admin: { icon: ShieldCheck, motion: "pop" },
 };
 
-export const SKELETON_ROWS = [
-  ["w-24", "w-14", "w-40"],
-  ["w-20", "w-14", "w-40"],
-  ["w-28", "w-14", "w-40"],
-  ["w-32", "w-16", "w-20"],
-] as const;
-
 export const ROLE_LOWER: Record<Role, string> = {
   viewer: "viewer",
   contributor: "contributor",

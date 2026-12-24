@@ -85,7 +85,6 @@ export const rulesMessages = defineMessages(
       all: (name: string) => `Rules that match ${name}`,
     },
     errors: {
-      offline: "Can't reach the server. Check your connection and try again.",
       sessionEnded: "Your session ended. Sign in again to manage role rules.",
       forbidden: "Only the server's operators manage role rules.",
       exists: "This provider already has that rule.",
@@ -95,7 +94,6 @@ export const rulesMessages = defineMessages(
         "Removing this rule would leave no enabled admin. Make someone else an admin first.",
       gone: "The rule or its provider is gone. Reload the page.",
       invalid: (why: string) => `The server refused the rule: ${why}`,
-      other: (status: number) => `Something went wrong (${status}). Try again.`,
     },
   },
   {
@@ -181,7 +179,6 @@ export const rulesMessages = defineMessages(
       all: (name) => `Reguły obejmujące użytkownika ${name}`,
     },
     errors: {
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       sessionEnded: "Sesja wygasła. Zaloguj się ponownie, aby zarządzać regułami ról.",
       forbidden: "Regułami ról zarządzają tylko operatorzy serwera.",
       exists: "Ten dostawca ma już taką regułę.",
@@ -191,7 +188,6 @@ export const rulesMessages = defineMessages(
         "Usunięcie tej reguły nie zostawiłoby żadnego aktywnego administratora. Najpierw nadaj komuś rolę administratora.",
       gone: "Reguła lub jej dostawca już nie istnieje. Odśwież stronę.",
       invalid: (why) => `Serwer odrzucił regułę: ${why}`,
-      other: (status) => `Coś poszło nie tak (${status}). Spróbuj ponownie.`,
     },
   },
 );

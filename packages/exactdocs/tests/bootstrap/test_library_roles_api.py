@@ -52,6 +52,7 @@ from exactdocs.identity.dtos import (
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
+from request_ids import same_but_for_id
 
 IMPORTED = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
 LIBRARIES = [
@@ -639,7 +640,7 @@ async def test_scoped_hidden_and_missing_library_errors_have_identical_details(
         missing = await client.request(method, missing_path + suffix, **options)
         assert hidden.status_code == missing.status_code == 404
         assert hidden.json()["error"] == missing.json()["error"] == "not_found"
-        assert hidden.text.replace(LIBRARY, "/acme/absent") == missing.text
+        assert same_but_for_id(hidden).replace(LIBRARY, "/acme/absent") == same_but_for_id(missing)
 
 
 async def test_hidden_opaque_job_errors_match_missing_jobs(instance: Instance) -> None:
@@ -664,5 +665,5 @@ async def test_hidden_opaque_job_errors_match_missing_jobs(instance: Instance) -
         hidden = await client.get("/api/v1/jobs/hidden")
         missing = await client.get("/api/v1/jobs/missing")
         assert hidden.status_code == missing.status_code == 404
-        assert hidden.text.replace("hidden", "missing") == missing.text
+        assert same_but_for_id(hidden).replace("hidden", "missing") == same_but_for_id(missing)
         assert LIBRARY not in hidden.text

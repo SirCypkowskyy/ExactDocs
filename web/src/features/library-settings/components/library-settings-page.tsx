@@ -136,6 +136,31 @@ export function SettingsBreadcrumb({
   );
 }
 
+/** The ways to the library's sharing page and its access log. */
+export function SharingLinks({ owner, repo }: { owner: string; repo: string }) {
+  const t = useMessages(pageMessages);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Link
+        to="/libraries/$owner/$repo/sharing"
+        params={{ owner, repo }}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        <Share2 aria-hidden="true" data-icon-motion="out" />
+        {t.sharing.manage}
+      </Link>
+      <Link
+        to="/libraries/$owner/$repo/access-log"
+        params={{ owner, repo }}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        <History aria-hidden="true" data-icon-motion="refresh" />
+        {t.sharing.accessLog}
+      </Link>
+    </div>
+  );
+}
+
 /** Everything a person can change about one library, on one page. */
 export function LibrarySettingsPage({ owner, repo, library, jobs }: Props) {
   const t = useMessages(pageMessages);
@@ -200,24 +225,7 @@ export function LibrarySettingsPage({ owner, repo, library, jobs }: Props) {
               title={t.sections.sharing}
               description={t.sharing.description}
             >
-              <div className="flex flex-wrap gap-2">
-                <Link
-                  to="/libraries/$owner/$repo/sharing"
-                  params={{ owner, repo }}
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  <Share2 aria-hidden="true" data-icon-motion="out" />
-                  {t.sharing.manage}
-                </Link>
-                <Link
-                  to="/libraries/$owner/$repo/access-log"
-                  params={{ owner, repo }}
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  <History aria-hidden="true" data-icon-motion="refresh" />
-                  {t.sharing.accessLog}
-                </Link>
-              </div>
+              <SharingLinks owner={owner} repo={repo} />
             </SettingsSection>
             <DangerSection owner={owner} repo={repo} library={library} onStart={start("danger")} />
           </div>

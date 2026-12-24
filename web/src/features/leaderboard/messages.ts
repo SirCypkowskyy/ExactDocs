@@ -55,7 +55,10 @@ export const leaderboardMessages = defineMessages(
     find: "Find on the board",
     findLibrary: "Library ID",
     findPerson: "Username",
-    noMatch: "Nobody on the board matches.",
+    noMatch: {
+      libraries: "No library on the board matches.",
+      people: "Nobody on the board matches.",
+    } satisfies Record<Subject, string>,
     yourRank: (rank: number, value: string) => `You · #${rank} · ${value}`,
     empty: {
       reads: {
@@ -85,9 +88,10 @@ export const leaderboardMessages = defineMessages(
       notOn: "You are not on this board.",
       notOnBody: "Only people who chose to be shown are ranked. To appear, turn it on in",
       interfaceLink: "Account → Interface",
+      unknown: "Couldn't check whether people are ranked here.",
       gone: "The people leaderboard was just turned off.",
     },
-    failed: "Could not load the leaderboard.",
+    failed: "Couldn't load the leaderboard.",
   },
   {
     title: "Ranking",
@@ -142,7 +146,10 @@ export const leaderboardMessages = defineMessages(
     find: "Znajdź w rankingu",
     findLibrary: "ID biblioteki",
     findPerson: "Nazwa użytkownika",
-    noMatch: "Nikt w rankingu nie pasuje.",
+    noMatch: {
+      libraries: "Żadna biblioteka w rankingu nie pasuje.",
+      people: "Nikt w rankingu nie pasuje.",
+    },
     yourRank: (rank, value) => `Ty · #${rank} · ${value}`,
     empty: {
       reads: {
@@ -172,6 +179,7 @@ export const leaderboardMessages = defineMessages(
       notOn: "Nie ma Cię w tym rankingu.",
       notOnBody: "W rankingu są tylko osoby, które się na to zgodziły. Aby się pojawić, włącz to w",
       interfaceLink: "Konto → Interfejs",
+      unknown: "Nie udało się sprawdzić, czy ta instancja ma ranking osób.",
       gone: "Ranking osób został właśnie wyłączony.",
     },
     failed: "Nie udało się wczytać rankingu.",

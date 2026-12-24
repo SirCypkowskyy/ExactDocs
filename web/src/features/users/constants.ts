@@ -1,4 +1,5 @@
 import { KeyRound, ListChecks, type LucideIcon, Users } from "lucide-react";
+import type { SkeletonCell } from "@/shared/ui/data-table/states";
 import type { TableConfig } from "@/shared/ui/data-table/table-search";
 import type { UsersViewName } from "./components/users-views";
 import type { RuleGrant } from "./model/role-rule";
@@ -11,6 +12,14 @@ export const roleRulesKey = ["role-rules"] as const;
  * ("From role rules") and the access log. The other slices' keys are named by prefix only.
  */
 export const RULE_CHANGE_KEYS = [roleRulesKey, ["users"], ["sharing"], ["access-log"]] as const;
+
+/** The rules table's columns while it loads. */
+export const RULE_SKELETON: readonly SkeletonCell[] = [
+  { id: "source", shape: "mono" },
+  { id: "grant" },
+  { id: "provider", className: "max-md:hidden" },
+  { id: "by", shape: "avatar", className: "max-md:hidden" },
+];
 
 export const usersKey = ["users"] as const;
 

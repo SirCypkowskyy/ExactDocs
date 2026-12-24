@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { BUDGET_NEAR } from "@/shared/config/ai-queries";
@@ -17,8 +17,8 @@ import {
 import { tilesGrid } from "../constants";
 import { overviewMessages } from "../messages";
 import { monthSpendOf, todayOf } from "../model/overview";
-
-type Status = "pending" | "error" | "success";
+import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 /**
  * One stat tile: a label, the figure (`text-figure`, no colour unless something is wrong), a line.
@@ -26,12 +26,13 @@ type Status = "pending" | "error" | "success";
  */
 function Tile({
   label,
-  status,
+  query,
   figure,
   children,
 }: {
   label: string;
-  status: Status;
+  /** The figure's query; none in the page's skeleton. */
+  query?: Pick<UseQueryResult, "data" | "isError" | "isRefetchError" | "error" | "refetch">;
   figure?: ReactNode;
   children?: ReactNode;
 }) {
@@ -39,21 +40,20 @@ function Tile({
   return (
     <li className={cn(card, "flex min-w-0 flex-col gap-1 p-4")}>
       <p className="text-small text-muted-foreground">{label}</p>
-      {status === "pending" && (
+      {query?.data === undefined && !query?.isError && (
         <>
           <Skeleton className="h-[2.125rem] w-20" />
-          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4.5 w-32" />
         </>
       )}
-      {status === "error" && (
-        <p role="alert" className="text-body text-destructive-ink">
-          {t.failed}
-        </p>
+      {query?.data === undefined && query?.isError && (
+        <BlockProblem message={t.failed} error={query.error} onRetry={query.refetch} />
       )}
-      {status === "success" && (
+      {query?.data !== undefined && (
         <>
           <p className="text-figure">{figure}</p>
           <div className="text-small text-muted-foreground">{children}</div>
+          <BlockOutOfDate query={query} />
         </>
       )}
     </li>
@@ -66,7 +66,7 @@ export function StatTilesSkeleton() {
   return (
     <ul aria-label={t.label} className={tilesGrid}>
       {[t.libraries, t.jobsToday, t.spend, t.reads].map((label) => (
-        <Tile key={label} label={label} status="pending" />
+        <Tile key={label} label={label} />
       ))}
     </ul>
   );
@@ -75,13 +75,10 @@ export function StatTilesSkeleton() {
 function LibrariesTile() {
   const t = useMessages(overviewMessages).tiles;
   const language = useLanguage();
-  const { status, data } = useQuery(libraryCountsQueryOptions());
+  const query = useQuery(libraryCountsQueryOptions());
+  const { data } = query;
   return (
-    <Tile
-      label={t.libraries}
-      status={status}
-      figure={data && formatNumber(data.libraries, language)}
-    >
+    <Tile label={t.libraries} query={query} figure={data && formatNumber(data.libraries, language)}>
       {data && t.holding(data.versions, data.articles)}
     </Tile>
   );
@@ -90,10 +87,11 @@ function LibrariesTile() {
 function JobsTile({ from }: { from: string }) {
   const t = useMessages(overviewMessages).tiles;
   const language = useLanguage();
-  const { status, data } = useQuery(jobStatsQueryOptions(from));
+  const query = useQuery(jobStatsQueryOptions(from));
+  const { data } = query;
   const today = data && todayOf(data);
   return (
-    <Tile label={t.jobsToday} status={status} figure={today && formatNumber(today.total, language)}>
+    <Tile label={t.jobsToday} query={query} figure={today && formatNumber(today.total, language)}>
       {today && today.failed > 0 && (
         <Link
           to="/jobs"
@@ -112,7 +110,8 @@ function JobsTile({ from }: { from: string }) {
 function SpendTile() {
   const t = useMessages(overviewMessages).tiles;
   const language = useLanguage();
-  const { status, data } = useQuery(aiUsageQueryOptions());
+  const query = useQuery(aiUsageQueryOptions());
+  const { data } = query;
   const spend = data && monthSpendOf(data);
   const used = spend?.limit ? Math.round((spend.usd / spend.limit) * 100) : null;
   const tone =
@@ -124,7 +123,7 @@ function SpendTile() {
           ? "warning"
           : "route";
   return (
-    <Tile label={t.spend} status={status} figure={spend && formatMoney(spend.usd, language)}>
+    <Tile label={t.spend} query={query} figure={spend && formatMoney(spend.usd, language)}>
       {spend && (spend.limit === null || used === null) && t.noBudget}
       {spend && spend.limit !== null && used !== null && (
         <span className="flex flex-col gap-1.5">
@@ -139,9 +138,10 @@ function SpendTile() {
 function ReadsTile() {
   const t = useMessages(overviewMessages).tiles;
   const language = useLanguage();
-  const { status, data } = useQuery(weekUsageQueryOptions());
+  const query = useQuery(weekUsageQueryOptions());
+  const { data } = query;
   return (
-    <Tile label={t.reads} status={status} figure={data && formatNumber(data.total.reads, language)}>
+    <Tile label={t.reads} query={query} figure={data && formatNumber(data.total.reads, language)}>
       {data && t.readsBreakdown(data.total.searches, data.total.answers)}
     </Tile>
   );

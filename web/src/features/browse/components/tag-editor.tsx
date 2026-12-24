@@ -10,6 +10,7 @@ import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { cn } from "@/shared/lib/utils";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { failureReason } from "@/shared/ui/states/failure";
 import { refreshTags, setManualTags } from "../api/manual-tags";
 import { tagButton } from "../constants";
 import { messages } from "../messages";
@@ -24,6 +25,7 @@ import {
   withoutTag,
 } from "../model/article-tags";
 import type { Article } from "../model/browse";
+import { LiveLine } from "./states/live-line";
 
 interface TagEditorProps {
   owner: string;
@@ -46,12 +48,10 @@ function reasonText(reason: Reason, t: Texts): string {
 }
 
 function explain(error: unknown, t: Texts): string {
-  if (error instanceof HttpError && error.status === 422) {
-    return error.code === "invalid_tags" ? reasonText("invalid", t) : error.message;
-  }
+  if (error instanceof HttpError && error.code === "invalid_tags") return reasonText("invalid", t);
   if (error instanceof HttpError && error.status === 401) return t.signIn;
   if (error instanceof HttpError && error.status === 404) return t.gone;
-  return t.saveFailed;
+  return `${t.saveFailed} ${failureReason(error)}`;
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
@@ -167,7 +167,7 @@ function AddTagForm({
         className="h-11 min-w-0 flex-1 text-body lg:h-8"
       />
       <Button type="submit" size="sm" pending={busy}>
-        {!busy && <Plus aria-hidden="true" data-icon-motion="turn" />}
+        <Plus aria-hidden="true" data-icon-motion="turn" />
         {t.add}
       </Button>
       <button type="button" onClick={onClose} className={quiet}>
@@ -178,26 +178,6 @@ function AddTagForm({
         {t.hint}
       </p>
     </form>
-  );
-}
-
-/** An error, or a notice that a removed tag stays; always mounted so it is announced. */
-function Status({
-  id,
-  error,
-  notice,
-}: {
-  id: string;
-  error: string | undefined;
-  notice: string | undefined;
-}) {
-  const tone = error
-    ? "mt-1.5 text-small text-destructive"
-    : "mt-1.5 text-small text-muted-foreground";
-  return (
-    <p id={id} role="status" className={error || notice ? tone : "sr-only"}>
-      {error ?? notice ?? ""}
-    </p>
   );
 }
 
@@ -239,12 +219,11 @@ export function TagEditor({ owner, repo, article }: TagEditorProps) {
   });
   const groups = tagGroups(article);
   const busy = save.isPending;
-  const error =
-    problem !== undefined
-      ? reasonText(problem, t)
-      : save.isError
-        ? explain(save.error, t)
-        : undefined;
+  const error = problem
+    ? reasonText(problem, t)
+    : save.isError
+      ? explain(save.error, t)
+      : undefined;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -368,12 +347,20 @@ export function TagEditor({ owner, repo, article }: TagEditorProps) {
           onText={(value) => {
             setText(value);
             setProblem(undefined);
+            // What was wrong with the last value says nothing about this one.
+            if (save.isError) save.reset();
           }}
           onSubmit={submit}
           onClose={close}
         />
       )}
-      <Status id={statusId} error={error} notice={keptNotice(article, removed, language)} />
+      <LiveLine
+        id={statusId}
+        error={error}
+        cause={problem === undefined ? save.error : undefined}
+        notice={keptNotice(article, removed, language)}
+        className="mt-1.5"
+      />
     </section>
   );
 }

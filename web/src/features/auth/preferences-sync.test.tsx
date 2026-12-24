@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "@/shared/config/preferences";
 import {
@@ -7,20 +7,26 @@ import {
   resetPreferences,
   setPreferences,
 } from "@/shared/lib/preferences";
-import { usePreferencesSync, usePreferencesSyncStatus } from "./hooks/use-preferences-sync";
+import {
+  retryPreferencesSync,
+  usePreferencesSync,
+  usePreferencesSyncState,
+} from "./hooks/use-preferences-sync";
 
 let shown = "";
 function Sync() {
   usePreferencesSync(true);
-  shown = usePreferencesSyncStatus();
+  shown = usePreferencesSyncState().status;
   return null;
 }
 
 type Saved = { saved: boolean; preferences: Preferences };
 
-function mount(remote: Saved) {
+/** An account API; `down.now` makes every request fail. */
+function mount(remote: Saved, down = { now: false }) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     expect(url).toBe("/api/v1/account/preferences");
+    if (down.now) return Response.json({ error: "internal" }, { status: 503 });
     if (init?.method === "PUT") {
       return Response.json({ saved: true, preferences: JSON.parse(String(init.body)) });
     }
@@ -69,6 +75,37 @@ describe("interface preferences follow the account (#487, #510)", () => {
     await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 2000 });
     expect(puts()[0]).toEqual({ ...DEFAULT_PREFERENCES, leaderboard_opt_in: true });
     await waitFor(() => expect(shown).toBe("saved"));
+    view.unmount();
+  });
+
+  it("takes back an opt-in that was not saved, keeps the rest, and sends it on Retry", async () => {
+    const down = { now: false };
+    const { puts, view } = mount({ saved: true, preferences: DEFAULT_PREFERENCES }, down);
+    await waitFor(() => expect(shown).toBe("saved"));
+    down.now = true;
+    setPreferences({ leaderboard_opt_in: true, theme: "dark" });
+    await waitFor(() => expect(shown).toBe("error"), { timeout: 2000 });
+    expect(readPreferences()).toMatchObject({ theme: "dark", leaderboard_opt_in: false });
+    down.now = false;
+    await act(() => retryPreferencesSync());
+    expect(shown).toBe("saved");
+    expect(puts().at(-1)).toMatchObject({ theme: "dark", leaderboard_opt_in: false });
+    view.unmount();
+  });
+
+  it("reads the account's copy on Retry when the first read failed, and adds what changed since", async () => {
+    const down = { now: true };
+    const theirs = { ...DEFAULT_PREFERENCES, language: "pl" as const, leaderboard_opt_in: true };
+    const { puts, view } = mount({ saved: true, preferences: theirs }, down);
+    await waitFor(() => expect(shown).toBe("error"));
+    setPreferences({ theme: "dark" });
+    await waitFor(() => expect(shown).toBe("saving"));
+    await waitFor(() => expect(shown).toBe("error"), { timeout: 2000 });
+    down.now = false;
+    await act(() => retryPreferencesSync());
+    expect(shown).toBe("saved");
+    expect(puts()).toEqual([{ ...theirs, theme: "dark" }]);
+    expect(readPreferences()).toMatchObject({ language: "pl", theme: "dark" });
     view.unmount();
   });
 

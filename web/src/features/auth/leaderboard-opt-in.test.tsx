@@ -22,6 +22,7 @@ function mount({
   board = false as boolean | "fails",
   saved = { saved: true, preferences: { ...DEFAULT_PREFERENCES, leaderboard_opt_in: false } },
   preferences = 200,
+  saving = 200,
 } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/v1/stats/settings") {
@@ -31,6 +32,9 @@ function mount({
     }
     if (url === "/api/v1/account/preferences") {
       if (preferences !== 200) return Response.json({ error: "x" }, { status: preferences });
+      if (init?.method === "PUT" && saving !== 200) {
+        return Response.json({ error: "x" }, { status: saving });
+      }
       if (init?.method === "PUT") {
         return Response.json({ saved: true, preferences: JSON.parse(String(init.body)) });
       }
@@ -113,6 +117,19 @@ describe("Show me on the leaderboard", () => {
     );
     expect(optIn()).toBeDisabled();
     expect(optIn()).not.toBeChecked();
+    view.unmount();
+  });
+
+  it("takes the choice back beside the switch when it was not saved", async () => {
+    const { view } = mount({ board: true, saving: 503 });
+    await waitFor(() => expect(optIn()).toBeEnabled());
+    await userEvent.click(optIn());
+    expect(optIn()).toBeChecked();
+    await waitFor(() => expect(optIn()).not.toBeChecked(), { timeout: 2000 });
+    expect(optIn()).toBeEnabled();
+    expect(document.getElementById("leaderboard-opt-in-error")).toHaveTextContent(
+      /Couldn't save this choice/,
+    );
     view.unmount();
   });
 

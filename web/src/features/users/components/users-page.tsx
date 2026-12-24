@@ -16,7 +16,6 @@ import {
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
-import { ruleText } from "@/shared/lib/role-rules";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -42,6 +41,7 @@ import { explainUserError, type User } from "../model/user";
 import { rulesMessages } from "../rules-messages";
 import { CreateUserDialog } from "./create-user-dialog";
 import { ResetPasswordDialog } from "./reset-password-dialog";
+import { RulesCell } from "./rule-cells";
 import { UsersViews } from "./users-views";
 
 /*
@@ -149,14 +149,7 @@ const columnsOf = (
     header: rulesMessages[language].origin.rules,
     enableSorting: false,
     meta: { label: rulesMessages[language].origin.rules, className: "max-lg:hidden" },
-    cell: ({ row }) => (
-      <Chips
-        items={rulesOf(row.original.rules ?? [], rules).map((r) => ruleText(r, language))}
-        more={(n) => rulesMessages[language].origin.more(n, row.original.username)}
-        title={rulesMessages[language].origin.all(row.original.username)}
-        look="pill"
-      />
-    ),
+    cell: ({ row }) => <RulesCell user={row.original} rules={rules} />,
   },
   {
     id: "status",
@@ -397,7 +390,11 @@ export function UsersPage({
         {announcement}
       </p>
       {toggle.isError && !disabling && (
-        <FormAlert id="users-alert" message={explainUserError(toggle.error, language)} />
+        <FormAlert
+          id="users-alert"
+          message={t.enableFailed(toggle.variables.user.username, explainUserError(toggle.error))}
+          cause={toggle.error}
+        />
       )}
       <div data-tour="users-table">
         <DataTableToolbar
@@ -422,7 +419,7 @@ export function UsersPage({
           }}
           noMatch={{ title: m.list.noMatchTitle, body: m.list.noMatch }}
           // Why the shown page failed, in words (a non-operator is refused, 403).
-          errorMessage={model.error ? explainUserError(model.error, language) : t.loadFailed}
+          errorMessage={`${t.loadFailed} ${explainUserError(model.error, language)}`}
         />
       </div>
       <DataTablePagination model={model} />
@@ -460,6 +457,7 @@ export function UsersPage({
         icon={<UserX aria-hidden="true" data-icon-motion="warn" />}
         pending={toggle.isPending}
         error={toggle.isError && disabling ? explainUserError(toggle.error, language) : undefined}
+        cause={toggle.error}
         onConfirm={() => {
           if (disabling && !toggle.isPending) toggle.mutate({ user: disabling, disabled: true });
         }}

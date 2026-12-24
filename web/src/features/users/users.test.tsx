@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
@@ -299,7 +300,7 @@ describe("user form rules", () => {
     expect(refused(401)).toMatch(/session ended/);
     expect(refused(404, "unknown_account")).toMatch(/no longer exists/);
     expect(refused(500)).toMatch(/500/);
-    expect(explainUserError(new TypeError("offline"))).toMatch(/can't reach/i);
+    expect(explainUserError(new NetworkError(new TypeError("offline")))).toMatch(/didn't answer/);
   });
 
   it("names the field a validation error is about, not always the password", () => {

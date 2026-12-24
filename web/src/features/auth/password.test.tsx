@@ -214,7 +214,7 @@ describe("Account → Sign-in → Password", () => {
     mount(signedIn, () => Promise.reject(new TypeError("offline")));
     await fill();
     await userEvent.click(submit());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ExactDocs didn't answer");
   });
 
   it("shows the busy state and sends one request however often it is pressed", async () => {
@@ -228,13 +228,12 @@ describe("Account → Sign-in → Password", () => {
     );
     await fill();
     await userEvent.click(submit());
-    const busy = await screen.findByRole("button", { name: "Changing password" });
-    expect(busy).toHaveAttribute("aria-busy", "true");
+    const busy = await screen.findByRole("button", { name: "Change password", busy: true });
     await userEvent.click(busy);
     await userEvent.keyboard("{Enter}");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     finish(new Response(null, { status: 204 }));
-    expect(await screen.findByRole("button", { name: "Change password" })).toBeInTheDocument();
+    await waitFor(() => expect(submit()).not.toHaveAttribute("aria-busy"));
   });
 
   it("works from the keyboard: each box, then its toggle, then the button; Enter sends", async () => {

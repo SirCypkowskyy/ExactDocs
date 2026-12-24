@@ -61,6 +61,10 @@ describe("ConfirmDialog", () => {
     render(<Remove />);
     const dialog = await open();
     expect(dialog).toHaveAccessibleDescription("Its articles leave search.");
+    // A long name in it breaks instead of leaving the dialog.
+    expect(screen.getByText("Its articles leave search.").parentElement).toHaveClass(
+      "[overflow-wrap:anywhere]",
+    );
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Remove version" })).toBeInTheDocument();
   });

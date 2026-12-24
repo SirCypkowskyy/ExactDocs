@@ -14,6 +14,7 @@ import { attentionLink, attentionRow, FAILING_SHOWN } from "../constants";
 import { overviewMessages } from "../messages";
 import { type BudgetAlert, budgetAlerts, type LibrarySummary } from "../model/overview";
 import { BlockProblem } from "./block-problem";
+import { BlockOutOfDate } from "./refresh-notice";
 
 type M = (typeof overviewMessages)["en"]["attention"];
 
@@ -54,7 +55,7 @@ function FailingRow({ library, t }: { library: LibrarySummary; t: M }) {
       <Link
         to="/libraries/$owner/$repo"
         params={{ owner, repo }}
-        className={cn(attentionLink, "font-mono text-mono")}
+        className={cn(attentionLink, "min-w-0 font-mono text-mono [overflow-wrap:anywhere]")}
       >
         {library.id}
       </Link>
@@ -78,7 +79,7 @@ function BudgetRow({ alert, t }: { alert: BudgetAlert; t: M }) {
   return (
     <li className={attentionRow}>
       <Cpu aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
-      <span className="min-w-0 flex-1 basis-56 text-body">
+      <span className="min-w-0 flex-1 basis-56 text-body [overflow-wrap:anywhere]">
         {alert.reached
           ? t.budgetReached(name, alert.window)
           : t.budget(name, alert.window, alert.used)}
@@ -148,37 +149,46 @@ export function NeedsAttention() {
   const total = failing.data?.total ?? 0;
   const count = total + alerts.length;
   const pending = failing.isPending || ai.isPending;
-  const retry = () => {
-    if (failing.isError) void failing.refetch();
-    if (ai.isError) void ai.refetch();
-  };
-  const problem = (failing.isError || ai.isError) && (
-    <BlockProblem message={t.failed} onRetry={retry} />
+  // Each check stands alone: one that failed or is slow does not hide what the other found.
+  const failed = [failing, ai].filter((q) => q.isLoadingError);
+  const problem = failed.length > 0 && (
+    <BlockProblem
+      message={t.failed}
+      error={failed[0]?.error}
+      onRetry={() => Promise.all(failed.map((q) => q.refetch()))}
+    />
   );
-  const body = pending ? (
-    <NeedsAttentionSkeleton />
-  ) : count > 0 ? (
-    <AttentionList libraries={failing.data?.libraries ?? []} total={total} alerts={alerts} t={t} />
-  ) : (
-    !problem && (
-      <EmptyState icon={<CircleCheck aria-hidden="true" />} title={t.none}>
-        {t.noneBody}
-      </EmptyState>
-    )
-  );
+  const body =
+    count > 0 ? (
+      <AttentionList
+        libraries={failing.data?.libraries ?? []}
+        total={total}
+        alerts={alerts}
+        t={t}
+      />
+    ) : pending ? (
+      <NeedsAttentionSkeleton />
+    ) : (
+      !problem && (
+        <EmptyState icon={<CircleCheck aria-hidden="true" />} title={t.none}>
+          {t.noneBody}
+        </EmptyState>
+      )
+    );
   return (
     <Section
       id="attention"
       title={
         <>
           {t.title}
-          {!pending && count > 0 && <Badge count>{count}</Badge>}
+          {count > 0 && <Badge count>{count}</Badge>}
         </>
       }
       icon={<ShieldAlert />}
     >
       <div className="flex flex-col gap-3">
-        {!pending && problem}
+        {problem}
+        <BlockOutOfDate query={failing.isRefetchError ? failing : ai} />
         {body}
       </div>
     </Section>

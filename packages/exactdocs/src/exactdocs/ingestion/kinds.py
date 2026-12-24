@@ -70,10 +70,13 @@ class GitTransport(StrEnum):
     """How git reaches a repository: the schemes ``RepositoryUrl.parse`` accepts."""
 
     HTTPS = "https"
+    """``https://host/path``."""
     HTTP = "http"
+    """``http://host/path``, unencrypted."""
     SSH = "ssh"
     """Also ``user@host:path``."""
     FILE = "file"
+    """``file:///path``, a repository on the server's own disk."""
 
 
 class SlotState(StrEnum):

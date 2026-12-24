@@ -11,6 +11,7 @@ import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import { type RowAction, restoreRowFocus } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { useDataTable } from "@/shared/ui/data-table/use-data-table";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { revokeToken, tokensQueryOptions } from "../api/tokens-query";
 import { MAX_TOKENS, TOKENS_TABLE, tokensKey } from "../constants";
 import { messages } from "../messages";
@@ -76,10 +77,7 @@ export function TokensSection() {
       icon: Copy,
       motion: "pop",
       onSelect: () => {
-        void navigator.clipboard?.writeText(token.prefix).then(
-          () => toast.success(m.actions.copied),
-          () => {},
-        );
+        void copyText(token.prefix, m.actions.copied);
       },
     },
     {
@@ -157,7 +155,7 @@ export function TokensSection() {
               title: m.list.noMatchTitle,
               body: searchOnly ? m.list.noMatch(view.q ?? "") : undefined,
             }}
-            errorMessage={tokens.isError ? explainTokenError(tokens.error, language) : undefined}
+            errorMessage={`${m.list.loadFailed} ${explainTokenError(tokens.error, language)}`}
           />
         </div>
         <DataTablePagination model={model} />
@@ -189,6 +187,7 @@ export function TokensSection() {
         confirmLabel={t.revoke}
         pending={revoke.isPending}
         error={revoke.isError ? explainTokenError(revoke.error, language) : undefined}
+        cause={revoke.error}
         onConfirm={() => {
           if (revoking && !revoke.isPending) revoke.mutate(revoking.id);
         }}

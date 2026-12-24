@@ -5,7 +5,7 @@ import { cn } from "@/shared/lib/utils";
 import { Avatar } from "@/shared/ui/avatar";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { podiumColumns, STAGGER_MS, TOP } from "../constants";
+import { COMPACT_FROM, compact, podiumColumns, STAGGER_MS, TOP } from "../constants";
 import { leaderboardMessages } from "../messages";
 import {
   type Entry,
@@ -74,8 +74,12 @@ function Column({
   );
   return (
     <li className="fade-in flex min-w-0 flex-col items-stretch gap-1.5">
-      <span aria-hidden="true" className="num text-center text-small font-medium">
-        {formatNumber(entry.value, language)}
+      <span
+        aria-hidden="true"
+        title={formatNumber(entry.value, language)}
+        className="num text-center text-small font-medium"
+      >
+        {formatNumber(entry.value, language, entry.value < COMPACT_FROM ? undefined : compact)}
       </span>
       <span
         aria-hidden="true"

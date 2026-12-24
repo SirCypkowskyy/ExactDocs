@@ -1,23 +1,21 @@
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
-/** `aria-disabled` while busy keeps focus on the button; the form handler ignores repeat submits. */
+/** Marked busy while pending, focus stays on it; the form handler ignores repeat submits. */
 export function SubmitButton({
   pending,
-  idle,
-  busy,
+  label,
   icon,
 }: {
   pending: boolean;
-  idle: string;
-  busy: string;
-  /** A leading icon, shown while idle (the button shows its spinner while busy). */
+  label: string;
+  /** A leading icon. */
   icon?: ReactNode;
 }): ReactNode {
   return (
     <Button type="submit" pending={pending} className="mt-1 w-full">
-      {!pending && icon}
-      {pending ? busy : idle}
+      {icon}
+      {label}
     </Button>
   );
 }

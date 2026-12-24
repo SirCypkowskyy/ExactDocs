@@ -15,13 +15,14 @@ import { toast } from "sonner";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { useNow } from "@/shared/lib/use-now";
 import { usePageTitle } from "@/shared/lib/use-page-title";
-import { Button } from "@/shared/ui/button";
 import { DataTable } from "@/shared/ui/data-table/data-table";
 import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import type { RowAction } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { useDataTable } from "@/shared/ui/data-table/use-data-table";
 import { Page, PageHeader } from "@/shared/ui/page";
+import { copyText } from "@/shared/ui/states/copy-text";
+import { LoadFailed } from "@/shared/ui/states/load-failed";
 import { librariesKeys, librariesSource } from "../api/libraries-query";
 import { syncLibrary } from "../api/sync-library";
 import { LIBRARIES_TABLE } from "../constants";
@@ -29,7 +30,7 @@ import { librariesHelp } from "../help";
 import { SyncContext } from "../hooks/sync-context";
 import { useSyncStates } from "../hooks/use-libraries";
 import { listMessages } from "../messages/list";
-import { explainSync, type Library, syncOutcome } from "../model/library";
+import { explainSync, type Library, sessionEnded, syncOutcome } from "../model/library";
 import { parseListView } from "../model/list-view";
 import { AddLibraryLink } from "./add-library-link";
 import { FirstRun, PhoneSort } from "./libraries-list";
@@ -53,7 +54,10 @@ function useSyncNow() {
       if (outcome === "failed") toast.error(t.syncFailed(library.id));
       else toast.success(outcome === "queued" ? t.syncQueued(library.id) : t.upToDate(library.id));
     },
-    onError: (error) => toast.error(explainSync(error, language)),
+    onError: (error, library) => {
+      const { message, tone } = explainSync(error, library.id, language);
+      toast[tone](message);
+    },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: librariesKeys.latestJobs() }),
   });
 }
@@ -76,6 +80,7 @@ export function LibrariesPage() {
     filters,
     source: librariesSource(view, now),
   });
+  if (sessionEnded(model)) throw model.error;
 
   const actions = (library: Library): RowAction<Library>[] => {
     const [, owner = "", repo = ""] = library.id.split("/");
@@ -126,10 +131,7 @@ export function LibrariesPage() {
         motion: "pop",
         group: true,
         onSelect: () => {
-          void navigator.clipboard?.writeText(library.id).then(
-            () => toast.success(t.actions.copied),
-            () => {},
-          );
+          void copyText(library.id, t.actions.copied);
         },
       },
       {
@@ -150,7 +152,7 @@ export function LibrariesPage() {
         icon={<LibraryBig />}
         headingRef={heading}
         help={librariesHelp}
-        actions={!firstRun && model.status === "ready" && <AddLibraryLink />}
+        actions={!firstRun && model.status !== "pending" && <AddLibraryLink />}
         description={
           model.total !== undefined &&
           !firstRun && (
@@ -169,13 +171,11 @@ export function LibrariesPage() {
                 {!syncs.loading && syncs.running > 0 && ` · ${t.importing(syncs.running)}`}
               </p>
               {syncs.failedToLoad && (
-                <p className="mt-1 flex flex-wrap items-center gap-x-2">
-                  {t.syncLoadFailed}
-                  <Button variant="ghost" size="sm" className="-ml-1" onClick={syncs.retry}>
-                    <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-                    {t.retry}
-                  </Button>
-                </p>
+                <div className="mt-1">
+                  <LoadFailed query={{ error: syncs.error, refetch: syncs.retry }}>
+                    {t.syncLoadFailed}
+                  </LoadFailed>
+                </div>
               )}
             </>
           )

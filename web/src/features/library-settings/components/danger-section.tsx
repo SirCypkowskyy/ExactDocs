@@ -96,9 +96,9 @@ export function DangerSection({
         phrase={library.id}
         initialFocus="phrase"
         confirmLabel={t.danger.confirm}
-        pendingLabel={t.confirm.removing}
         pending={remove.isPending}
         error={problem?.message}
+        cause={problem?.cause}
         errorTone={problem?.tone}
         errorLink={problem?.link}
         onConfirm={() => remove.mutate()}

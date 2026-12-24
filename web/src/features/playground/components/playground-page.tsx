@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { FlaskConical, Search, Sparkles } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
-import { common, useMessages } from "@/shared/lib/i18n";
+import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { modeHelp } from "@/shared/lib/retrieval-modes";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { Button } from "@/shared/ui/button";
@@ -9,6 +9,7 @@ import { Field } from "@/shared/ui/field";
 import { LibraryCombobox, type LibraryOption } from "@/shared/ui/library-combobox";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
+import { failureReason } from "@/shared/ui/states/failure";
 import {
   answerAvailabilityQueryOptions,
   playgroundLibrariesQueryOptions,
@@ -87,6 +88,7 @@ function RunButton({ agent, disabled }: { agent: boolean; disabled: boolean }) {
  */
 export function PlaygroundPage() {
   const t = useMessages(messages);
+  const language = useLanguage();
   const heading = usePageTitle(t.page.title);
   const librariesQuery = useQuery(playgroundLibrariesQueryOptions());
   const summaries = librariesQuery.data;
@@ -106,17 +108,22 @@ export function PlaygroundPage() {
   }, [summaries]);
   const [q, setQ] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
-  const { data: availability } = useQuery(answerAvailabilityQueryOptions());
+  const { data: availability, error: availabilityError } = useQuery(
+    answerAvailabilityQueryOptions(),
+  );
   const [mode, setMode] = useState<PlaygroundChoice>("hybrid");
   const [compare, setCompare] = useState(false);
   const [other, setOther] = useState<PlaygroundMode>("bm25");
   const [run, setRun] = useState<PlaygroundRun | null>(null);
-  // Until the endpoint has said, the agent is not offered; once it has, a reason disables it.
+  // Until the endpoint has said, the agent is not offered; once it has, or it failed, a reason
+  // disables it.
   const agentOffer = availability
     ? availability.available
       ? ""
       : (availability.reason ?? t.page.agentCantRun)
-    : undefined;
+    : availabilityError
+      ? `${t.page.agentUnknown} ${failureReason(availabilityError, language)}`
+      : undefined;
   const agentChosen = mode === AGENT;
 
   const submit = (event: FormEvent) => {
@@ -130,6 +137,13 @@ export function PlaygroundPage() {
       ...(compare && !agentChosen && { second: other }),
     });
   };
+
+  const searchAll = () => {
+    setChosen([]);
+    setRun((last) => last && { ...last, libraries: [] });
+  };
+
+  const search = run && { q: run.q, libraries: run.libraries, onSearchAll: searchAll };
 
   return (
     <LibraryLogos.Provider value={logos}>
@@ -163,7 +177,7 @@ export function PlaygroundPage() {
               placeholder={t.page.allLibraries}
               options={options}
               loading={librariesQuery.isPending}
-              failed={librariesQuery.isError}
+              failed={librariesQuery.isLoadingError}
               onRetry={() => void librariesQuery.refetch()}
               value={chosen}
               onChange={setChosen}
@@ -210,10 +224,10 @@ export function PlaygroundPage() {
             <AgentAnswer q={run.q} libraries={run.libraries} />
           </div>
         )}
-        {run && run.first !== AGENT && (
+        {search && run.first !== AGENT && (
           <div className={run.second ? "mt-8 grid gap-8 lg:grid-cols-2" : "mt-8 max-w-3xl"}>
-            <ModeResults q={run.q} mode={run.first} libraries={run.libraries} />
-            {run.second && <ModeResults q={run.q} mode={run.second} libraries={run.libraries} />}
+            <ModeResults mode={run.first} {...search} />
+            {run.second && <ModeResults mode={run.second} {...search} />}
           </div>
         )}
       </Page>

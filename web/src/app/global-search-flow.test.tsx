@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppRouter } from "./router";
@@ -51,10 +51,22 @@ const library = {
 
 interface Options {
   status?: number;
+  searched?: number;
   omitted?: number;
+  /** Holds back the answers to this query. */
+  hold?: string;
   complete?: boolean;
   empty?: boolean;
 }
+
+/** From here on every request fails on the server. */
+const down = () =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ error: "internal_error", detail: "boom", fields: [] }, { status: 500 }),
+    ),
+  );
 
 const versionBox = () => screen.findByRole("searchbox", { name: /^Search v/ });
 
@@ -96,6 +108,7 @@ function mount(path: string, options: Options = {}) {
         if (options.status) {
           return Response.json({ error: "x", detail: "x", fields: [] }, { status: options.status });
         }
+        if (options.hold === url.searchParams.get("q")) await new Promise(() => {});
         const only = url.searchParams.get("library");
         const results = [hit("/acme/payments", 1), hit("/fixture/docs-repo", 2)].filter(
           (h) => !only || h.library === only,
@@ -105,7 +118,7 @@ function mount(path: string, options: Options = {}) {
           notice: "",
           retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
           coverage: { candidates: results.length, reranked: 0, complete: options.complete ?? true },
-          libraries_searched: 2,
+          libraries_searched: options.searched ?? 2,
           libraries_omitted: options.omitted ?? 0,
           libraries: options.empty ? [] : facets,
           results,
@@ -122,6 +135,7 @@ function mount(path: string, options: Options = {}) {
     </QueryClientProvider>,
   );
   return {
+    client,
     router,
     searches: () => calls.filter((u) => u.pathname.endsWith("/v1/search")),
   };
@@ -249,7 +263,7 @@ describe("searching all libraries", () => {
   it("explains an omitted library and an incomplete list, and drops the facet hint when narrowed", async () => {
     mount("/search?q=token", { omitted: 2, complete: false });
     expect(await screen.findByText(/Searched 2 of 4 libraries/)).toBeVisible();
-    expect(screen.getByRole("link", { name: /Browse them on the Libraries page/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /Browse all libraries/ })).toBeVisible();
     expect(screen.getByText(/use a library above/)).toBeVisible();
     expect(screen.getByText("Top 2 of 4")).toBeVisible();
   });
@@ -333,5 +347,69 @@ describe("searching all libraries", () => {
     expect(document.activeElement?.closest("#global-search-results")).not.toBeNull();
     await userEvent.keyboard("{ArrowUp}");
     expect(box).toHaveFocus();
+  });
+
+  it("keeps the results on screen when a refresh of them fails", async () => {
+    const { client } = mount("/search?q=token");
+    await screen.findAllByRole("link", { name: /Tokens/ });
+    down();
+    await act(async () => {
+      await client.refetchQueries({
+        predicate: (q) => JSON.stringify(q.queryKey).includes("token"),
+      });
+      // The page hears of the failure a tick later.
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(screen.getAllByRole("link", { name: /Tokens/ })).toHaveLength(2);
+    expect(screen.queryByRole("heading", { name: "Search failed" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /may be out of date.*server failed to answer/,
+    );
+  });
+
+  it("says why a search failed, and calls a library unavailable only for a 404", async () => {
+    mount("/search?q=token&library=/acme/payments", { status: 403 });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Search failed");
+    expect(screen.queryByText("Library not available")).toBeNull();
+    cleanup();
+    mount("/search?q=token", { status: 500 });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/server failed to answer/);
+  });
+
+  it("waits with a skeleton, not a blank page, after a query without results", async () => {
+    const { router } = mount("/search?q=zzz", { empty: true, hold: "token" });
+    await screen.findByRole("heading", { name: "No results" });
+    await router.navigate({ to: "/search", search: { q: "token" } });
+    const results = document.getElementById("global-search-results") as HTMLElement;
+    await waitFor(() =>
+      expect(results.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByRole("heading", { name: "No results" })).toBeNull();
+  });
+
+  it("clears the search from the empty state and puts the cursor in the box", async () => {
+    const { router } = mount("/search?q=zzz", { empty: true });
+    await userEvent.click(await screen.findByRole("link", { name: "Clear search" }));
+    expect(await screen.findByText("Search every library at once")).toBeVisible();
+    expect(router.state.location.search).toEqual({});
+    expect(document.activeElement).toHaveAttribute("type", "search");
+    expect(document.activeElement).toHaveValue("");
+  });
+
+  it("sends an instance without libraries to the Libraries page", async () => {
+    mount("/search?q=token", { empty: true, searched: 0 });
+    expect(
+      await screen.findByRole("heading", { name: "No libraries to search yet" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to Libraries" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("heading", { name: "No results" })).toBeNull();
+  });
+
+  it("counts one omitted library in the singular", async () => {
+    mount("/search?q=token", { omitted: 1 });
+    expect(
+      await screen.findByText(/Searched 2 of 3 libraries\. 1 is not searched here\./),
+    ).toBeVisible();
   });
 });

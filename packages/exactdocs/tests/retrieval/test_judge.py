@@ -247,6 +247,8 @@ class ScriptedDecisions:
     garbage: bool = False
     """Answer something that is not JSON."""
     hang: bool = False
+    input_tokens: int = DECISION_TOKENS
+    """Input tokens the answer reports."""
 
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
         assert (request.method, request.url.path) == ("POST", "/v1/systemone")
@@ -266,7 +268,7 @@ class ScriptedDecisions:
         }
         if self.skip_last:
             del answers[asked[-1]]
-        usage = {"input_tokens": DECISION_TOKENS, "output_tokens": len(answers)}
+        usage = {"input_tokens": self.input_tokens, "output_tokens": len(answers)}
         return httpx2.Response(
             200, json={"model": "jev-1.14.0", "answers": answers, "usage": usage}
         )
@@ -1353,6 +1355,17 @@ async def test_a_decision_models_reported_tokens_count_to_the_callers_scopes() -
     assert _tokens(world) == DECISION_TOKENS + 5, "what the API reported, counted once"
     names = [o.name for o in world.tracer.opened]
     assert "search_docs.judge" in names, "traced as the judge's stage"
+
+
+async def test_a_server_that_counts_the_prompt_once_per_question_still_reranks() -> None:
+    # Ollama does: 32 candidates are reported as about 400,000 input tokens (#1101).
+    decisions = ScriptedDecisions(input_tokens=LLM_TOKEN_LIMIT * 7)
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=decisions)
+
+    result = await _search(world)
+
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (True, None)
+    assert _tokens(world) == LLM_TOKEN_LIMIT * 7 + 5, "the budgets still count every token"
 
 
 async def test_a_used_up_budget_answers_unreranked_without_calling_the_decision_model() -> None:

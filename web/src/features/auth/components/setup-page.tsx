@@ -5,6 +5,7 @@ import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { useMessages } from "@/shared/lib/i18n";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { setUp } from "../api/session-query";
 import { FORM_ALERT_ID } from "../constants";
 import { messages } from "../messages";
@@ -13,6 +14,15 @@ import { validateSetup } from "../model/session";
 import { AuthLayout } from "./auth-layout";
 import { focusField } from "./focus-field";
 import { SubmitButton } from "./form-parts";
+
+const valuesOf = (form: HTMLFormElement) => {
+  const data = new FormData(form);
+  return {
+    username: String(data.get("username") ?? "").trim(),
+    password: String(data.get("password") ?? ""),
+    confirm: String(data.get("confirm") ?? ""),
+  };
+};
 
 export function SetupPage({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -23,12 +33,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const form = new FormData(event.currentTarget);
-    const values = {
-      username: String(form.get("username") ?? "").trim(),
-      password: String(form.get("password") ?? ""),
-      confirm: String(form.get("confirm") ?? ""),
-    };
+    const values = valuesOf(event.currentTarget);
     const fields = validateSetup(values);
     setProblem({ fields });
     const first = (["username", "password", "confirm"] as const).find((k) => fields[k]);
@@ -48,10 +53,15 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
     }
   }
 
+  function correct(event: FormEvent<HTMLFormElement>) {
+    const found = validateSetup(valuesOf(event.currentTarget));
+    setProblem({ ...problem, fields: standingErrors(problem.fields ?? {}, found, event) });
+  }
+
   return (
     <AuthLayout title={t.setup.title} intro={t.setup.intro}>
-      <form onSubmit={submit} noValidate>
-        <FormAlert id={FORM_ALERT_ID} message={problem.message} link={problem.link} />
+      <form onSubmit={submit} onInput={correct} noValidate>
+        <FormAlert id={FORM_ALERT_ID} {...problem} />
         <div className="flex flex-col gap-5">
           <Field
             id="username"
@@ -78,8 +88,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
           />
           <SubmitButton
             pending={pending}
-            idle={t.setup.submit}
-            busy={t.setup.busy}
+            label={t.setup.submit}
             icon={<UserPlus aria-hidden="true" data-icon-motion="pop" />}
           />
         </div>

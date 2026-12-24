@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { setUp, signIn } from "./api/session-query";
+import { guard } from "./guard";
 import { AccountPanel, SetupPage, SignInPage, SignOutButton, safeNext } from "./index";
 import { AdminCreated, explainError } from "./model/errors";
 import { resolveGuard, validateSetup } from "./model/session";
@@ -42,6 +43,85 @@ describe("resolveGuard", () => {
     expect(resolveGuard("signed_in", "app", "/")).toBeNull();
     expect(resolveGuard("signed_in", "sign-in", "/sign-in")).toEqual({ to: "/" });
     expect(resolveGuard("signed_in", "setup", "/setup")).toEqual({ to: "/" });
+  });
+});
+
+describe("guard, when someone was signed in", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const cached = { state: "signed_in", account: { id: "1", username: "ada", role: "user" } };
+  const check = (
+    answer: () => Response,
+    { known = true, area = "app" as "app" | "setup" } = {},
+  ) => {
+    vi.stubGlobal("fetch", async () => answer());
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Long enough ago that the guard asks again.
+    if (known) client.setQueryData(["session"], cached, { updatedAt: Date.now() - 60_000 });
+    return { client, target: guard(client, area, "/account") };
+  };
+  const noAnswer = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const failing = () => Response.json({ error: "internal" }, { status: 503 });
+  const toSignIn = { to: "/sign-in", search: { next: "/account" } };
+
+  it.each([
+    ["no answer", noAnswer],
+    ["a 5xx", failing],
+  ])("keeps the app open on %s", async (_, answer) => {
+    const { client, target } = check(answer);
+    await expect(target).resolves.toBeNull();
+    await waitFor(() => expect(client.getQueryState(["session"])?.status).toBe("error"));
+    expect(client.getQueryData(["session"])).toEqual(cached);
+  });
+
+  it("does not wait for the check", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const client = new QueryClient();
+    client.setQueryData(["session"], cached, { updatedAt: Date.now() - 60_000 });
+    await expect(guard(client, "app", "/account")).resolves.toBeNull();
+    expect(client.isFetching({ queryKey: ["session"] })).toBe(1);
+  });
+
+  it.each([
+    ["signed out", () => Response.json({ state: "signed_out" }), toSignIn],
+    ["a 401", () => Response.json({ error: "unauthenticated" }, { status: 401 }), toSignIn],
+    ["setup required", () => Response.json({ state: "setup_required" }), { to: "/setup" }],
+  ])("obeys the answer once it is there: %s", async (_, answer, to) => {
+    const { client } = check(answer);
+    await waitFor(() => expect(client.getQueryData(["session"])).not.toEqual(cached));
+    await expect(guard(client, "app", "/account")).resolves.toEqual(to);
+    // The cached session is gone too: a later failure cannot bring it back.
+    vi.stubGlobal("fetch", async () => failing());
+    await client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
+    await expect(guard(client, "app", "/account")).rejects.toBeInstanceOf(HttpError);
+  });
+
+  it("still gets its answer when a component that reads the session unmounts meanwhile", async () => {
+    let reply: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      (_: string, init?: RequestInit) =>
+        new Promise<Response>((done, refuse) => {
+          reply = done;
+          init?.signal?.addEventListener("abort", () => refuse(init.signal?.reason));
+        }),
+    );
+    const client = new QueryClient();
+    const target = guard(client, "app", "/account");
+    render(
+      <QueryClientProvider client={client}>
+        <SignOutButton onSignedOut={vi.fn()} />
+      </QueryClientProvider>,
+    ).unmount();
+    reply(Response.json({ state: "setup_required" }));
+    await expect(target).resolves.toEqual({ to: "/setup" });
+  });
+
+  it("fails without a known session, and outside the app", async () => {
+    await expect(check(failing, { known: false }).target).rejects.toBeInstanceOf(HttpError);
+    await expect(check(failing, { area: "setup" }).target).rejects.toBeInstanceOf(HttpError);
   });
 });
 
@@ -143,7 +223,22 @@ describe("sign-in form", () => {
     await userEvent.type(screen.getByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "x");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ExactDocs didn't answer");
+  });
+
+  it("clears a field's error once it is right, and never adds one while typing", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    renderWithClient(<SignInPage onSignedIn={vi.fn()} />);
+    const username = screen.getByLabelText("Username");
+    const password = screen.getByLabelText("Password");
+    await userEvent.type(username, "a{Backspace}");
+    expect(username).not.toHaveAttribute("aria-invalid");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(username).toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(username, "a");
+    expect(username).not.toHaveAttribute("aria-invalid");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
@@ -278,7 +373,7 @@ describe("session calls", () => {
       expect.objectContaining({ method: "DELETE" }),
     );
     expect(client.getQueryData(["libraries", "list"])).toBeUndefined();
-    expect(client.getQueryData(["session"])).toEqual({ state: "signed_out" });
+    expect(client.getQueryData(["session"])).toEqual({ state: "signed_out", providers: [] });
   });
 
   it("keeps the visitor signed in and says so when sign-out fails", async () => {

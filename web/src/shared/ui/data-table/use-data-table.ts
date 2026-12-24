@@ -41,18 +41,14 @@ import {
  * page: it would hide rows silently), a sortable one one the API sorts.
  */
 
-export interface FilterOption {
-  value: string;
-  label: string;
-  icon?: LucideIcon;
-}
-
 /** A faceted filter: a URL parameter whose values are picked from a list. */
 export interface TableFilter {
   /** The URL (and API) parameter; in client mode also the column it filters. */
   id: string;
   title: string;
-  options: readonly FilterOption[];
+  options: readonly { value: string; label: string; icon?: LucideIcon }[];
+  /** Set when the options failed to load: asks for them again. */
+  onRetry?: (() => unknown) | undefined;
   /** One value at a time (a date preset) instead of several. */
   single?: boolean;
 }
@@ -152,7 +148,7 @@ export interface DataTableModel<T extends RowData> {
   clearFilters: () => void;
   goTo: (page: number) => void;
   setSize: (size: PageSize) => void;
-  retry: () => void;
+  retry: () => unknown;
   /** The table's frame: a page change scrolls its top into view. */
   frameRef: RefObject<HTMLDivElement | null>;
 }
@@ -311,7 +307,7 @@ interface Feed<T extends RowData> {
   error: unknown;
   /** Rows of the previous view are shown while the new ones load. */
   busy: boolean;
-  retry: () => void;
+  retry: () => unknown;
 }
 
 /** Server mode: one numbered page of the source (idle without one). */
@@ -330,7 +326,7 @@ function useServerFeed<T extends RowData>(
     status: statusOf(query.data, query.isError),
     error: query.error ?? undefined,
     busy: Boolean(query.isPlaceholderData),
-    retry: () => void query.refetch(),
+    retry: () => query.refetch(),
     loaded: Boolean(query.data) && !query.isPlaceholderData,
   };
   return feed;
@@ -342,7 +338,7 @@ const clientFeed = <T extends RowData>(query: ClientQuery<T> | undefined): Feed<
   status: statusOf(query?.data, query?.isError),
   error: query?.isError ? query.error : undefined,
   busy: Boolean(query?.isPlaceholderData),
-  retry: () => void query?.refetch(),
+  retry: () => query?.refetch(),
 });
 
 /** The sort as the API writes it, from the header the person pressed. */

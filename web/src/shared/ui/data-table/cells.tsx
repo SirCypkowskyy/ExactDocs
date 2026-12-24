@@ -16,6 +16,7 @@ import { messages } from "../messages";
 import { Meter } from "../meter";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Commit, VersionStation } from "../route";
+import { copyText } from "../states/copy-text";
 import { Tooltip } from "../tooltip";
 
 /*
@@ -119,7 +120,7 @@ export function LibraryCell({
           <span title={id} className="block truncate font-mono text-mono">
             {id}
           </span>,
-          "min-w-0",
+          "min-w-0 max-w-80",
         )}
       </span>
     );
@@ -152,7 +153,7 @@ export function Person({ name, children }: { name: string; children?: ReactNode 
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={name} />
-      <span title={name} className="truncate">
+      <span title={name} className="max-w-64 truncate">
         {name}
       </span>
       {children}
@@ -259,9 +260,7 @@ export function MonoCopy({
         size="icon-sm"
         done={done}
         className="-my-2 text-muted-foreground"
-        onClick={() => {
-          void navigator.clipboard?.writeText(value).then(flash, () => {});
-        }}
+        onClick={() => void copyText(value).then((copied) => copied && flash())}
       >
         <Copy aria-hidden="true" data-icon-motion="pop" />
       </IconButton>

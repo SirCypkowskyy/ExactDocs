@@ -43,11 +43,9 @@ export const messages = defineMessages(
       signedIn: "Signed in",
       throughAccess: "through Cloudflare Access",
     },
-    roles: { admin: "Admin", member: "Member" } as Record<string, string>,
+    roles: { admin: "Admin", user: "User" } as Record<string, string>,
     signOut: {
       action: "Sign out",
-      pending: "Signing out",
-      pendingMenu: "Signing out…",
       failed: "Couldn't sign out. Try again.",
       accessHint: "Signs you out of Cloudflare Access",
     },
@@ -60,7 +58,6 @@ export const messages = defineMessages(
       username: "Username",
       password: "Password",
       submit: "Sign in",
-      busy: "Signing in",
       or: "or",
       withProvider: (name: string) => `Sign in with ${name}`,
     },
@@ -73,7 +70,6 @@ export const messages = defineMessages(
         `At least ${min} characters. A short phrase of unrelated words works well.`,
       confirm: "Repeat the password",
       submit: "Create account and sign in",
-      busy: "Creating account",
     },
     validation: {
       enterUsername: "Enter your username.",
@@ -111,7 +107,6 @@ export const messages = defineMessages(
     errors: {
       adminCreated: "The admin account was created, but signing in failed.",
       signIn: "Sign in",
-      unreachable: "Can't reach the server. Check your connection and try again.",
       invalidCredentials: "That username and password don't match.",
       waitLittle: "Wait a little, then try again.",
       tryAgainIn: (seconds: number) =>
@@ -121,16 +116,13 @@ export const messages = defineMessages(
       signInInstead: "Sign in instead",
       setupRequired: "This server has no admin yet.",
       setItUp: "Set it up",
-      server: (status: number) =>
-        `Something went wrong on the server (${status}). Try again in a moment.`,
     },
     screens: {
       notFound: "Page not found",
       nothingHere: "There is nothing at this address.",
       backToLibraries: "Back to libraries",
-      somethingWrong: "Something went wrong",
+      cantLoad: "This page couldn't be loaded",
       cantReach: "Can't reach the server",
-      didntAnswer: "ExactDocs didn't answer. Check that it is running, then try again.",
       tryAgain: "Try again",
       loading: "Loading ",
     },
@@ -139,7 +131,7 @@ export const messages = defineMessages(
       saving: "Saving to your account…",
       saved: "Saved to your account, so they follow you to any browser.",
       unavailable: "Kept in this browser: this server does not store interface preferences yet.",
-      error: "Couldn't save to your account. Your choices still apply in this browser.",
+      error: "Couldn't reach your account's settings. Your choices still apply in this browser.",
     },
     password: {
       title: "Password",
@@ -161,7 +153,6 @@ export const messages = defineMessages(
         confirm: "Hide repeated password",
       },
       submit: "Change password",
-      busy: "Changing password",
       changed: "Password changed. Your other sessions were signed out.",
       toast: "Password changed",
       toastHint: "Your other sessions were signed out. Your API tokens keep working.",
@@ -214,7 +205,6 @@ export const messages = defineMessages(
       confirmBody: (name: string) =>
         `You will no longer be able to sign in with ${name}. The sessions you have now stay signed in, and you can link it again later.`,
       confirm: "Unlink",
-      pending: "Unlinking",
       unlinkedToast: (name: string) => `${name} unlinked`,
       linkedToast: (name: string) => `${name} linked`,
       linkedToastHint: (name: string) => `You can now sign in with ${name}.`,
@@ -235,7 +225,6 @@ export const messages = defineMessages(
           "The link could not be completed, so nothing changed. Start it again from this page.",
       },
       errors: {
-        unreachable: "Can't reach the server. Check your connection and try again.",
         alreadyLinked: (name: string) => `${name} is already linked to this account.`,
         unknown: (name: string) => `${name} is no longer offered by this server.`,
         unavailable: (name: string) => `${name} can't be reached right now. Try again in a moment.`,
@@ -244,8 +233,6 @@ export const messages = defineMessages(
           `${name} is your only way to sign in, so it can't be unlinked.`,
         sessionEnded: "Your session has ended.",
         signIn: "Sign in again",
-        server: (status: number) =>
-          `Something went wrong on the server (${status}). Try again in a moment.`,
       },
     },
     leaderboard: {
@@ -255,6 +242,7 @@ export const messages = defineMessages(
       on: "The people leaderboard is on.",
       off: "The people leaderboard is off on this server, so nobody is shown by name. Your choice is kept for when an operator turns it on.",
       unavailable: "Your account's choice couldn't be loaded, so it can't be changed right now.",
+      notSaved: "Couldn't save this choice, so it is back to what your account says.",
     },
   },
   {
@@ -299,11 +287,9 @@ export const messages = defineMessages(
       signedIn: "Logowanie",
       throughAccess: "przez Cloudflare Access",
     },
-    roles: { admin: "Administrator", member: "Członek" },
+    roles: { admin: "Administrator", user: "Użytkownik" },
     signOut: {
       action: "Wyloguj się",
-      pending: "Wylogowywanie",
-      pendingMenu: "Wylogowywanie…",
       failed: "Nie udało się wylogować. Spróbuj ponownie.",
       accessHint: "Wylogowuje z Cloudflare Access",
     },
@@ -317,7 +303,6 @@ export const messages = defineMessages(
       username: "Nazwa użytkownika",
       password: "Hasło",
       submit: "Zaloguj się",
-      busy: "Logowanie",
       or: "lub",
       withProvider: (name) => `Zaloguj się przez ${name}`,
     },
@@ -330,7 +315,6 @@ export const messages = defineMessages(
         `Co najmniej ${plural.pl(min, { one: "# znak", few: "# znaki", many: "# znaków" })}. Dobrze sprawdza się krótka fraza z niepowiązanych słów.`,
       confirm: "Powtórz hasło",
       submit: "Utwórz konto i zaloguj się",
-      busy: "Tworzenie konta",
     },
     validation: {
       enterUsername: "Wpisz nazwę użytkownika.",
@@ -371,7 +355,6 @@ export const messages = defineMessages(
     errors: {
       adminCreated: "Konto administratora zostało utworzone, ale logowanie się nie powiodło.",
       signIn: "Zaloguj się",
-      unreachable: "Brak połączenia z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       invalidCredentials: "Nazwa użytkownika i hasło nie pasują do siebie.",
       waitLittle: "Odczekaj chwilę i spróbuj ponownie.",
       tryAgainIn: (seconds) =>
@@ -381,15 +364,13 @@ export const messages = defineMessages(
       signInInstead: "Zaloguj się",
       setupRequired: "Ten serwer nie ma jeszcze administratora.",
       setItUp: "Skonfiguruj go",
-      server: (status) => `Na serwerze coś poszło nie tak (${status}). Spróbuj ponownie za chwilę.`,
     },
     screens: {
       notFound: "Nie znaleziono strony",
       nothingHere: "Pod tym adresem nic nie ma.",
       backToLibraries: "Wróć do bibliotek",
-      somethingWrong: "Coś poszło nie tak",
+      cantLoad: "Nie udało się wczytać strony",
       cantReach: "Brak połączenia z serwerem",
-      didntAnswer: "ExactDocs nie odpowiada. Sprawdź, czy działa, i spróbuj ponownie.",
       tryAgain: "Spróbuj ponownie",
       loading: "Wczytywanie ",
     },
@@ -399,7 +380,8 @@ export const messages = defineMessages(
       saved: "Zapisane na Twoim koncie, więc działają w każdej przeglądarce.",
       unavailable:
         "Zapisane w tej przeglądarce: ten serwer nie przechowuje jeszcze ustawień interfejsu.",
-      error: "Nie udało się zapisać na koncie. Twoje wybory nadal działają w tej przeglądarce.",
+      error:
+        "Nie udało się połączyć z ustawieniami Twojego konta. Twoje wybory nadal działają w tej przeglądarce.",
     },
     password: {
       title: "Hasło",
@@ -421,7 +403,6 @@ export const messages = defineMessages(
         confirm: "Ukryj powtórzone hasło",
       },
       submit: "Zmień hasło",
-      busy: "Zmienianie hasła",
       changed: "Hasło zostało zmienione. Pozostałe sesje zostały wylogowane.",
       toast: "Hasło zmienione",
       toastHint: "Pozostałe sesje zostały wylogowane. Twoje tokeny API nadal działają.",
@@ -472,7 +453,6 @@ export const messages = defineMessages(
       confirmBody: (name) =>
         `Nie będzie już można logować się przez ${name}. Obecne sesje pozostaną zalogowane, a dostawcę można później powiązać ponownie.`,
       confirm: "Odłącz",
-      pending: "Odłączanie",
       unlinkedToast: (name) => `Odłączono konto ${name}`,
       linkedToast: (name) => `Powiązano konto ${name}`,
       linkedToastHint: (name) => `Możesz teraz logować się przez ${name}.`,
@@ -495,7 +475,6 @@ export const messages = defineMessages(
           "Nie udało się dokończyć powiązania, więc nic się nie zmieniło. Zacznij je od nowa na tej stronie.",
       },
       errors: {
-        unreachable: "Brak połączenia z serwerem. Sprawdź połączenie i spróbuj ponownie.",
         alreadyLinked: (name) => `Dostawca ${name} jest już powiązany z tym kontem.`,
         unknown: (name) => `Ten serwer nie oferuje już logowania przez ${name}.`,
         unavailable: (name) =>
@@ -505,8 +484,6 @@ export const messages = defineMessages(
           `Logowanie przez ${name} to Twój jedyny sposób logowania, więc nie można go odłączyć.`,
         sessionEnded: "Twoja sesja się zakończyła.",
         signIn: "Zaloguj się ponownie",
-        server: (status) =>
-          `Na serwerze coś poszło nie tak (${status}). Spróbuj ponownie za chwilę.`,
       },
     },
     leaderboard: {
@@ -517,6 +494,7 @@ export const messages = defineMessages(
       off: "Ranking osób jest wyłączony na tym serwerze, więc nikt nie jest pokazywany z nazwy. Twój wybór zostanie zachowany na czas, gdy operator go włączy.",
       unavailable:
         "Nie udało się wczytać wyboru zapisanego na Twoim koncie, więc nie można go teraz zmienić.",
+      notSaved: "Nie udało się zapisać tej zmiany, więc przywrócono wybór z Twojego konta.",
     },
   },
 );

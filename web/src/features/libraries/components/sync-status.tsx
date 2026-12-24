@@ -13,6 +13,7 @@ import { FormAlert } from "@/shared/ui/form-alert";
 import { Meter } from "@/shared/ui/meter";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { LoadFailed } from "@/shared/ui/states/load-failed";
 import { jobQueryOptions, librariesKeys } from "../api/libraries-query";
 import { reimportVersion } from "../api/reimport";
 import { mutedInk, SKIPPED_SHOWN } from "../constants";
@@ -31,14 +32,23 @@ import { CancelJob } from "./cancel-job";
 function SkippedFiles({ job }: { job: LatestJob }) {
   const t = useMessages(listMessages).failure;
   const [all, setAll] = useState(false);
-  const { data } = useQuery(jobQueryOptions(job.id, job.skipped > 0));
+  const { data, error, isLoadingError, refetch } = useQuery(
+    jobQueryOptions(job.id, job.skipped > 0),
+  );
   if (job.skipped === 0) return null;
   // notes on imported files (e.g. front matter) are not skips; the count above excludes them
   const problems = (data?.problems ?? []).filter((p) => p.is_skip);
   return (
     <>
-      <p className="mt-3 text-muted-foreground">{t.skippedFiles(job.skipped)}</p>
-      <ul className="mt-1 space-y-1">
+      <p className="mt-3 mb-1 text-muted-foreground">{t.skippedFiles(job.skipped)}</p>
+      {isLoadingError && <LoadFailed query={{ error, refetch }}>{t.skippedLoadFailed}</LoadFailed>}
+      {!data && !isLoadingError && (
+        <span className="pending-in flex flex-col gap-2 py-1">
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-4 w-3/5" />
+        </span>
+      )}
+      <ul className="space-y-1">
         {(all ? problems : problems.slice(0, SKIPPED_SHOWN)).map((p) => (
           <li key={p.path} className="[overflow-wrap:anywhere]">
             <span className="font-mono text-mono">{p.path}</span>
@@ -82,19 +92,18 @@ function ReimportMovedTag({ library, version }: { library: string; version: stri
         <Button
           size="sm"
           pending={reimport.isPending}
-          aria-disabled={reimport.isPending}
           onClick={() => {
             if (!reimport.isPending) reimport.mutate();
           }}
         >
-          {!reimport.isPending && <RefreshCw aria-hidden="true" data-icon-motion="refresh" />}
-          {reimport.isPending ? t.queueing : t.button}{" "}
-          <span className="sr-only">{t.ofVersion(version)}</span>
+          <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
+          {t.button} <span className="sr-only">{t.ofVersion(version)}</span>
         </Button>
       )}
       <FormAlert
         id={alertId}
         message={problem?.message}
+        cause={problem?.cause}
         tone={problem?.tone === "info" ? "info" : "error"}
       />
     </div>

@@ -2,13 +2,18 @@ import { queryOptions } from "@tanstack/react-query";
 import { AI_KEY } from "@/shared/config/query-keys";
 import type { AiRole, ThinkingLevel } from "@/shared/lib/ai-queries";
 import { getJson, sendJson } from "@/shared/lib/http";
-import type { AiUsage, EmbeddingProgress, ModelChecks } from "../model/ai";
+import { EMBEDDING_POLL_MS } from "../constants";
+import type { AiUsage, EmbeddingProgress, ModelChecks, SpaceProgress } from "../model/ai";
 
-/** How far each embedding space has got. */
+const embeds = (s: SpaceProgress) =>
+  s.state !== "active" || (s.current && s.chunks_embedded < s.chunks);
+
+/** How far each embedding space has got; asked for again while one still has work to do. */
 export const embeddingProgressQueryOptions = () =>
   queryOptions({
     queryKey: [...AI_KEY, "embedding"] as const,
     queryFn: ({ signal }) => getJson<EmbeddingProgress>("/v1/ai/embedding", { signal }),
+    refetchInterval: (query) => (query.state.data?.spaces.some(embeds) ? EMBEDDING_POLL_MS : false),
   });
 
 /** Spend today and this month, and the budget left, per scope. */

@@ -2,7 +2,9 @@ import { useSearch } from "@tanstack/react-router";
 import { ChevronDown, UserPlus, Users } from "lucide-react";
 import { createContext, type ReactNode, use, useMemo } from "react";
 import { select } from "@/shared/config/recipes";
-import { useMessages } from "@/shared/lib/i18n";
+import { useDelayedLoading } from "@/shared/lib/async/use-delayed-loading";
+import { useLanguage, useMessages } from "@/shared/lib/i18n";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Person } from "@/shared/ui/data-table/cells";
 import { DataTable } from "@/shared/ui/data-table/data-table";
@@ -11,12 +13,14 @@ import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import type { RowActions } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-table";
+import { Spinner } from "@/shared/ui/spinner";
 import { grantsSource } from "../api/grants";
 import { GRANT_KINDS, GRANT_ROLES, GRANTS_TABLE, KIND_ICONS } from "../constants";
 import { messages, roleLabel, type SharingMessages } from "../messages";
 import {
   type CallerRole,
   canManage,
+  explainSharingError,
   type Grant,
   type GrantedRole,
   givableRoles,
@@ -33,14 +37,14 @@ import { parseSharingView } from "../model/grants-view";
 /** What a row's role select needs from the page: the columns stay the same between renders. */
 interface RoleControl {
   caller: CallerRole;
-  /** The grant whose change is on its way, as `kind:subject`. */
-  busy: string | undefined;
+  /** The change on its way: its grant (`kind:subject`) and new role. One at a time. */
+  changing: { key: string; role: GrantedRole } | undefined;
   onRole: (grant: Grant, role: GrantedRole) => void;
 }
 
 const RoleContext = createContext<RoleControl>({
   caller: "admin",
-  busy: undefined,
+  changing: undefined,
   onRole: () => {},
 });
 
@@ -71,7 +75,9 @@ function KindBadge({ grant }: { grant: Grant }) {
 /** A select on rows the caller may change; the role as a pill otherwise (the creator's lit). */
 function RoleCell({ grant }: { grant: Grant }) {
   const t = useMessages(messages);
-  const { caller, busy, onRole } = use(RoleContext);
+  const { caller, changing, onRole } = use(RoleContext);
+  const pending = changing?.key === grantKey(grant) ? changing.role : undefined;
+  const spinning = useDelayedLoading(pending !== undefined);
   if (!canManage(grant, caller)) {
     return (
       <Badge tone={grant.role === "creator" ? "route" : "neutral"}>
@@ -83,10 +89,15 @@ function RoleCell({ grant }: { grant: Grant }) {
     <span className="relative -my-1.5 inline-block w-40">
       <select
         aria-label={t.table.roleOf(grant.subject)}
-        value={grant.role}
-        disabled={busy === grantKey(grant)}
+        value={pending ?? grant.role}
+        // Not `disabled`: that would drop the keyboard's focus. `onRole` ignores a change meanwhile.
+        aria-disabled={changing !== undefined || undefined}
+        aria-busy={pending !== undefined || undefined}
         onChange={(e) => onRole(grant, e.target.value as GrantedRole)}
-        className={select}
+        className={cn(
+          select,
+          "aria-disabled:pointer-events-none aria-disabled:bg-muted aria-disabled:text-muted-foreground",
+        )}
       >
         {givableRoles(caller).map((role) => (
           <option key={role} value={role}>
@@ -94,10 +105,9 @@ function RoleCell({ grant }: { grant: Grant }) {
           </option>
         ))}
       </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
-      />
+      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground">
+        {spinning ? <Spinner /> : <ChevronDown aria-hidden="true" className="size-4" />}
+      </span>
     </span>
   );
 }
@@ -152,6 +162,7 @@ interface Props extends RoleControl {
 /** Who holds a role on the library: sorted, filtered and paged by the server, the view in the URL. */
 export function GrantsTable({ owner, repo, rowActions, shareAction, ...control }: Props) {
   const t = useMessages(messages);
+  const language = useLanguage();
   const view = parseSharingView(useSearch({ strict: false }) as Record<string, unknown>);
   const columns = useMemo(() => columnsOf(t), [t]);
   const filters = useMemo(() => filtersOf(t), [t]);
@@ -181,7 +192,7 @@ export function GrantsTable({ owner, repo, rowActions, shareAction, ...control }
           action: shareAction,
         }}
         noMatch={{ title: t.table.nobody }}
-        errorMessage={t.table.loadFailed}
+        errorMessage={`${t.table.loadFailed} ${explainSharingError(model.error, language)}`}
       />
       <DataTablePagination model={model} />
     </RoleContext>

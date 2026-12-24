@@ -1,6 +1,7 @@
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { explained, failureReason } from "@/shared/ui/states/failure";
 import { listMessages } from "../messages/list";
 
 export type Library = components["schemas"]["LibrarySummary"];
@@ -19,12 +20,14 @@ export function explainReimport(
   language: Language = currentLanguage(),
 ): {
   message: string;
+  cause?: unknown;
   tone?: "info";
   final?: boolean;
 } {
   const t = listMessages[language].reimport;
   const kept = (why: string) => `${why} ${t.kept}`;
-  if (!(error instanceof HttpError)) return { message: t.offline };
+  const failed = explained(t.failed, error, language);
+  if (!(error instanceof HttpError)) return failed;
   if (error.status === 401) return { message: t.sessionEnded };
   if (error.status === 403) return { message: t.forbidden };
   switch (error.code) {
@@ -44,9 +47,7 @@ export function explainReimport(
     case "repository_auth_required":
       return { message: kept(t.credentials) };
     default:
-      return error.status === 422
-        ? { message: kept(t.unreadable) }
-        : { message: t.server(error.status) };
+      return error.status === 422 ? { message: kept(t.unreadable) } : failed;
   }
 }
 
@@ -59,13 +60,35 @@ export function syncOutcome(result: SyncedLibrary | null): "queued" | "upToDate"
   return statuses.includes("failed") ? "failed" : "upToDate";
 }
 
-/** Why a sync was refused, in words. */
-export function explainSync(error: unknown, language: Language = currentLanguage()): string {
-  const t = listMessages[language].actions;
-  if (!(error instanceof HttpError)) return t.syncOffline;
-  if (error.status === 401) return listMessages[language].reimport.sessionEnded;
-  if (error.status === 403) return t.syncForbidden;
-  return t.syncServer(error.status);
+/** The session ended with the page open: thrown, its route's error screen leads to sign-in and back. */
+export const sessionEnded = (table: { status: string; error: unknown }) =>
+  table.status === "error" && table.error instanceof HttpError && table.error.status === 401;
+
+/** Why syncing `library` queued nothing; an import that still runs is a wait, not a mistake. */
+export function explainSync(
+  error: unknown,
+  library: string,
+  language: Language = currentLanguage(),
+): { message: string; tone: "error" | "info" } {
+  const { actions: t, reimport } = listMessages[language];
+  const why = (words: string) =>
+    ({ message: t.syncRefused(library, words), tone: "error" }) as const;
+  if (!(error instanceof HttpError)) return why(failureReason(error, language));
+  switch (error.status) {
+    case 401:
+      return why(reimport.sessionEnded);
+    case 403:
+      return why(t.syncForbidden);
+    case 404:
+      return why(t.syncGone);
+    case 409:
+      return { message: t.syncImporting(library), tone: "info" };
+    case 422:
+      if (error.code === "auth_failed") return why(reimport.credentials);
+      return why(error.code === "host_key_changed" ? reimport.hostKeyChanged : reimport.unreadable);
+    default:
+      return why(failureReason(error, language));
+  }
 }
 
 /** What the newest job of every version of a library says about its sync. */
