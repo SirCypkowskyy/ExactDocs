@@ -4,25 +4,7 @@ packages/exactdocs/src/exactdocs/usage/adapters/driven/memory.py	extra-class	InM
 packages/exactdocs/src/exactdocs/usage/adapters/driven/sqlite.py	class-helper	_column	1
 packages/exactdocs/src/exactdocs/usage/adapters/driven/sqlite.py	class-helper	_conflict_insert	1
 packages/exactdocs/src/exactdocs/usage/adapters/driven/sqlite.py	misplaced-constant	key_columns	1
-packages/exactdocs/src/exactdocs/usage/models.py	module-size	lines	104
-packages/exactdocs/src/exactdocs/usage/models.py	single-importer	counted_library	1
-packages/exactdocs/src/exactdocs/usage/models.py	single-importer	period_of	1
-packages/exactdocs/src/exactdocs/usage/models.py	single-importer	periods_until	1
-packages/exactdocs/src/exactdocs/usage/models.py	single-importer	previous_of	1
-packages/exactdocs/src/exactdocs/usage/models.py	single-importer	ranks	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_bucket	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_counts	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_group	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_grouped	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_listed	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_shown	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_today	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_total	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	FlushUsageUseCase	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	GetAccountUsageUseCase	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	GetLeaderboardUseCase	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	GetUsageSettingsUseCase	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	GetUsageStatsUseCase	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	PruneUsageUseCase	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	extra-class	UsageReports	1
-packages/exactdocs/src/exactdocs/usage/use_cases.py	module-size	lines	353
+packages/exactdocs/src/exactdocs/usage/models/_counters.py	single-importer	counted_library	1	packages/exactdocs/src/exactdocs/usage/models.py
+packages/exactdocs/src/exactdocs/usage/models/_periods.py	single-importer	periods_until	1	packages/exactdocs/src/exactdocs/usage/models.py
+packages/exactdocs/src/exactdocs/usage/models/_periods.py	single-importer	previous_of	1	packages/exactdocs/src/exactdocs/usage/models.py
+packages/exactdocs/src/exactdocs/usage/models/_reports.py	single-importer	ranks	1	packages/exactdocs/src/exactdocs/usage/models.py

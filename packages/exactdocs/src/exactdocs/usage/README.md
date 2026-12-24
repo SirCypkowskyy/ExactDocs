@@ -20,7 +20,7 @@ Docs: [Usage counts](https://sircypkowskyy.github.io/ExactDocs/architecture/usag
 | `constants.py` | Every constant of the usage domain (#510): daily counts, their retention and the leaderboards. |
 | `dtos.py` | Data crossing the usage boundary (into and out of driving ports). Immutable, validated. |
 | `errors.py` | Errors of the usage domain (#510). |
-| `models.py` | Usage counts (#510): how often each person, token and library is read, searched and asked. |
+| `models/` | Usage counts (#510): how often each person, token and library is read, searched and asked. |
 | `module.py` | The usage domain, wired: its driving ports built from the driven adapters bootstrap picks. |
 | `ports/` | Ports of the usage domain, the ``Protocol`` types its use cases are written against. |
-| `use_cases.py` | Use cases of the usage domain (#510): count, write, prune, report and rank. |
+| `use_cases/` | Use cases of the usage domain (#510): count, write, prune, report and rank. |

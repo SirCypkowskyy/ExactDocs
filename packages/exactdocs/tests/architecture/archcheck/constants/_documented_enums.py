@@ -57,11 +57,13 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/listing:parse_sort.raw": (
         "`field` and `-field` are the two spellings of any column"
     ),
-    "exactdocs_kernel/network:proxy_failure.target": "`host` and `host:port` are forms of any host",
-    "exactdocs_kernel/network:OutboundNetwork.proxy_for.return": (
+    "exactdocs_kernel/network/_proxies:proxy_failure.target": (
+        "`host` and `host:port` are forms of any host"
+    ),
+    "exactdocs_kernel/network/_outbound:OutboundNetwork.proxy_for.return": (
         "a proxy URL; the quoted pairs are the schemes that use one"
     ),
-    "exactdocs_kernel/network:_published.return": (
+    "exactdocs_kernel/network/_no_proxy:published_entry.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
     "bootstrap/cli/library/_catalog:removal_prompt.target": (
