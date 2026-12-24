@@ -64,12 +64,17 @@ from exactdocs.retrieval.models import (
     checked_vector,
 )
 
+__all__ = [
+    "SqliteVectorIndex",
+    "unpack",
+]
+
 # The tables (`vector_tables.py`) are plain SQLite: each vector is a little-endian float32 BLOB,
 # the format sqlite-vec reads, so storing, backing up and restoring them needs no extension; only
 # the distance function in `nearest` does.
 
 
-def _pack(vector: Sequence[float]) -> bytes:
+def pack(vector: Sequence[float]) -> bytes:
     """Encode a vector as sqlite-vec reads a BLOB: little-endian float32.
 
     Args:
@@ -82,7 +87,7 @@ def _pack(vector: Sequence[float]) -> bytes:
 
 
 def unpack(blob: bytes) -> tuple[float, ...]:
-    """Decode a stored vector BLOB: what ``_pack`` wrote (a move to PostgreSQL reads it, #698).
+    """Decode a stored vector BLOB: what ``pack`` wrote (a move to PostgreSQL reads it, #698).
 
     Args:
         blob: Little-endian float32 values.
@@ -99,7 +104,7 @@ def unpack(blob: bytes) -> tuple[float, ...]:
     return struct.unpack(f"<{len(blob) // 4}f", blob)
 
 
-def _sqlite_vec_path() -> str:
+def sqlite_vec_path() -> str:
     """Find sqlite-vec's loadable extension, importing its package (``[ai]`` extra) only now.
 
     Returns:
@@ -124,7 +129,7 @@ class SqliteVectorIndex:
 
     engine: AsyncEngine
     """The application database."""
-    extension: Callable[[], str] = _sqlite_vec_path
+    extension: Callable[[], str] = sqlite_vec_path
     """Returns the path of sqlite-vec's loadable extension (raises when it is not installed)."""
     native: bool = False
     """The database is libSQL: search with its own vector functions, never load sqlite-vec."""
@@ -252,7 +257,7 @@ class SqliteVectorIndex:
         """
         async with self._write() as connection:
             space = await self._live(connection, space_id)
-            blobs = {k: _pack(checked_vector(v, space.spec.dimensions)) for k, v in vectors.items()}
+            blobs = {k: pack(checked_vector(v, space.spec.dimensions)) for k, v in vectors.items()}
             ids = await chunk_ids(connection, list(blobs))
             rows = [{"key": ids[k], "embedding": blobs[k]} for k in blobs if k in ids]
             if rows:
@@ -339,7 +344,7 @@ class SqliteVectorIndex:
         async with self.engine.connect() as connection:
             dimensions = await self._dimensions(connection, space_id)
             params: dict[str, object] = {
-                "query": _pack(checked_vector(query, dimensions)),
+                "query": pack(checked_vector(query, dimensions)),
                 "manifest": manifest_id,
                 "limit": limit,
             }
@@ -546,7 +551,7 @@ class SqliteVectorIndex:
         except ImportError as exc:  # the [ai] extra is not installed
             raise VectorStoreUnavailableError from exc
         raw = await connection.get_raw_connection()
-        await _load_extension(raw.driver_connection, path)
+        await load_extension(raw.driver_connection, path)
         # Searches read every vector of a manifest: map the file instead of copying its pages.
         # Per connection, and only on connections that search.
         await connection.exec_driver_sql(f"PRAGMA mmap_size={VECTOR_MMAP_BYTES:d}")
@@ -568,7 +573,7 @@ class SqliteVectorIndex:
         return known[space_id]
 
 
-async def _load_extension(driver: aiosqlite.Connection | None, path: str) -> None:
+async def load_extension(driver: aiosqlite.Connection | None, path: str) -> None:
     """Load an extension into an aiosqlite connection, allowing it only for this call.
 
     Args:

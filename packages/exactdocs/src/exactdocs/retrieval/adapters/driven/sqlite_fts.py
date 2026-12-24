@@ -42,6 +42,12 @@ from exactdocs.retrieval.models import (
     search_terms,
 )
 
+__all__ = [
+    "SqliteSearchIndex",
+    "fts_match",
+    "fts_row",
+]
+
 # The FTS5 table `retrieval_search` (and the trigger that empties it with `retrieval_chunks`) is
 # created by an Alembic revision in `exactdocs.bootstrap`. Its rowid is `retrieval_chunks.id`,
 # the explicit INTEGER PRIMARY KEY, so one entry exists per stored chunk, not per manifest, and
@@ -49,29 +55,29 @@ from exactdocs.retrieval.models import (
 # `-_.` inside a token (see `identifier_tokens`). Columns and their weights: `FTS_COLUMNS`.
 
 
-_chunks_after = text(
+chunks_after = text(
     "SELECT id, heading_path, content FROM retrieval_chunks WHERE id > :after "
     "ORDER BY id LIMIT :limit"
 )
-_not_in_next = text(
+not_in_next = text(
     """
     SELECT c.id, c.heading_path, c.content FROM retrieval_chunks c
     WHERE NOT EXISTS (SELECT 1 FROM retrieval_search_next s WHERE s.rowid = c.id)
     """
 )
 _values = ", ".join(f":{name}" for name, _ in FTS_COLUMNS)
-_insert_next = text(
+insert_next = text(
     _FTS_INSERT.format(table="retrieval_search_next", columns=FTS_NAMES, values=_values)
 )
 
-_missing = text(
+missing_chunks = text(
     """
     SELECT c.id, c.position FROM retrieval_chunks c
     WHERE c.blob_sha = :blob AND c.config_hash = :config
       AND NOT EXISTS (SELECT 1 FROM retrieval_search s WHERE s.rowid = c.id)
     """
 )
-_insert = text(_FTS_INSERT.format(table="retrieval_search", columns=FTS_NAMES, values=_values))
+insert_rows = text(_FTS_INSERT.format(table="retrieval_search", columns=FTS_NAMES, values=_values))
 
 
 def _statements(template: str, *, phrased: bool = False) -> dict[object, Any]:
@@ -98,8 +104,8 @@ def _statements(template: str, *, phrased: bool = False) -> dict[object, Any]:
     }
 
 
-_searches, _counts = _statements(_SEARCH), _statements(_COUNT)
-_phrase_searches = _statements(_SEARCH, phrased=True)
+search_statements, count_statements = _statements(_SEARCH), _statements(_COUNT)
+phrase_statements = _statements(_SEARCH, phrased=True)
 
 
 def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, object]:
@@ -130,7 +136,7 @@ def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, 
     }
 
 
-def _rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
+def fts_rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
     """Turn ``retrieval_chunks`` rows into ``retrieval_search`` rows.
 
     Args:
@@ -202,7 +208,7 @@ def _forms(phrase: str) -> list[tuple[str, ...]]:
     return list(forms)
 
 
-def _phrase_match(match: str, phrases: Sequence[str]) -> str | None:
+def phrase_match(match: str, phrases: Sequence[str]) -> str | None:
     """FTS5 query of the terms AND the quoted phrases (#695), each in the heading, path or text.
 
     FTS5 cuts each spelling (``_forms``) with the table's tokenizer, so letter case and spacing
@@ -247,7 +253,7 @@ class SqliteSearchIndex:
         """
         async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             missing = await connection.execute(
-                _missing, {"blob": chunk_set.blob_sha, "config": chunk_set.config_hash}
+                missing_chunks, {"blob": chunk_set.blob_sha, "config": chunk_set.config_hash}
             )
             rows = [
                 fts_row(
@@ -258,7 +264,7 @@ class SqliteSearchIndex:
                 for rowid, position in missing
             ]
             if rows:
-                await connection.execute(_insert, rows)
+                await connection.execute(insert_rows, rows)
 
     async def search(
         self, manifest_id: str, query: str, tag_filter: TagFilter, limit: int
@@ -295,7 +301,7 @@ class SqliteSearchIndex:
         if match is None or not manifest_ids:
             return []
         params = self._params(match, query, manifest_ids, tag_filter) | {"limit": limit}
-        statements = _phrase_searches if "phrased" in params else _searches
+        statements = phrase_statements if "phrased" in params else search_statements
         statement = statements[tag_filter.match if tag_filter.tags else None]
         async with self.engine.connect() as connection:
             found = (await connection.execute(statement, params)).all()
@@ -332,7 +338,7 @@ class SqliteSearchIndex:
         params = self._params(match, query, manifest_ids, tag_filter)
         if "phrased" in params:  # a count has no score: the phrases simply join the match
             params["match"] = params.pop("phrased")
-        statement = _counts[tag_filter.match if tag_filter.tags else None]
+        statement = count_statements[tag_filter.match if tag_filter.tags else None]
         async with self.engine.connect() as connection:
             found = await connection.execute(statement, params)
             return {row.manifest_id: row.matches for row in found}
@@ -376,12 +382,12 @@ class SqliteSearchIndex:
             async with self._writing() as connection:
                 batch = (
                     await connection.execute(
-                        _chunks_after, {"after": after, "limit": self.rebuild_batch}
+                        chunks_after, {"after": after, "limit": self.rebuild_batch}
                     )
                 ).all()
                 if not batch:
                     break
-                await connection.execute(_insert_next, _rows(batch))
+                await connection.execute(insert_next, fts_rows(batch))
             after = batch[-1].id
         async with self._writing() as connection:  # merge the b-trees: faster searches after
             await connection.exec_driver_sql(
@@ -397,9 +403,9 @@ class SqliteSearchIndex:
             The format the index is now in and how many chunks it holds.
         """
         async with self._writing() as connection:
-            missing = (await connection.execute(_not_in_next)).all()
+            missing = (await connection.execute(not_in_next)).all()
             if missing:
-                await connection.execute(_insert_next, _rows(missing))
+                await connection.execute(insert_next, fts_rows(missing))
             for statement in (
                 "DROP TRIGGER retrieval_chunks_search_next_delete",
                 "DROP TRIGGER retrieval_chunks_search_delete",
@@ -443,7 +449,7 @@ class SqliteSearchIndex:
             (`PHRASED`) when the query quotes a phrase.
         """
         params: dict[str, object] = {"match": match, "manifests": list(manifest_ids)}
-        if (phrased := _phrase_match(match, quoted_phrases(query))) is not None:
+        if (phrased := phrase_match(match, quoted_phrases(query))) is not None:
             params["phrased"] = phrased
         if tag_filter.tags:
             params["tags"] = json.dumps(list(tag_filter.tags))

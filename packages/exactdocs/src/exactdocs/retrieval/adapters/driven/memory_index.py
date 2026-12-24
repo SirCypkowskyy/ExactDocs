@@ -30,10 +30,17 @@ from exactdocs.retrieval.models import (
     identifier_tokens,
 )
 
-type _Entries = dict[str, dict[ChunkId, IndexEntry]]
+__all__ = [
+    "InMemorySearchBackend",
+    "InMemoryVectorBackend",
+    "search_backend",
+    "vector_backend",
+]
+
+type Entries = dict[str, dict[ChunkId, IndexEntry]]
 
 
-def _score(entry: IndexEntry, terms: Collection[str]) -> int:
+def term_score(entry: IndexEntry, terms: Collection[str]) -> int:
     """Score an entry as the in-memory reference index does: heading matches count ten times.
 
     Args:
@@ -48,7 +55,7 @@ def _score(entry: IndexEntry, terms: Collection[str]) -> int:
     return sum(10 * heading[t] + body[t] for t in terms)
 
 
-def _held(entries: _Entries, library: str | None) -> list[HeldVersion]:
+def held_versions(entries: Entries, library: str | None) -> list[HeldVersion]:
     """List the versions held, with their entry counts.
 
     Args:
@@ -71,7 +78,7 @@ class InMemorySearchBackend:
 
     name: str = MEMORY_BACKEND
     """The registered name."""
-    entries: _Entries = field(default_factory=dict)
+    entries: Entries = field(default_factory=dict)
     """Every entry, by manifest then chunk ID."""
     unavailable: bool = False
     """Set it True to stand for a backend that does not answer."""
@@ -114,7 +121,7 @@ class InMemorySearchBackend:
             One per version held.
         """
         self._answer()
-        return _held(self.entries, library)
+        return held_versions(self.entries, library)
 
     async def search(
         self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter, limit: int
@@ -165,7 +172,7 @@ class InMemorySearchBackend:
             BackendHit(manifest_id=m, chunk_id=e.chunk_id, score=float(score))
             for m in dict.fromkeys(manifest_ids)
             for e in self.entries.get(m, {}).values()
-            if tag_filter.keeps(e.tags) and (score := _score(e, query.terms))
+            if tag_filter.keeps(e.tags) and (score := term_score(e, query.terms))
         ]
         hits.sort(key=lambda h: (-h.score, h.chunk_id, h.manifest_id))
         return hits
@@ -186,7 +193,7 @@ class InMemoryVectorBackend:
 
     name: str = MEMORY_BACKEND
     """The registered name."""
-    spaces: dict[EmbeddingSpaceId, _Entries] = field(default_factory=dict)
+    spaces: dict[EmbeddingSpaceId, Entries] = field(default_factory=dict)
     """Every space's entries, by manifest then chunk ID."""
     unavailable: bool = False
     """Set it True to stand for a backend that does not answer."""
@@ -258,7 +265,7 @@ class InMemoryVectorBackend:
             One per version held.
         """
         self._answer()
-        return _held(self.spaces.get(space_id, {}), library)
+        return held_versions(self.spaces.get(space_id, {}), library)
 
     async def nearest(
         self,
@@ -321,7 +328,7 @@ class InMemoryVectorBackend:
             (m, e.chunk_id, score)
             for m in dict.fromkeys(manifest_ids)
             for e in entries.get(m, {}).values()
-            if tag_filter.keeps(e.tags) and (score := _score(e, query.terms))
+            if tag_filter.keeps(e.tags) and (score := term_score(e, query.terms))
         ]
         words.sort(key=lambda w: (-w[2], w[1], w[0]))
         near = await self.nearest(space, manifest_ids, vector, tag_filter, len(words) + limit)

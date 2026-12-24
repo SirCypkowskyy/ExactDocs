@@ -81,8 +81,15 @@ from exactdocs.retrieval.models import (
     identifier_tokens,
 )
 
-type _Connection = duckdb.DuckDBPyConnection
-type _Config = dict[str, str | bool | int | float | list[str]]
+__all__ = [
+    "DuckDBSearchBackend",
+    "DuckDBVectorBackend",
+    "search_backend",
+    "vector_backend",
+]
+
+type Connection = duckdb.DuckDBPyConnection
+type Config = dict[str, str | bool | int | float | list[str]]
 
 _space_table = re.compile(rf"{DUCKDB_VECTOR_TABLE_PREFIX}\d+")
 
@@ -118,7 +125,7 @@ def _words(text: str) -> str:
     return " ".join(words)
 
 
-def _search_columns(entry: IndexEntry) -> tuple[str, str, str, str]:
+def search_columns(entry: IndexEntry) -> tuple[str, str, str, str]:
     """Tokenize an entry's indexed columns: heading, ancestor headings, text, identifiers.
 
     Args:
@@ -138,7 +145,7 @@ def _search_columns(entry: IndexEntry) -> tuple[str, str, str, str]:
     )
 
 
-def _space_table_of(space_id: EmbeddingSpaceId) -> str:
+def space_table_of(space_id: EmbeddingSpaceId) -> str:
     """Name a space's table.
 
     Args:
@@ -150,7 +157,7 @@ def _space_table_of(space_id: EmbeddingSpaceId) -> str:
     return f"{DUCKDB_VECTOR_TABLE_PREFIX}{int(space_id)}"
 
 
-def _held_rows(connection: _Connection, table: str, library: str | None) -> list[HeldVersion]:
+def held_rows(connection: Connection, table: str, library: str | None) -> list[HeldVersion]:
     """List the versions a table holds.
 
     Args:
@@ -193,7 +200,7 @@ def fts_extension(version: str) -> Path:
     return found
 
 
-def _lock_holder(error: duckdb.Error) -> str:
+def lock_holder(error: duckdb.Error) -> str:
     """Pick the process holding the file out of DuckDB's lock error.
 
     Args:
@@ -206,7 +213,7 @@ def _lock_holder(error: duckdb.Error) -> str:
     return found.group(1) if found else "another process"
 
 
-def _one(connection: _Connection, sql: str, params: object = None) -> tuple:
+def one_row(connection: Connection, sql: str, params: object = None) -> tuple:
     """Run a query that returns one row.
 
     Args:
@@ -227,7 +234,7 @@ def _one(connection: _Connection, sql: str, params: object = None) -> tuple:
     return row
 
 
-def _in_transaction(connection: _Connection, work: Callable[[], None]) -> None:
+def in_transaction(connection: Connection, work: Callable[[], None]) -> None:
     """Run statements in one transaction, rolled back if one fails.
 
     Args:
@@ -244,16 +251,16 @@ def _in_transaction(connection: _Connection, work: Callable[[], None]) -> None:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- opened at start
-class _DuckDBFile:
+class DuckDBFile:
     """One DuckDB database file, opened at start, used from one worker thread at a time."""
 
     name: str
     """The backend's registered name, for messages."""
     path: Path
     """The database file."""
-    config: _Config
+    config: Config
     """What the file is opened with (``DUCKDB_CONFIG`` plus the options)."""
-    connection: _Connection | None = None
+    connection: Connection | None = None
     """The open connection; ``None`` before ``open`` and after ``close``."""
     executor: ThreadPoolExecutor | None = None
     """The single thread every statement runs on, so the event loop never waits for DuckDB."""
@@ -276,7 +283,7 @@ class _DuckDBFile:
         except duckdb.Error as error:
             if DUCKDB_LOCK_HELD in str(error):
                 reason = (
-                    f"{self.path} is open in {_lock_holder(error)}. DuckDB lets one process "
+                    f"{self.path} is open in {lock_holder(error)}. DuckDB lets one process "
                     "write a database file: run one ExactDocs process on it (WEB_CONCURRENCY=1), "
                     "and stop the server before `exactdocs index check` or `exactdocs index "
                     "rebuild`"
@@ -285,7 +292,7 @@ class _DuckDBFile:
             raise IndexBackendUnavailableError(self.name, f"{self.path}: {error}") from error
         try:
             if fts:
-                version = str(_one(connection, "PRAGMA version")[0])
+                version = str(one_row(connection, "PRAGMA version")[0])
                 quoted = str(fts_extension(version)).replace("'", "''")
                 connection.execute(f"LOAD '{quoted}'")
         except (duckdb.Error, FileNotFoundError) as error:
@@ -294,7 +301,7 @@ class _DuckDBFile:
             raise IndexBackendUnavailableError(self.name, reason) from error
         self.connection = connection
 
-    async def open(self, prepare: Callable[[_Connection], None], *, fts: bool) -> None:
+    async def open(self, prepare: Callable[[Connection], None], *, fts: bool) -> None:
         """Start the worker thread, open the file and create the tables it lacks.
 
         Args:
@@ -317,7 +324,7 @@ class _DuckDBFile:
             await asyncio.get_running_loop().run_in_executor(executor, connection.close)
         executor.shutdown(wait=True)
 
-    async def run[T](self, work: Callable[[_Connection], T]) -> T:
+    async def run[T](self, work: Callable[[Connection], T]) -> T:
         """Run statements on the worker thread.
 
         Args:
@@ -339,7 +346,7 @@ class _DuckDBFile:
             raise IndexBackendUnavailableError(self.name, reason) from error
 
 
-def _prepare_search(connection: _Connection) -> None:
+def prepare_search(connection: Connection) -> None:
     """Create the search tables it lacks; a missing ``fts`` index counts as stale.
 
     Args:
@@ -353,13 +360,13 @@ def _prepare_search(connection: _Connection) -> None:
         connection.execute(_DUCKDB_MARK_STALE)
 
 
-def _refresh_fts(connection: _Connection) -> None:
+def refresh_fts(connection: Connection) -> None:
     """Rebuild the ``fts`` index if a write came after it (it never updates by itself).
 
     Args:
         connection: The connection.
     """
-    (stale,) = _one(connection, _DUCKDB_STATE_READ)
+    (stale,) = one_row(connection, _DUCKDB_STATE_READ)
     if not stale:
         return
 
@@ -368,21 +375,21 @@ def _refresh_fts(connection: _Connection) -> None:
         connection.execute(_DUCKDB_FTS_BUILD)
         connection.execute(_DUCKDB_MARK_FRESH)
 
-    _in_transaction(connection, rebuild)
+    in_transaction(connection, rebuild)
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- opened at start
 class DuckDBSearchBackend:
     """Implements ``ports.driven.SearchBackend`` on a DuckDB file, ranked by its ``fts`` BM25."""
 
-    file: _DuckDBFile
+    file: DuckDBFile
     """The database file."""
     name: str = DUCKDB_BACKEND
     """The registered name."""
 
     async def open(self) -> None:
         """Open the file, load ``fts`` from its installed file, create the tables it lacks."""
-        await self.file.open(_prepare_search, fts=True)
+        await self.file.open(prepare_search, fts=True)
 
     async def close(self) -> None:
         """Close the file."""
@@ -397,7 +404,7 @@ class DuckDBSearchBackend:
         """
         if not entries:
             return
-        columns = [_search_columns(e) for e in entries]
+        columns = [search_columns(e) for e in entries]
         chunks = [e.chunk_id for e in entries]
         params = {
             "manifest": manifest.manifest_id,
@@ -414,7 +421,7 @@ class DuckDBSearchBackend:
             "fts_identifiers": [c[3] for c in columns],
         }
 
-        def write(connection: _Connection) -> None:
+        def write(connection: Connection) -> None:
             """Replace the rows and mark the ``fts`` index stale, in one transaction.
 
             Args:
@@ -430,7 +437,7 @@ class DuckDBSearchBackend:
                 connection.execute(_DUCKDB_SEARCH_INSERT, params)
                 connection.execute(_DUCKDB_MARK_STALE)
 
-            _in_transaction(connection, statements)
+            in_transaction(connection, statements)
 
         await self.file.run(write)
 
@@ -444,7 +451,7 @@ class DuckDBSearchBackend:
             return
         params = {"manifests": list(manifest_ids)}
 
-        def write(connection: _Connection) -> None:
+        def write(connection: Connection) -> None:
             """Delete the rows; mark the ``fts`` index stale when some went.
 
             Args:
@@ -453,11 +460,11 @@ class DuckDBSearchBackend:
 
             def statements() -> None:
                 """The delete and, if it took rows, the mark."""
-                (deleted,) = _one(connection, _DUCKDB_SEARCH_DELETE_MANIFESTS, params)
+                (deleted,) = one_row(connection, _DUCKDB_SEARCH_DELETE_MANIFESTS, params)
                 if deleted:
                     connection.execute(_DUCKDB_MARK_STALE)
 
-            _in_transaction(connection, statements)
+            in_transaction(connection, statements)
 
         await self.file.run(write)
 
@@ -471,7 +478,7 @@ class DuckDBSearchBackend:
             One per version held, by manifest ID.
         """
         return await self.file.run(
-            lambda connection: _held_rows(connection, "exactdocs_search", library)
+            lambda connection: held_rows(connection, "exactdocs_search", library)
         )
 
     async def search(
@@ -502,7 +509,7 @@ class DuckDBSearchBackend:
             "identifiers_weight": IDENTIFIERS_WEIGHT,
         }
 
-        def ranked(connection: _Connection) -> list[BackendHit]:
+        def ranked(connection: Connection) -> list[BackendHit]:
             """Rebuild a stale ``fts`` index, then rank.
 
             Args:
@@ -511,7 +518,7 @@ class DuckDBSearchBackend:
             Returns:
                 The hits.
             """
-            _refresh_fts(connection)
+            refresh_fts(connection)
             return [
                 BackendHit(manifest_id=m, chunk_id=ChunkId(c), score=float(s))
                 for m, c, s in connection.execute(sql, params).fetchall()
@@ -541,7 +548,7 @@ class DuckDBSearchBackend:
             "tags": list(tag_filter.tags),
         }
 
-        def counted(connection: _Connection) -> dict[str, int]:
+        def counted(connection: Connection) -> dict[str, int]:
             """Rebuild a stale ``fts`` index, then count.
 
             Args:
@@ -550,13 +557,13 @@ class DuckDBSearchBackend:
             Returns:
                 The counts.
             """
-            _refresh_fts(connection)
+            refresh_fts(connection)
             return {m: int(n) for m, n in connection.execute(sql, params).fetchall()}
 
         return await self.file.run(counted)
 
 
-def _space_tables(connection: _Connection) -> list[str]:
+def space_tables(connection: Connection) -> list[str]:
     """List the spaces' tables.
 
     Args:
@@ -569,7 +576,7 @@ def _space_tables(connection: _Connection) -> list[str]:
     return [name for (name,) in rows.fetchall() if _space_table.fullmatch(name)]
 
 
-def _no_tables(_: _Connection) -> None:
+def no_tables(_: Connection) -> None:
     """Prepare nothing: a space's table is made at its first put.
 
     Args:
@@ -581,14 +588,14 @@ def _no_tables(_: _Connection) -> None:
 class DuckDBVectorBackend:
     """Implements ``ports.driven.VectorBackend`` on a DuckDB file: exact cosine over a column."""
 
-    file: _DuckDBFile
+    file: DuckDBFile
     """The database file."""
     name: str = DUCKDB_BACKEND
     """The registered name."""
 
     async def open(self) -> None:
         """Open the file (each space's table is made at its first put)."""
-        await self.file.open(_no_tables, fts=False)
+        await self.file.open(no_tables, fts=False)
 
     async def close(self) -> None:
         """Close the file."""
@@ -607,7 +614,7 @@ class DuckDBVectorBackend:
         kept = [e for e in entries if e.vector is not None]
         if not kept:
             return
-        table, dimensions = _space_table_of(space.id), int(space.spec.dimensions)
+        table, dimensions = space_table_of(space.id), int(space.spec.dimensions)
         chunks = [e.chunk_id for e in kept]
         params = {
             "manifest": manifest.manifest_id,
@@ -620,7 +627,7 @@ class DuckDBVectorBackend:
             "vectors": [list(e.vector or ()) for e in kept],
         }
 
-        def write(connection: _Connection) -> None:
+        def write(connection: Connection) -> None:
             """Make the table if needed, then replace the rows in one transaction.
 
             Args:
@@ -638,7 +645,7 @@ class DuckDBVectorBackend:
                     _DUCKDB_VECTOR_INSERT.format(table=table, dimensions=dimensions), params
                 )
 
-            _in_transaction(connection, statements)
+            in_transaction(connection, statements)
 
         await self.file.run(write)
 
@@ -654,16 +661,16 @@ class DuckDBVectorBackend:
         """
         if not chunk_ids:
             return
-        table = _space_table_of(space_id)
+        table = space_table_of(space_id)
         params = {"manifest": manifest_id, "chunks": list(chunk_ids)}
 
-        def write(connection: _Connection) -> None:
+        def write(connection: Connection) -> None:
             """Delete the rows, if the space has a table.
 
             Args:
                 connection: The connection.
             """
-            if table in _space_tables(connection):
+            if table in space_tables(connection):
                 connection.execute(_DUCKDB_VECTOR_DELETE_CHUNKS.format(table=table), params)
 
         await self.file.run(write)
@@ -678,7 +685,7 @@ class DuckDBVectorBackend:
             return
         params = {"manifests": list(manifest_ids)}
 
-        def write(connection: _Connection) -> None:
+        def write(connection: Connection) -> None:
             """Delete the rows from every space's table, in one transaction.
 
             Args:
@@ -687,10 +694,10 @@ class DuckDBVectorBackend:
 
             def statements() -> None:
                 """One delete per space."""
-                for table in _space_tables(connection):
+                for table in space_tables(connection):
                     connection.execute(_DUCKDB_VECTOR_DELETE_MANIFESTS.format(table=table), params)
 
-            _in_transaction(connection, statements)
+            in_transaction(connection, statements)
 
         await self.file.run(write)
 
@@ -700,7 +707,7 @@ class DuckDBVectorBackend:
         Args:
             space_id: The space.
         """
-        sql = _DUCKDB_VECTOR_DROP.format(table=_space_table_of(space_id))
+        sql = _DUCKDB_VECTOR_DROP.format(table=space_table_of(space_id))
         await self.file.run(lambda connection: connection.execute(sql))
 
     async def held(self, space_id: EmbeddingSpaceId, library: str | None) -> Sequence[HeldVersion]:
@@ -713,9 +720,9 @@ class DuckDBVectorBackend:
         Returns:
             One per version held; none for an unknown space.
         """
-        table = _space_table_of(space_id)
+        table = space_table_of(space_id)
 
-        def listed(connection: _Connection) -> list[HeldVersion]:
+        def listed(connection: Connection) -> list[HeldVersion]:
             """List them, if the space has a table.
 
             Args:
@@ -724,9 +731,9 @@ class DuckDBVectorBackend:
             Returns:
                 The versions.
             """
-            if table not in _space_tables(connection):
+            if table not in space_tables(connection):
                 return []
-            return _held_rows(connection, table, library)
+            return held_rows(connection, table, library)
 
         return await self.file.run(listed)
 
@@ -752,7 +759,7 @@ class DuckDBVectorBackend:
         """
         if not manifest_ids or limit <= 0:
             return []
-        table = _space_table_of(space.id)
+        table = space_table_of(space.id)
         sql = _DUCKDB_NEAREST.format(
             table=table,
             dimensions=int(space.spec.dimensions),
@@ -765,7 +772,7 @@ class DuckDBVectorBackend:
             "limit": limit,
         }
 
-        def found(connection: _Connection) -> list[BackendNeighbour]:
+        def found(connection: Connection) -> list[BackendNeighbour]:
             """Scan the space's table, if it has one.
 
             Args:
@@ -774,7 +781,7 @@ class DuckDBVectorBackend:
             Returns:
                 The neighbours.
             """
-            if table not in _space_tables(connection):
+            if table not in space_tables(connection):
                 return []
             return [
                 BackendNeighbour(manifest_id=m, chunk_id=ChunkId(c), distance=float(d))
@@ -784,7 +791,7 @@ class DuckDBVectorBackend:
         return await self.file.run(found)
 
 
-def _file(options: Mapping[str, object]) -> _DuckDBFile:
+def _file(options: Mapping[str, object]) -> DuckDBFile:
     """Check the ``[index_backends.duckdb]`` options and describe the file they name.
 
     Args:
@@ -806,7 +813,7 @@ def _file(options: Mapping[str, object]) -> _DuckDBFile:
     if not raw or raw.startswith(":memory:"):
         message = "the duckdb backend needs `path`, the database file (e.g. /data/index.duckdb)"
         raise ValueError(message)
-    config: _Config = dict(DUCKDB_CONFIG)
+    config: Config = dict(DUCKDB_CONFIG)
     if (threads := options.get("threads")) is not None:
         count = int(str(threads))
         if count < 1:
@@ -815,7 +822,7 @@ def _file(options: Mapping[str, object]) -> _DuckDBFile:
         config["threads"] = count
     if (memory := options.get("memory_limit")) is not None:
         config["memory_limit"] = str(memory)
-    return _DuckDBFile(name=DUCKDB_BACKEND, path=Path(raw).expanduser(), config=config)
+    return DuckDBFile(name=DUCKDB_BACKEND, path=Path(raw).expanduser(), config=config)
 
 
 def search_backend(options: Mapping[str, object]) -> DuckDBSearchBackend:

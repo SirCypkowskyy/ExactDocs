@@ -73,13 +73,21 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs_kernel import OutboundNetwork
 
+__all__ = [
+    "ChromaVectorBackend",
+    "close_client",
+    "record_metadata",
+    "search_filter",
+    "vector_backend",
+]
+
 type Connect = Callable[[], Client]
 """Makes a new client (it answers, or raises); called by each ``open()``, in a worker thread."""
 type Where = dict[str, Any]
 """A Chroma metadata filter."""
 
 
-class _GoneError(Exception):
+class GoneError(Exception):
     """A collection was not there (dropped behind the backend's back, or never made)."""
 
 
@@ -117,7 +125,7 @@ def close_client(client: Client) -> None:
             pool_close()
 
 
-def _space_name(metric: VectorMetric) -> str:
+def space_name(metric: VectorMetric) -> str:
     """Map a space's metric to Chroma's distance.
 
     Args:
@@ -200,7 +208,7 @@ def record_metadata(entry: IndexEntry) -> dict[str, str | bool]:
     return found
 
 
-def _reason(error: BaseException, secret: str | None) -> str:
+def failure_reason(error: BaseException, secret: str | None) -> str:
     """Say briefly why Chroma did not answer, never with the token.
 
     Args:
@@ -286,7 +294,7 @@ class ChromaVectorBackend:
             try:
                 for start in range(0, len(records), self._batch):
                     await self._upsert(collection, records[start : start + self._batch])
-            except _GoneError as error:  # dropped elsewhere since: create it again, once
+            except GoneError as error:  # dropped elsewhere since: create it again, once
                 self._known.pop(collection.name, None)
                 if not again:
                     reason = f"the collection {collection.name!r} disappeared while written"
@@ -330,7 +338,7 @@ class ChromaVectorBackend:
         ids = [record_id(manifest_id, c) for c in dict.fromkeys(chunk_ids)]
         try:
             await self._call(lambda: collection.delete(ids=ids))
-        except _GoneError:
+        except GoneError:
             self._known.pop(collection.name, None)
 
     async def delete(self, manifest_ids: Collection[str]) -> None:
@@ -348,7 +356,7 @@ class ChromaVectorBackend:
                 continue
             try:
                 await self._call(lambda c=collection: c.delete(where=cast("Any", where)))
-            except _GoneError:
+            except GoneError:
                 self._known.pop(name, None)
 
     async def drop_space(self, space_id: EmbeddingSpaceId) -> None:
@@ -362,7 +370,7 @@ class ChromaVectorBackend:
         self._known.pop(name, None)
         try:
             await self._call(lambda: client.delete_collection(name))
-        except _GoneError:
+        except GoneError:
             return
 
     async def held(self, space_id: EmbeddingSpaceId, library: str | None) -> Sequence[HeldVersion]:
@@ -391,7 +399,7 @@ class ChromaVectorBackend:
                         offset=o,
                     )
                 )
-            except _GoneError:
+            except GoneError:
                 self._known.pop(collection.name, None)
                 return []
             metadatas = page["metadatas"] or []
@@ -442,7 +450,7 @@ class ChromaVectorBackend:
                     include=cast("Any", ["metadatas", "distances"]),
                 )
             )
-        except _GoneError:
+        except GoneError:
             self._known.pop(collection.name, None)
             return []
         wanted = set(manifest_ids)
@@ -515,7 +523,7 @@ class ChromaVectorBackend:
             CHROMA_DIMENSIONS_KEY: create.spec.dimensions,
             CHROMA_MODEL_KEY: f"{create.spec.profile_kind}:{create.spec.model}",
         }
-        configuration = {"hnsw": {"space": _space_name(create.spec.metric)}}
+        configuration = {"hnsw": {"space": space_name(create.spec.metric)}}
         found = await self._call(
             lambda: client.get_or_create_collection(
                 name,
@@ -547,7 +555,7 @@ class ChromaVectorBackend:
                 found = await self._call(
                     lambda: client.get_collection(name, embedding_function=None)
                 )
-            except _GoneError:
+            except GoneError:
                 return None
         self._check(found, check)
         self._known[name] = found
@@ -577,12 +585,12 @@ class ChromaVectorBackend:
             (configuration.get(index) or {}).get("space") for index in ("hnsw", "spann")
         } - {None}
         if dimensions != space.spec.dimensions or (
-            distances and _space_name(space.spec.metric) not in distances
+            distances and space_name(space.spec.metric) not in distances
         ):
             reason = (
                 f"the collection {collection.name!r} holds vectors of {dimensions} dimensions "
                 f"({', '.join(sorted(map(str, distances))) or 'unknown distance'}), not "
-                f"{space.spec.dimensions} ({_space_name(space.spec.metric)}): another "
+                f"{space.spec.dimensions} ({space_name(space.spec.metric)}): another "
                 "instance's? Give this one another `collection` prefix"
             )
             raise IndexBackendUnavailableError(self.name, reason)
@@ -621,21 +629,23 @@ class ChromaVectorBackend:
             What it returned.
 
         Raises:
-            _GoneError: Chroma answered that the collection does not exist.
+            GoneError: Chroma answered that the collection does not exist.
             IndexBackendUnavailableError: Chroma did not answer in time, or failed.
         """
         try:
             async with asyncio.timeout(self.timeout):
                 return await asyncio.to_thread(work)
         except NotFoundError as error:
-            raise _GoneError from error
+            raise GoneError from error
         except TimeoutError as error:
             reason = f"no answer within {self.timeout:g} s"
             raise IndexBackendUnavailableError(self.name, reason) from error
         except IndexBackendUnavailableError:
             raise
         except Exception as error:  # the client raises plain exceptions for transport errors
-            raise IndexBackendUnavailableError(self.name, _reason(error, self.secret)) from error
+            raise IndexBackendUnavailableError(
+                self.name, failure_reason(error, self.secret)
+            ) from error
 
 
 def _text(options: Mapping[str, object], option: str, default: str = "") -> str:
@@ -702,7 +712,7 @@ def _timeout(options: Mapping[str, object]) -> int:
     return timeout
 
 
-def _http(
+def http_connector(
     url: str, tenant: str, database: str, token: str | None, header: str, ca_bundle: str | None
 ) -> Callable[[], Client]:
     """Make the connector of a Chroma server (or Chroma Cloud).
@@ -757,7 +767,7 @@ def _http(
     return connect
 
 
-def _persistent(path: str, tenant: str, database: str) -> Callable[[], Client]:
+def persistent_connector(path: str, tenant: str, database: str) -> Callable[[], Client]:
     """Make the connector of the embedded persistent client.
 
     Args:
@@ -852,9 +862,11 @@ def vector_backend(
         message = "token is for a server (url); the embedded client (path) takes none"
         raise ValueError(message)
     connect = (
-        _http(url, tenant, database, token, header, (network or OutboundNetwork()).ca_bundle)
+        http_connector(
+            url, tenant, database, token, header, (network or OutboundNetwork()).ca_bundle
+        )
         if url
-        else _persistent(path, tenant, database)
+        else persistent_connector(path, tenant, database)
     )
     return ChromaVectorBackend(
         connect=connect, collection=collection, timeout=_timeout(options), secret=token

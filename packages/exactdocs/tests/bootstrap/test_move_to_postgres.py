@@ -45,7 +45,7 @@ from exactdocs.bootstrap.storage.constants import MOVE_TARGET_PREFIXES
 from exactdocs.bootstrap.storage.database import schema_head
 from exactdocs.bootstrap.storage.instance_lock import instance_exclusively, instance_lock_path
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
-from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex, _pack, unpack
+from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex, pack, unpack
 from exactdocs.retrieval.models import (
     Chunk,
     ChunkId,
@@ -284,7 +284,7 @@ def test_a_stored_vector_reads_back_exactly() -> None:
     vector = [0.1, -2.5, 3.0e-7, math.pi]
     expected = struct.unpack("<4f", struct.pack("<4f", *vector))  # float32 rounding
 
-    assert unpack(_pack(vector)) == expected
+    assert unpack(pack(vector)) == expected
     with pytest.raises(ValueError, match="float32"):
         unpack(b"\x00\x00\x00")
 
@@ -470,7 +470,7 @@ def test_a_table_without_rowid_is_read_without_one() -> None:
 async def test_rows_whose_parent_is_gone_are_refused_and_named(instance: Instance) -> None:
     await _with_vectors(instance)
     with _sqlite(instance.database) as db:  # foreign keys are off on a plain connection
-        db.execute("INSERT INTO retrieval_vec_1 VALUES (999, ?)", (_pack([0.0, 0.0, 0.0]),))
+        db.execute("INSERT INTO retrieval_vec_1 VALUES (999, ?)", (pack([0.0, 0.0, 0.0]),))
 
     with pytest.raises(
         MoveError, match=r"1 rows .* retrieval_vec_1 rowid 999 \(its retrieval_chunks row"
