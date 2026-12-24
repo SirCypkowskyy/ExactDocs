@@ -220,7 +220,7 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
     - `manifest_id` / `library` / `version_id` / `chunk_id` / `tags` as `token` and `filter` fields.
     - Writes return once the indexes return them ([Configuration](../configuration/index-backends/mongodb.md)).
 
-??? info "`pinecone`: `pinecone_index.py`"
+??? info "`pinecone`: the `pinecone_index` package"
 
     - A serverless index, one namespace per instance.
     - Metadata filters on space, manifest and tags in every query.
