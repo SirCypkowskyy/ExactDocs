@@ -403,20 +403,8 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	c
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	extra-class	NewProviderIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	extra-class	ProviderCheckIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	extra-class	RoleThinkingIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_not_shown	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_offering	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_card	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_title	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_search_app	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_search_lines	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_ui	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_retrieval	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_search	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	mode_description	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	register_tools	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	562
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp/_modes.py	class-helper	_offering	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp/_modes.py	class-helper	mode_description	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_chunks.py	wrong-declaration	MovedSection	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_convex_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_fused_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
