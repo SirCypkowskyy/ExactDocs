@@ -47,3 +47,29 @@ export function saveLines(name: string, lines: Line[]) {
   mkdirSync(TERMINALS, { recursive: true });
   writeFileSync(`${TERMINALS}/${name}.json`, JSON.stringify(kept, null, 1));
 }
+
+/** Pictures of the whole window with the places of some parts of it, for a film that takes the parts
+ * out of the page. */
+export class Lifts {
+  private readonly taken: Record<string, Record<string, Box>> = {};
+  private readonly folder: string;
+
+  constructor(
+    private readonly page: Page,
+    private readonly name: string,
+  ) {
+    this.folder = `../videos/public/films/${name}`;
+    mkdirSync(this.folder, { recursive: true });
+  }
+
+  async take(name: string, parts: Record<string, Locator>) {
+    const size = this.page.viewportSize() ?? { width: 0, height: 0 };
+    checkText(await textIn(this.page, { x: 0, y: 0, ...size }));
+    await this.page.evaluate(() => document.fonts.ready);
+    await this.page.screenshot({ path: `${this.folder}/${name}.png`, animations: "disabled" });
+    const boxes = Object.entries(parts).map(async ([part, locator]) => [part, await boxOf(locator)] as const);
+    this.taken[name] = Object.fromEntries(await Promise.all(boxes));
+  }
+
+  save = () => writeFileSync(`${this.folder}.json`, JSON.stringify(this.taken, null, 1));
+}

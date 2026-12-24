@@ -3,7 +3,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/schibsted-grotesk";
 import { useEffect, useState } from "react";
 import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
-import type { Line, Shot } from "./recording.ts";
+import type { Box, Line, Shot } from "./recording.ts";
 
 export const WORDS = "'Schibsted Grotesk Variable', sans-serif";
 export const MONO = "'JetBrains Mono Variable', monospace";
@@ -38,3 +38,7 @@ export const useTerminal = (name: string) => useRecorded<Line[]>(`terminals/${na
 
 /** The pieces of a film by name. */
 export const useFilm = (name: string) => useRecorded<Record<string, Shot>>(`films/${name}.json`);
+
+/** Where the parts are in the pictures of `Lifts` (e2e/capture.ts), by picture and name. */
+export const useLifts = (name: string) =>
+  useRecorded<Record<string, Record<string, Box>>>(`films/${name}.json`);

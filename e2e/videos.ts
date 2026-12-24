@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { type Browser, expect, type Locator, type Page, request, test } from "@playwright/test";
 import { type Line, STAGE } from "../videos/src/recording";
-import { boxOf, saveLines } from "./capture";
+import { boxOf, Lifts, saveLines } from "./capture";
 import { Film } from "./film";
 import { signIn } from "./helpers";
 import { env, serverUrl, stable, stableContext } from "./stable";
@@ -398,36 +398,42 @@ test.describe("films", () => {
     await film.scroll("ranks", (await boxOf(first)).y - 200, 0.8, { target: first });
   });
 
-  test("intro 1-2: one guide in two versions", async ({ page }) => {
+  test("intro: the parts that leave the page, in the light theme", async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 810 },
+      deviceScaleFactor: 4,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    });
+    await stableContext(context, true);
+    const page = await context.newPage();
     await signIn(page, USER, PASSWORD);
-    const film = new Film(page, "intro");
-    const top = (y: number) => page.evaluate((by) => scrollBy({ top: by, behavior: "instant" }), y);
-    await page.goto(`/libraries${PAYMENTS}?version=v1.4.0&path=${encodeURIComponent("docs/guide/install.md")}`);
-    const docker = page.getByRole("heading", { name: /^Docker/ });
-    await docker.waitFor();
-    await page.waitForLoadState("networkidle");
-    // The heading rests at 84 in both versions, so the two commands are at the same place in the picture.
-    const far = (await boxOf(docker)).y - 84 - 33;
-    await top(far + 33);
-    await page.mouse.move(700, 470);
-    await film.still("newer");
-    await film.scroll("newer-up", -far, 1);
+    const lifts = new Lifts(page, "intro-light");
     const change = page.getByRole("button", { name: /Change version/ });
-    await film.click("picker", change);
-    const older = page.getByRole("list", { name: "Versions" }).getByText("v1.3.0");
-    const at = await page.evaluate(() => scrollY);
-    await film.hover("older-hover", older);
-    await film.motion(
-      "older",
-      async () => {
-        await older.click();
-        await expect(page.getByText("docker pull registry.acme.invalid/payments:1.3")).toBeAttached();
-        await page.waitForLoadState("networkidle");
-        await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), at);
-      },
-      0.4,
-    );
-    await film.scroll("older-down", (await boxOf(docker)).y - 84, 1, { target: docker });
+    for (const [version, path] of [["v1.4.0", "install"], ["v1.3.0", "setup"]]) {
+      await page.goto(`/libraries${PAYMENTS}?version=${version}&path=docs%2Fguide%2F${path}.md`);
+      const command = page.getByText(/docker run --rm/).last();
+      await command.waitFor();
+      await page.waitForLoadState("networkidle");
+      await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), (await boxOf(command)).y - 430);
+      await page.mouse.move(720, 5);
+      const code = page.locator("figure, pre").filter({ has: command }).first();
+      await lifts.take(version, { picker: change, code, command });
+    }
+    await change.click();
+    const list = page.getByRole("list", { name: "Versions" });
+    const rows = { older: list.getByText("v1.3.0"), newer: list.getByText("v1.4.0") };
+    const menu = page.locator("[data-slot=popover-content], [role=dialog]").filter({ has: list }).last();
+    await page.mouse.move(720, 5);
+    // The menu as it is before anybody points at a row.
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect(menu.locator(".animate-spin")).toHaveCount(0);
+    await lifts.take("menu", { menu, picker: change, ...rows });
+    await rows.older.hover();
+    await lifts.take("menu-hover", { menu, ...rows });
+    lifts.save();
+    await context.close();
   });
 
   test("connect-agent 1-10: a client with a token of its own", async ({ page, browser }) => {

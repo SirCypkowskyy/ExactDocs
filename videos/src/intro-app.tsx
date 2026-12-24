@@ -1,234 +1,243 @@
-// The pages of the app and of GitHub, seen by a camera that knows where the line of the film is.
-import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame } from "remotion";
-import { useFilm } from "./assets.ts";
-import { pictureAt, pointerAt, type Stay } from "./camera.ts";
-import {
-  BEAT,
-  clamp,
-  GROUND,
-  glide,
-  IMAGE,
-  LETTER,
-  LINE,
-  Moving,
-  Underline,
-} from "./intro-line.tsx";
-import { type Shot, STAGE } from "./recording.ts";
+// The real app in the promotional film: its version menu alone, which grows into the whole page, and
+// the two parts that come out of the page with the answer. Places are CSS pixels of the recorded window.
+import { AbsoluteFill, Img, staticFile, useCurrentFrame } from "remotion";
+import { useLifts } from "./assets.ts";
+import { PAGE, Part, Picture, RASTER, Roll } from "./intro-parts.tsx";
+import { DROP, END, fade, glide, MENU, mix, NEWER, settle } from "./intro-time.ts";
+import type { Box } from "./recording.ts";
 
-/** What the camera sees: the CSS pixel at the left and top edge, and how many times closer it is. */
+/** What of the page is in the middle of the frame, and how large. */
 interface View {
-  left: number;
-  top: number;
+  x: number;
+  y: number;
   size: number;
 }
-const FULL: View = { left: 0, top: 0, size: 1920 / STAGE.width };
+export const MENU_VIEW: View = { x: 188, y: 173.5, size: 3.1 };
+const APP_VIEW: View = { x: 720, y: 405, size: 1.09 };
+/** The menu comes a little closer while it is alone. */
+export const menuView = (frame: number): View => ({
+  ...MENU_VIEW,
+  size: MENU_VIEW.size * (1 + 0.02 * fade(frame, MENU, DROP - MENU)),
+});
+export const onScreen = (view: View, x: number, y: number) => ({
+  x: 960 + (x - view.x) * view.size,
+  y: 540 + (y - view.y) * view.size,
+});
 
-function between(from: View, to: View, go: number): View {
-  // The width of what is seen changes evenly, or the end of a move would feel slow.
-  const wide = 1 / from.size + (1 / to.size - 1 / from.size) * go;
-  return {
-    left: from.left + (to.left - from.left) * go,
-    top: from.top + (to.top - from.top) * go,
-    size: 1 / wide,
-  };
-}
+/** The dot of v1.3.0 in the menu, the dot in the version control, and the version in the command. */
+export const MENU_DOT = { x: 33, y: 169 };
+/** The light around a dot of the app. */
+export const SPOT = 23;
+const CONTROL_DOT = { x: 60, y: 86 };
+const DIGITS = { x: 953.6, y: 462 };
+/** The last letter of the two commands, and the letter of the control that is another in v1.4.0. */
+const CODE_LETTERS: Box[] = [
+  { x: 814.8, y: 429, width: 8.6, height: 20 },
+  { x: 957.8, y: 452, width: 8.6, height: 20 },
+];
+const CONTROL_LETTERS: Box[] = [{ x: 97.2, y: 77, width: 8, height: 18 }];
 
-function Picture({ file, view }: { file: string; view: View }) {
-  return (
-    <Img
-      src={staticFile(file)}
-      style={{
-        position: "absolute",
-        width: STAGE.width,
-        transformOrigin: "0 0",
-        transform: `scale(${view.size}) translate(${-view.left}px, ${-view.top}px)`,
-      }}
-    />
-  );
-}
+/** Out of the page towards us: from here, and until they are back. */
+const OUT = DROP + 150;
+const BACK = NEWER + 240;
+/** The digit under the light turns on the beat. */
+export const ANSWER = NEWER - 2;
+/** The control changes first, and that is seen before the answer follows. */
+export const TURN = ANSWER - 56;
 
-/** The view that puts the docker command of `shot` on the line. */
-function atLine(shot: Shot): View {
-  const command = shot.things.filter(({ name }) => name.startsWith("docker pull")).at(-1);
-  if (!command) throw new Error("the piece doesn't show the command");
-  const wide = shot.things.find(({ name }) => name.startsWith("docker pull"))?.width ?? 0;
-  const size = (LETTER * "docker pull registry.acme.invalid/payments:1.3".length) / wide;
-  return {
-    size,
-    left: command.x - LINE.x / size,
-    top: command.y + command.height / 2 - LINE.y / size,
-  };
-}
-
-const PICK = 6 * BEAT;
-const SWITCH = 10 * BEAT;
-const DOWN = 12 * BEAT;
-/** How long the light needs to cross the page. For so long two versions are on the screen. */
-const WAVE = 32;
-/** The version picker and what changes with it, without cutting a control. */
-const CLOSE: View = { left: 10, top: 126, size: FULL.size * 1.45 };
-
-/** The app: from the line back to the whole page, to the version picker, through the light of the
- * other version, and down to the same line there. Frames count from its first one. */
 export function App() {
   const frame = useCurrentFrame();
-  const film = useFilm("intro");
-  if (!film) return null;
-  const [from, to] = [atLine(film.newer), atLine(film["older-down"])];
-  const viewOf = (at: number) => {
-    let view = between(from, FULL, interpolate(at, [BEAT - 4, 3 * BEAT + 4], [0, 1], glide));
-    view = between(view, CLOSE, interpolate(at, [PICK + 6, PICK + 62], [0, 1], glide));
-    return between(view, to, interpolate(at, [DOWN, 14 * BEAT], [0, 1], glide));
-  };
-  const view = viewOf(frame);
-  const last = viewOf(frame - 1);
-  const zooms = Math.log(view.size / last.size);
-  const newer = pictureAt(
-    film,
-    [
-      ["newer", 0],
-      ["newer-up", 3 * BEAT + 8],
-      ["picker-hover", PICK - 8],
-      ["picker", PICK],
-      ["older-hover", SWITCH - 30],
-    ],
-    frame,
-  );
-  const older = pictureAt(
-    film,
-    [
-      ["older", 0],
-      ["older-down", DOWN + 3],
-    ],
-    frame,
-  );
-  const item = film["older-hover"].parts.target;
-  const lamp = { x: item.x - 16, y: item.y + 9 };
-  const go = interpolate(frame, [SWITCH, SWITCH + WAVE], [0, 1], {
-    ...clamp,
-    easing: Easing.bezier(0.3, 0, 0.3, 1),
-  });
-  const radius = go * 1250;
-  const center = { x: (lamp.x - view.left) * view.size, y: (lamp.y - view.top) * view.size };
-  const wave = radius * (view.size / FULL.size) * 1.67;
-  const stays: Stay[] = [
-    { at: 0, x: 620, y: 620 },
-    { at: PICK - 6, x: 226, y: 173, click: PICK },
-    { at: SWITCH - 14, x: 118, y: 255, click: SWITCH },
-    { at: SWITCH + 70, x: 262, y: 660 },
-  ];
-  const pointer = pointerAt(stays, frame);
-  const pressed = Math.min(
-    ...[PICK, SWITCH].map((at) =>
-      interpolate(frame, [at - 5, at, at + 3, at + 12], [1, 0.8, 0.8, 1], clamp),
-    ),
-  );
-  /** What is another in this version lights up when the light gets there. */
-  const changed = [
-    { x: 70, y: 157, width: 58, height: 25 },
-    { x: 412, y: 148, width: 232, height: 27 },
-    { x: 565, y: 230, width: 119, height: 28 },
-  ];
-  return (
-    <div style={{ position: "absolute", inset: 0, perspective: 2600 }}>
-      {/* The camera leans into its moves, and is straight when it rests. */}
-      <AbsoluteFill
-        style={{
-          transform: `rotateX(${Math.max(-7, Math.min(7, zooms * 190))}deg) rotateY(${Math.max(-6, Math.min(6, zooms * -150))}deg)`,
-        }}
-      >
-        <Moving id="page" speed={(view.top - last.top) * view.size * 0.7}>
-          {frame < SWITCH + WAVE && <Picture file={newer} view={view} />}
-          {frame >= SWITCH && (
-            <AbsoluteFill
-              style={
-                go < 1
-                  ? {
-                      maskImage: `radial-gradient(circle at ${center.x}px ${center.y}px, #000 ${Math.max(0, wave - 24)}px, transparent ${wave}px)`,
-                    }
-                  : undefined
-              }
-            >
-              <Picture file={older} view={view} />
-              {changed.map(({ x, y, width, height }) => {
-                const far = Math.hypot(x - lamp.x, y - lamp.y);
-                return (
-                  <div
-                    key={x}
-                    style={{
-                      position: "absolute",
-                      left: (x - view.left) * view.size,
-                      top: (y - view.top) * view.size,
-                      width: width * view.size,
-                      height: height * view.size,
-                      borderRadius: 5 * view.size,
-                      background: "#4d4216",
-                      mixBlendMode: "lighten",
-                      opacity:
-                        interpolate(radius, [far + width, far + width + 130], [0, 1], clamp) *
-                        interpolate(frame, [DOWN - 8, DOWN + 4], [1, 0], clamp),
-                    }}
-                  />
-                );
-              })}
-            </AbsoluteFill>
-          )}
-        </Moving>
-        {go > 0 && go < 1 && (
-          <AbsoluteFill
-            style={{
-              mixBlendMode: "screen",
-              background: `radial-gradient(circle at ${center.x}px ${center.y}px, transparent ${Math.max(0, wave - 520)}px, rgb(245 197 66 / 0.1) ${Math.max(1, wave - 60)}px, rgb(255 226 150 / 0.26) ${Math.max(2, wave - 5)}px, transparent ${wave + 14}px)`,
-            }}
-          />
-        )}
-        {frame > 4 * BEAT && frame < DOWN && (
-          <svg
-            viewBox="0 0 24 32"
-            style={{
-              position: "absolute",
-              left: (pointer.x - view.left) * view.size - 5,
-              top: (pointer.y - view.top) * view.size - 5,
-              width: 57,
-              height: 76,
-              transformOrigin: "5px 5px",
-              scale: String(pressed),
-            }}
-          >
-            <title>Pointer</title>
-            <path
-              d="M2 2 V25 L8 19.5 L12 29 L16.5 27 L12.5 17.8 H21 Z"
-              fill={GROUND}
-              stroke="#f3f1ec"
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
-          </svg>
-        )}
-      </AbsoluteFill>
-    </div>
-  );
-}
+  const lifts = useLifts("intro-light");
+  if (!lifts) return null;
+  const { picker, code } = lifts["v1.3.0"];
+  const { menu } = lifts["menu-hover"];
 
-/** The page of the same file on GitHub: first the line, then all of it, with its path and commit. */
-export function Hub() {
-  const frame = useCurrentFrame();
-  const film = useFilm("connect-agent");
-  if (!film) return null;
-  const line = atLine(film["hub-docker"]);
-  const view = between(line, FULL, interpolate(frame, [20, 50], [0, 1], glide));
-  const [x, y] = [(line.left - view.left) * view.size, (line.top - view.top) * view.size];
+  const grow = glide(frame, DROP, 112);
+  const drift = 1 + 0.02 * fade(frame, DROP + 60, 110) + 0.02 * fade(frame, BACK + 40, END - BACK);
+  const wide = 1 / mix(1 / menuView(frame).size, 1 / APP_VIEW.size, grow);
+  const view = {
+    x: mix(MENU_VIEW.x, APP_VIEW.x, grow),
+    y: mix(MENU_VIEW.y, APP_VIEW.y, grow),
+    size: wide * drift,
+  };
+  const out = glide(frame, OUT, 96) - glide(frame, BACK, 100);
+  /** The first version hangs at an angle. The second one is almost straight. */
+  const angle = (frame < NEWER ? -9 : 3) * settle(frame, DROP + 6, 130) * (1 - out);
+
+  const page = onScreen(view, 0, 0);
+  const inset = (edge: number) => edge * (1 - grow) * RASTER;
+  const seen = fade(frame, DROP, 6) * (1 - fade(out, 0.3, 0.6));
+  const newer = fade(frame, TURN, 18);
+  const [first, then] = [glide(frame, TURN, 30), glide(frame, ANSWER, 40)];
+
+  /** A part on its way between its place on the page and its place in front of it. */
+  const place = (box: Box, to: { x: number; y: number }, size: number) => {
+    const from = onScreen(view, box.x, box.y);
+    return {
+      x: mix(from.x, to.x, out),
+      y: mix(from.y, to.y, out),
+      size: mix(view.size, size, out),
+    };
+  };
+  const SIZE = 2.36;
+  const left = 960 - (code.width * SIZE) / 2;
+  const control = place(picker, { x: left, y: 344 }, SIZE);
+  const block = place(code, { x: left, y: 498 }, SIZE);
+
+  /** The menu comes around its two numbers, which are there first. */
+  const alone = fade(frame, MENU + 36, 22);
+  const closed = settle(frame, DROP + 88, 36);
+  const corner = onScreen(view, menu.x, menu.y);
+  /** The light, on the control and then on the version in the command. */
+  const down = glide(frame, OUT + 76, 50) - glide(frame, BACK - 20, 48);
+  /** It steps back while the control changes, and is there again for the answer. */
+  const quiet = glide(frame, TURN - 16, 18) - glide(frame, ANSWER, 28);
+  const inMenu = onScreen(view, MENU_DOT.x, MENU_DOT.y);
+  const inControl = {
+    x: control.x + (CONTROL_DOT.x - picker.x) * control.size,
+    y: control.y + (CONTROL_DOT.y - picker.y) * control.size,
+  };
+  const inCode = {
+    x: block.x + (DIGITS.x - code.x) * block.size,
+    y: block.y + (DIGITS.y - code.y) * block.size,
+  };
+  const start = { x: mix(inMenu.x, inControl.x, closed), y: mix(inMenu.y, inControl.y, closed) };
+  const light = {
+    x: mix(start.x, inCode.x, down),
+    y: mix(start.y, inCode.y, down),
+    size: mix(SPOT * mix(view.size, control.size, closed), 86 * (1 - 0.4 * quiet), down),
+  };
+
   return (
-    <AbsoluteFill style={{ background: "#0d1117" }}>
-      <AbsoluteFill
+    <AbsoluteFill
+      style={{
+        transform: `perspective(2600px) rotateY(${angle}deg) rotateX(${0.35 * Math.abs(angle)}deg)`,
+      }}
+    >
+      {/* The page's shadow, drawn in the size it is seen: a larger one gets edges. */}
+      <div
         style={{
+          position: "absolute",
+          left: page.x + (inset(menu.x) / RASTER) * view.size,
+          top: page.y + (inset(menu.y) / RASTER) * view.size,
+          width: mix(menu.width, PAGE.width, grow) * view.size,
+          height: mix(menu.height, PAGE.height, grow) * view.size,
+          borderRadius: 14,
+          boxShadow: "0 12px 34px rgb(60 52 30 / 0.12), 0 50px 110px rgb(60 52 30 / 0.20)",
+          opacity: seen,
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          width: PAGE.width * RASTER,
+          height: PAGE.height * RASTER,
           transformOrigin: "0 0",
-          transform: `translate(${x}px, ${y}px) scale(${view.size / line.size})`,
+          transform: `translate(${page.x}px, ${page.y}px) scale(${view.size / RASTER})`,
+          opacity: seen,
         }}
       >
-        <Picture file={film["hub-docker"].pictures.at(-1)?.file ?? ""} view={line} />
-        <Underline {...IMAGE} grow={1} />
-      </AbsoluteFill>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            clipPath: `inset(${inset(menu.y)}px ${inset(PAGE.width - menu.x - menu.width)}px ${inset(PAGE.height - menu.y - menu.height)}px ${inset(menu.x)}px round ${12 * RASTER}px)`,
+          }}
+        >
+          <Picture file={frame < NEWER ? "v1.3.0" : "v1.4.0"} box={PAGE} />
+          {/* The parts are not in the page while they are out of it. */}
+          {out > 0 &&
+            [picker, code].map((box) => (
+              <div
+                key={box.x}
+                style={{
+                  position: "absolute",
+                  left: (box.x - 1) * RASTER,
+                  top: (box.y - 1) * RASTER,
+                  width: (box.width + 2) * RASTER,
+                  height: (box.height + 2) * RASTER,
+                  background: "#fff",
+                }}
+              />
+            ))}
+        </div>
+      </div>
+      {/* Behind the parts the page is out of focus. This copy is small, or the blur takes minutes. */}
+      {out > 0 && seen > 0 && (
+        <Img
+          src={staticFile(`films/intro-light/${frame < NEWER ? "v1.3.0" : "v1.4.0"}.png`)}
+          style={{
+            position: "absolute",
+            left: page.x,
+            top: page.y,
+            width: PAGE.width * view.size,
+            borderRadius: 14,
+            filter: "blur(9px)",
+            opacity: fade(out, 0.02, 0.3) * seen,
+          }}
+        />
+      )}
+      {out > 0 && (
+        <>
+          <Part box={picker} {...control} radius={6} lift={out}>
+            <Picture file="v1.3.0" box={picker} />
+            <div style={{ opacity: newer }}>
+              <Picture file="v1.4.0" box={picker} />
+            </div>
+            <Roll letters={CONTROL_LETTERS} box={picker} go={first} />
+          </Part>
+          <Part box={code} {...block} radius={8} lift={out}>
+            <Picture file={then < 0.5 ? "v1.3.0" : "v1.4.0"} box={code} />
+            {/* The edges of the scroll area leave a hairline there, which shows at this size. */}
+            <div
+              style={{
+                position: "absolute",
+                top: 33.5 * RASTER,
+                width: "100%",
+                height: 4 * RASTER,
+                background: "#f7f6f4",
+              }}
+            />
+            <Roll letters={CODE_LETTERS} box={code} go={then} />
+          </Part>
+        </>
+      )}
+      {closed < 1 && (
+        <Part
+          box={menu}
+          x={corner.x}
+          y={corner.y - 10 * closed}
+          size={view.size}
+          radius={8}
+          lift={1}
+          opacity={alone * (1 - closed)}
+        >
+          <Picture file="menu" box={menu} />
+          <div style={{ opacity: fade(frame, PICK, 12) }}>
+            <Picture file="menu-hover" box={menu} />
+          </div>
+        </Part>
+      )}
+      {frame >= DROP && (
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: 104,
+            height: 104,
+            borderRadius: 52,
+            background: "#f5c542",
+            boxShadow: "0 0 30px rgb(245 197 66 / 0.3)",
+            mixBlendMode: "multiply",
+            opacity: 1 - 0.6 * quiet,
+            transform: `translate(${light.x - 52}px, ${light.y - 52}px) scale(${light.size / 104})`,
+          }}
+        />
+      )}
     </AbsoluteFill>
   );
 }
+
+/** The light is on v1.3.0. */
+export const PICK = DROP - 62;
