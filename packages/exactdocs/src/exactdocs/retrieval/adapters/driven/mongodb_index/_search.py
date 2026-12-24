@@ -4,13 +4,13 @@ import secrets
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
-from exactdocs.retrieval.adapters.driven.mongodb_index._connection import MongoIndex
 from exactdocs.retrieval.adapters.driven.mongodb_index._documents import (
     accept_index,
     entry_document,
     search_definition,
     text_fields,
 )
+from exactdocs.retrieval.adapters.driven.mongodb_index._index import MongoIndex
 from exactdocs.retrieval.adapters.driven.mongodb_index._queries import any_word
 from exactdocs.retrieval.constants._search_servers import MONGODB_SEARCH_INDEX
 from exactdocs.retrieval.models import (
