@@ -28,7 +28,6 @@ web/src/features/browse/model/browse.ts	module-size	lines	16
 web/src/features/browse/render/markdown.tsx	module-size	lines	91
 web/src/features/leaderboard/components/leaderboard-page.tsx	module-size	lines	97
 web/src/features/libraries/components	package-width	modules	7
-web/src/features/libraries/components/add-library-page.tsx	module-size	lines	380
 web/src/features/library-settings/components	package-width	modules	4
 web/src/features/library-settings/components/ai-section.tsx	module-size	lines	207
 web/src/features/library-settings/components/paths-section.tsx	module-size	lines	59
