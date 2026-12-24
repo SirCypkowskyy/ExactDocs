@@ -21,9 +21,9 @@ from databases import ADMIN_URL, SECRET_KEY, PostgresDatabase, postgres_database
 from exactdocs.bootstrap._indexes import vector_index
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.constants import WRITE_LOCK
 from exactdocs.bootstrap.storage.database import open_database
+from exactdocs.bootstrap.storage.database._engines import _postgres
 from exactdocs.retrieval.adapters.driven.postgres_vectors import PostgresVectorIndex
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
 from exactdocs.retrieval.errors import (
@@ -364,7 +364,7 @@ async def test_a_write_turn_that_times_out_falls_back_and_is_tried_again(
     on_postgres: PostgresDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _as_admin(on_postgres, "DROP EXTENSION IF EXISTS vector CASCADE")
-    monkeypatch.setattr(database, "WRITE_LOCK_TIMEOUT_MS", 200)
+    monkeypatch.setattr(_postgres, "WRITE_LOCK_TIMEOUT_MS", 200)
     container = Container.build(Settings())
     async with container.running(jobs=False):
         store = PostgresVectorIndex(engine=container.engine)

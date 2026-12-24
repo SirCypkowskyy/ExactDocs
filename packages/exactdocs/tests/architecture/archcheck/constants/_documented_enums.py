@@ -70,13 +70,13 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/cli/library/_catalog:remove.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),
-    "bootstrap/storage/database:shown_url.return": (
+    "bootstrap/storage/database/_location:shown_url.return": (
         "any URL; the quoted values are the keys it drops"
     ),
     "bootstrap/indexes/kinds:IndexBackendKind.name": (
         "any backend name; the quoted values are the settings that take it"
     ),
-    "bootstrap/storage/libsql:Cursor.executemany.sql": (
+    "bootstrap/storage/libsql/_cursor:Cursor.executemany.sql": (
         "any SQL text; the docstring names the statement kinds"
     ),
     "bootstrap/serving/field_error:FieldError.loc": (

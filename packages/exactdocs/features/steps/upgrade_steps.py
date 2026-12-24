@@ -24,7 +24,9 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import database
-from exactdocs.bootstrap.storage.database import _pragma, open_database
+from exactdocs.bootstrap.storage.constants import BUSY_TIMEOUT_MS
+from exactdocs.bootstrap.storage.database import _startup, open_database
+from exactdocs.bootstrap.storage.database._startup import _pragma
 from exactdocs.bootstrap.storage.revisions import alembic_config
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
@@ -183,10 +185,10 @@ def step_busy_machine(context: Context) -> None:
     # later writes on the normal timeout, even when the pool reuses this connection.
     def migration_pragma(connection: Connection, setting: str) -> None:
         _pragma(connection, setting)
-        timeout = 100 if setting == "foreign_keys=OFF" else database.BUSY_TIMEOUT_MS
+        timeout = 100 if setting == "foreign_keys=OFF" else BUSY_TIMEOUT_MS
         _pragma(connection, f"busy_timeout={timeout}")
 
-    busy = mock.patch.object(database, "_pragma", migration_pragma)
+    busy = mock.patch.object(_startup, "_pragma", migration_pragma)
     busy.start()
     context.add_cleanup(busy.stop)
 

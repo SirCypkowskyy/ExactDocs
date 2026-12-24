@@ -14,7 +14,7 @@
 Everything ExactDocs stores lives in the **data directory**: `EXACTDOCS_DATA_DIR`, which the Docker
 image sets to `/data`, else the platform user-data directory (so `uvx` and stdio MCP share it).
 
-`bootstrap/storage/database.py`:
+`bootstrap/storage/database`:
 
 - creates it, and refuses to start if it is not writable;
 - opens one SQLite file in it (`EXACTDOCS_DATABASE_URL` overrides the path);
@@ -331,8 +331,8 @@ See *Upgrades* in [Releasing](../releasing/upgrades.md).
 `EXACTDOCS_DATABASE_URL=libsql://host?authToken=...` puts the database on a libSQL server (`sqld`,
 or Turso) with no change to any adapter.
 
-- `bootstrap/storage/libsql.py` registers `sqlite+libsql`: SQLite's async dialect over Turso's
-  `turso-serverless` DB-API driver (SQL over HTTP; the `libsql-database` extra, imported only
+- `bootstrap/storage/libsql` is the dialect `sqlite+libsql`, which `bootstrap/storage/database`
+  registers: SQLite's async dialect over Turso's `turso-serverless` DB-API driver (SQL over HTTP; the `libsql-database` extra, imported only
   there), run on a thread per connection through aiosqlite's `Connection` as `sqlite3` is.
 - The engine's dialect is `sqlite`, so every SQLite adapter, revision and query applies.
 - `is_libsql(engine)` tells it apart where something differs:

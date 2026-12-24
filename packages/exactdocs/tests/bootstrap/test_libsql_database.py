@@ -28,7 +28,8 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_libsql, is_postgres, open_database, shown_url
-from exactdocs.bootstrap.storage.libsql import Connection, auth_token, server_url
+from exactdocs.bootstrap.storage.libsql import auth_token, server_url
+from exactdocs.bootstrap.storage.libsql._connection import Connection
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 
 SERVER_URL = "libsql://db.example.com:8443?authToken=not-a-real-token"
