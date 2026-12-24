@@ -106,7 +106,7 @@ def _indexed_text(text: str) -> str:
     return identifier_tokens(text).replace("-", "\\-").replace(".", "\\.")
 
 
-def _text_fields(entry: IndexEntry) -> dict[str, str | bytes]:
+def text_fields(entry: IndexEntry) -> dict[str, str | bytes]:
     """Return an entry's three ``TEXT`` fields: its heading, the headings above, its text.
 
     Args:
@@ -123,7 +123,7 @@ def _text_fields(entry: IndexEntry) -> dict[str, str | bytes]:
     }
 
 
-def _tag_fields(entry: IndexEntry) -> dict[str, str | bytes]:
+def tag_fields(entry: IndexEntry) -> dict[str, str | bytes]:
     """Return an entry's ``TAG`` fields (``tags`` left out when it has none), and its path.
 
     Args:
@@ -144,7 +144,7 @@ def _tag_fields(entry: IndexEntry) -> dict[str, str | bytes]:
     return fields
 
 
-def _any_of(name: str, values: Collection[str]) -> str:
+def any_of(name: str, values: Collection[str]) -> str:
     """Match a ``TAG`` field against any of these values.
 
     Args:
@@ -157,7 +157,7 @@ def _any_of(name: str, values: Collection[str]) -> str:
     return f"@{name}:{{{'|'.join(_escape(v) for v in values)}}}"
 
 
-def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
+def version_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     """Filter a query to these versions and the tag filter (applied before ranking).
 
     Args:
@@ -167,15 +167,15 @@ def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     Returns:
         The query's filter clauses.
     """
-    clauses = [_any_of("manifest_id", dict.fromkeys(manifest_ids))]
+    clauses = [any_of("manifest_id", dict.fromkeys(manifest_ids))]
     if tag_filter.tags and tag_filter.match is TagMatch.ALL:
-        clauses += [_any_of("tags", [t]) for t in tag_filter.tags]
+        clauses += [any_of("tags", [t]) for t in tag_filter.tags]
     elif tag_filter.tags:
-        clauses.append(_any_of("tags", tag_filter.tags))
+        clauses.append(any_of("tags", tag_filter.tags))
     return " ".join(clauses)
 
 
-def _words(terms: Collection[str]) -> str:
+def any_word(terms: Collection[str]) -> str:
     """Match any of the terms in the ``TEXT`` fields (they are alternatives, never syntax).
 
     Args:
@@ -187,7 +187,7 @@ def _words(terms: Collection[str]) -> str:
     return f"(@heading|path|text:({'|'.join(_escape(t) for t in dict.fromkeys(terms))}))"
 
 
-def _vector_bytes(vector: Sequence[float]) -> bytes:
+def vector_bytes(vector: Sequence[float]) -> bytes:
     """Pack a vector as the ``FLOAT32`` field holds it (little-endian).
 
     Args:
@@ -199,7 +199,7 @@ def _vector_bytes(vector: Sequence[float]) -> bytes:
     return struct.pack(f"<{len(vector)}f", *vector)
 
 
-def _distance(metric: VectorMetric) -> str:
+def distance_metric(metric: VectorMetric) -> str:
     """Map a space's metric to the Query Engine's ``DISTANCE_METRIC``.
 
     Args:
@@ -213,7 +213,7 @@ def _distance(metric: VectorMetric) -> str:
             return "COSINE"
 
 
-def _text(value: object) -> str:
+def reply_text(value: object) -> str:
     """Decode a value of a reply (the client keeps replies as bytes).
 
     Args:
@@ -225,7 +225,7 @@ def _text(value: object) -> str:
     return value.decode("utf-8") if isinstance(value, bytes) else str(value)
 
 
-def _get(reply: object, key: str) -> object:
+def reply_value(reply: object, key: str) -> object:
     """Read one key of a reply map (RESP3), whose keys are bytes.
 
     Args:
@@ -240,7 +240,7 @@ def _get(reply: object, key: str) -> object:
     return reply.get(key.encode(), reply.get(key))
 
 
-def _items(value: object) -> list[object]:
+def reply_items(value: object) -> list[object]:
     """Read a list of a reply.
 
     Args:
@@ -252,7 +252,7 @@ def _items(value: object) -> list[object]:
     return list(value) if isinstance(value, list | tuple | set) else []
 
 
-def _rows(reply: object) -> list[Row]:
+def reply_rows(reply: object) -> list[Row]:
     """Read the rows of an ``FT.SEARCH`` / ``FT.AGGREGATE`` / ``FT.HYBRID`` reply (RESP3).
 
     Args:
@@ -262,19 +262,23 @@ def _rows(reply: object) -> list[Row]:
         Each row's fields, decoded (``id`` too, for a search).
     """
     rows: list[Row] = []
-    for result in _items(_get(reply, "results")):
-        key = _get(result, "id")
-        values = _get(result, "extra_attributes")
+    for result in reply_items(reply_value(reply, "results")):
+        key = reply_value(result, "id")
+        values = reply_value(result, "extra_attributes")
         if values is None:  # FT.HYBRID: the fields are the row itself; NOCONTENT: none
             values = {} if key is not None else result
-        row = {_text(k): _text(v) for k, v in values.items()} if isinstance(values, Mapping) else {}
+        row = (
+            {reply_text(k): reply_text(v) for k, v in values.items()}
+            if isinstance(values, Mapping)
+            else {}
+        )
         if key is not None:
-            row["id"] = _text(key)
+            row["id"] = reply_text(key)
         rows.append(row)
     return rows
 
 
-def _timed_out(reply: object) -> bool:
+def timed_out(reply: object) -> bool:
     """Tell whether a query ran out of time (it would answer with part of its results).
 
     Args:
@@ -283,8 +287,10 @@ def _timed_out(reply: object) -> bool:
     Returns:
         True when a warning says so.
     """
-    warnings = _items(_get(reply, "warning")) + _items(_get(reply, "warnings"))
-    return any("timeout" in _text(w).lower() for w in warnings)
+    warnings = reply_items(reply_value(reply, "warning")) + reply_items(
+        reply_value(reply, "warnings")
+    )
+    return any("timeout" in reply_text(w).lower() for w in warnings)
 
 
 def _short(error: BaseException) -> str:
@@ -299,7 +305,7 @@ def _short(error: BaseException) -> str:
     return " ".join(str(error).split())[:200]
 
 
-def _reason(error: BaseException) -> str:
+def failure_reason(error: BaseException) -> str:
     """Say briefly why Redis did not answer, never with a credential.
 
     Args:
@@ -319,7 +325,7 @@ def _reason(error: BaseException) -> str:
     return type(error).__name__
 
 
-def _missing_index(error: ResponseError) -> bool:
+def index_missing(error: ResponseError) -> bool:
     """Tell whether the server refused a command because its index does not exist.
 
     Args:
@@ -332,7 +338,7 @@ def _missing_index(error: ResponseError) -> bool:
     return any(m in message for m in REDIS_MISSING_INDEX)
 
 
-def _schema(*, text: bool) -> list[object]:
+def index_schema(*, text: bool) -> list[object]:
     """Return the ``SCHEMA`` arguments both kinds of index share.
 
     Args:
@@ -353,7 +359,7 @@ def _schema(*, text: bool) -> list[object]:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class _RedisIndex:
+class RedisIndex:
     """What both backends share: the client, and the indexes known to exist in this process."""
 
     connect: Connect
@@ -387,12 +393,12 @@ class _RedisIndex:
         try:
             await self._client.execute_command("FT._LIST")
         except ResponseError as error:
-            reason = _reason(error)
+            reason = failure_reason(error)
             if "unknown command" in reason.lower():
                 reason = "the server has no Query Engine (FT.* commands): use Redis 8 or later"
             raise IndexBackendUnavailableError(self.name, reason) from error
         except (RedisError, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
         if self.hybrid_words:
             await self._check_hybrid()
 
@@ -409,8 +415,8 @@ class _RedisIndex:
         except NoPermissionError:
             return
         except (RedisError, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
-        known = list(found.values()) if isinstance(found, Mapping) else _items(found)
+            raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
+        known = list(found.values()) if isinstance(found, Mapping) else reply_items(found)
         if not any(known):
             reason = "the server has no FT.HYBRID (Redis 8.4 or later): set hybrid = false"
             raise IndexBackendUnavailableError(self.name, reason)
@@ -449,7 +455,7 @@ class _RedisIndex:
         try:
             return await call
         except (RedisError, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
 
     async def _query(self, command: str, index: str, *args: object) -> object | None:
         """Run a command on an index; ``None`` when the index does not exist.
@@ -469,13 +475,13 @@ class _RedisIndex:
         try:
             reply = await self._open().execute_command(command, index, *args)
         except ResponseError as error:
-            if _missing_index(error):
+            if index_missing(error):
                 self._ready.discard(index)
                 return None
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
         except (RedisError, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
-        if _timed_out(reply):
+            raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
+        if timed_out(reply):
             raise IndexBackendUnavailableError(self.name, f"a query on {index!r} timed out")
         return reply
 
@@ -524,7 +530,7 @@ class _RedisIndex:
         deadline = loop.time() + self.timeout_ms / 1000
         while loop.time() < deadline:
             info = await self._query("FT.INFO", index)
-            if info is None or _text(_get(info, "indexing")) in {"0", "None"}:
+            if info is None or reply_text(reply_value(info, "indexing")) in {"0", "None"}:
                 return
             await asyncio.sleep(REDIS_INDEXING_POLL_SECONDS)
 
@@ -547,9 +553,9 @@ class _RedisIndex:
             await self._open().execute_command("FT.CREATE", index, *definition, *schema)
         except ResponseError as error:
             if "already exists" not in str(error).lower():
-                raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+                raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
         except (RedisError, OSError) as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error)) from error
+            raise IndexBackendUnavailableError(self.name, failure_reason(error)) from error
 
     async def _write(self, hashes: Sequence[tuple[str, dict[str, str | bytes]]]) -> None:
         """Replace hashes, a transaction per batch (``DEL`` then ``HSET``: no field lingers).
@@ -575,7 +581,7 @@ class _RedisIndex:
         while True:
             batch = ["NOCONTENT", "LIMIT", 0, REDIS_DELETE_BATCH]
             reply = await self._query("FT.SEARCH", index, query, *batch, *self._limits())
-            keys = [row["id"] for row in _rows(reply)]
+            keys = [row["id"] for row in reply_rows(reply)]
             if not keys:
                 return
             await self._call(self._open().unlink(*keys))
@@ -590,18 +596,18 @@ class _RedisIndex:
         Returns:
             One per version held, by manifest ID; empty for a missing index.
         """
-        where = "*" if library is None else _any_of("library", [library])
+        where = "*" if library is None else any_of("library", [library])
         group = ["GROUPBY", 2, "@manifest_id", "@library", "REDUCE", "COUNT", 0, "AS", "n"]
         reply = await self._query("FT.AGGREGATE", index, where, *group, *self._limits())
         held = [
             HeldVersion(manifest_id=row["manifest_id"], library=row["library"], entries=n)
-            for row in _rows(reply)
+            for row in reply_rows(reply)
             if (n := int(row.get("n", 0)))
         ]
         return sorted(held, key=lambda h: h.manifest_id)
 
 
-def _no_check(info: object) -> None:
+def accept_index(info: object) -> None:
     """Accept an existing search index as it is.
 
     Args:
@@ -611,7 +617,7 @@ def _no_check(info: object) -> None:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class RedisSearchBackend(_RedisIndex):
+class RedisSearchBackend(RedisIndex):
     """Implements ``ports.driven.SearchBackend`` over the Query Engine: BM25 on weighted fields."""
 
     @property
@@ -629,10 +635,10 @@ class RedisSearchBackend(_RedisIndex):
         del manifest  # every entry names its manifest
         if not entries:
             return
-        await self._ensure(self.index, _schema(text=True), _no_check)
+        await self._ensure(self.index, index_schema(text=True), accept_index)
         await self._write(
             [
-                (f"{self.index}:{e.manifest_id}:{e.chunk_id}", _tag_fields(e) | _text_fields(e))
+                (f"{self.index}:{e.manifest_id}:{e.chunk_id}", tag_fields(e) | text_fields(e))
                 for e in entries
             ]
         )
@@ -644,7 +650,7 @@ class RedisSearchBackend(_RedisIndex):
             manifest_ids: The versions.
         """
         if manifest_ids:
-            await self._delete_where(self.index, _any_of("manifest_id", manifest_ids))
+            await self._delete_where(self.index, any_of("manifest_id", manifest_ids))
 
     async def held(self, library: str | None) -> Sequence[HeldVersion]:
         """Count the hashes per version.
@@ -673,7 +679,7 @@ class RedisSearchBackend(_RedisIndex):
         """
         if not manifest_ids or not query.terms or limit < 1:
             return []
-        where = f"{_filter(manifest_ids, tag_filter)} {_words(query.terms)}"
+        where = f"{version_filter(manifest_ids, tag_filter)} {any_word(query.terms)}"
         order = ["@__score", "DESC", "@chunk_id", "ASC", "@manifest_id", "ASC"]
         ranked = ["SCORER", REDIS_SCORER, "ADDSCORES", "SORTBY", len(order), *order, "MAX", limit]
         loaded = ["LOAD", 2, "@manifest_id", "@chunk_id"]
@@ -686,7 +692,7 @@ class RedisSearchBackend(_RedisIndex):
                 chunk_id=ChunkId(row["chunk_id"]),
                 score=float(row["__score"]),
             )
-            for row in _rows(reply)
+            for row in reply_rows(reply)
         ]
 
     async def count(
@@ -704,14 +710,14 @@ class RedisSearchBackend(_RedisIndex):
         """
         if not manifest_ids or not query.terms:
             return {}
-        where = f"{_filter(manifest_ids, tag_filter)} {_words(query.terms)}"
+        where = f"{version_filter(manifest_ids, tag_filter)} {any_word(query.terms)}"
         group = ["GROUPBY", 1, "@manifest_id", "REDUCE", "COUNT", 0, "AS", "n"]
         reply = await self._query("FT.AGGREGATE", self.index, where, *group, *self._limits())
-        return {row["manifest_id"]: n for row in _rows(reply) if (n := int(row.get("n", 0)))}
+        return {row["manifest_id"]: n for row in reply_rows(reply) if (n := int(row.get("n", 0)))}
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class RedisVectorBackend(_RedisIndex):
+class RedisVectorBackend(RedisIndex):
     """Implements ``ports.driven.VectorBackend`` over the Query Engine: one index per space."""
 
     algorithm: RedisVectorAlgorithm = RedisVectorAlgorithm.HNSW
@@ -744,8 +750,8 @@ class RedisVectorBackend(_RedisIndex):
             return
         index = self._index(space.id)
         vector = ["TYPE", "FLOAT32", "DIM", space.spec.dimensions]
-        vector += ["DISTANCE_METRIC", _distance(space.spec.metric)]
-        schema = [*_schema(text=True), "vector", "VECTOR", self.algorithm.upper(), 6, *vector]
+        vector += ["DISTANCE_METRIC", distance_metric(space.spec.metric)]
+        schema = [*index_schema(text=True), "vector", "VECTOR", self.algorithm.upper(), 6, *vector]
         await self._ensure(index, schema, lambda info: self._check(index, info, space))
         await self._write(
             [(f"{index}:{e.manifest_id}:{e.chunk_id}", self._fields(e)) for e in written]
@@ -760,8 +766,8 @@ class RedisVectorBackend(_RedisIndex):
         Returns:
             The fields, by name.
         """
-        fields = _tag_fields(entry) | {"vector": _vector_bytes(entry.vector or ())}
-        return fields | _text_fields(entry) if self.hybrid_words else fields
+        fields = tag_fields(entry) | {"vector": vector_bytes(entry.vector or ())}
+        return fields | text_fields(entry) if self.hybrid_words else fields
 
     def _check(self, index: str, info: object, space: EmbeddingSpace) -> None:
         """Refuse an existing index whose vectors have other dimensions (another instance's).
@@ -775,9 +781,9 @@ class RedisVectorBackend(_RedisIndex):
             IndexBackendUnavailableError: Its ``vector`` field is not of the space's dimensions.
         """
         dimensions = [
-            _text(_get(attribute, "dim"))
-            for attribute in _items(_get(info, "attributes"))
-            if _text(_get(attribute, "attribute")) == "vector"
+            reply_text(reply_value(attribute, "dim"))
+            for attribute in reply_items(reply_value(info, "attributes"))
+            if reply_text(reply_value(attribute, "attribute")) == "vector"
         ]
         if dimensions != [str(space.spec.dimensions)]:
             reason = (
@@ -810,7 +816,7 @@ class RedisVectorBackend(_RedisIndex):
         if not manifest_ids:
             return
         for index in await self._spaces():
-            await self._delete_where(index, _any_of("manifest_id", manifest_ids))
+            await self._delete_where(index, any_of("manifest_id", manifest_ids))
 
     async def drop_space(self, space_id: EmbeddingSpaceId) -> None:
         """Drop a space's index and its hashes (``FT.DROPINDEX ... DD``); unknown: nothing.
@@ -890,14 +896,16 @@ class RedisVectorBackend(_RedisIndex):
         Returns:
             The rows (``manifest_id``, ``chunk_id``, ``distance``), nearest first.
         """
-        where = f"({_filter(manifest_ids, tag_filter)})=>[KNN $k @vector $vector AS distance]"
-        params = ["PARAMS", 4, "k", k, "vector", _vector_bytes(query)]
+        where = (
+            f"({version_filter(manifest_ids, tag_filter)})=>[KNN $k @vector $vector AS distance]"
+        )
+        params = ["PARAMS", 4, "k", k, "vector", vector_bytes(query)]
         shown = ["SORTBY", "distance", "ASC", "RETURN", 3, "manifest_id", "chunk_id", "distance"]
         reply = await self._query(
             "FT.SEARCH", self._index(space.id), where, *params, *shown, "LIMIT", 0, k,
             *self._limits(),
         )  # fmt: skip
-        return _rows(reply)
+        return reply_rows(reply)
 
     async def _spaces(self) -> list[str]:
         """List this instance's space indexes (``<prefix>:space<id>``).
@@ -907,7 +915,7 @@ class RedisVectorBackend(_RedisIndex):
         """
         found = await self._call(self._open().execute_command("FT._LIST"))
         pattern = re.compile(rf"{re.escape(self.prefix)}:space\d+")
-        return [name for name in map(_text, _items(found)) if pattern.fullmatch(name)]
+        return [name for name in map(reply_text, reply_items(found)) if pattern.fullmatch(name)]
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
@@ -957,13 +965,13 @@ class RedisHybridVectorBackend(RedisVectorBackend):
                 )
                 for rank, row in enumerate(near, start=1)
             ]
-        where = _filter(manifest_ids, tag_filter)
+        where = version_filter(manifest_ids, tag_filter)
         depth = max(limit, RRF_DEPTH)
-        words = ["SEARCH", f"{where} {_words(query.terms)}", "SCORER", REDIS_SCORER]
+        words = ["SEARCH", f"{where} {any_word(query.terms)}", "SCORER", REDIS_SCORER]
         near = ["VSIM", "@vector", "$vector", "KNN", 2, "K", depth, "FILTER", where]
         fused = ["COMBINE", "RRF", 4, "CONSTANT", RRF_K, "WINDOW", depth]
         shown = ["LOAD", 3, "@manifest_id", "@chunk_id", "@__score", "LIMIT", 0, limit]
-        params = ["PARAMS", 2, "vector", _vector_bytes(vector), "TIMEOUT", self.timeout_ms]
+        params = ["PARAMS", 2, "vector", vector_bytes(vector), "TIMEOUT", self.timeout_ms]
         reply = await self._query(
             "FT.HYBRID", self._index(space.id), *words, *near, *fused, *shown, *params
         )
@@ -974,7 +982,7 @@ class RedisHybridVectorBackend(RedisVectorBackend):
                 chunk_id=ChunkId(row["chunk_id"]),
                 score=float(row["__score"]),
             )
-            for row in _rows(reply)
+            for row in reply_rows(reply)
             if row.get("manifest_id") in wanted
         ]
         hits.sort(key=lambda h: (-h.score, h.chunk_id, h.manifest_id))
@@ -1117,7 +1125,7 @@ def _timeout(options: Mapping[str, object]) -> int:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Settings:
+class RedisSettings:
     """The options, checked: what both factories build from."""
 
     connect: Connect
@@ -1132,7 +1140,7 @@ class _Settings:
     """The ``vector_algorithm`` option."""
 
 
-def _settings(options: Mapping[str, object], network: OutboundNetwork | None) -> _Settings:
+def _settings(options: Mapping[str, object], network: OutboundNetwork | None) -> RedisSettings:
     """Check the ``[index_backends.redis]`` options.
 
     Args:
@@ -1189,7 +1197,7 @@ def _settings(options: Mapping[str, object], network: OutboundNetwork | None) ->
             protocol=3,
         )
 
-    return _Settings(
+    return RedisSettings(
         connect=connect,
         prefix=prefix,
         timeout_ms=timeout * 1000,
