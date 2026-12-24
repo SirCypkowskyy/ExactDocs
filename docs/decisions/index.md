@@ -34,6 +34,7 @@
 | [Closed value sets are types](closed-value-sets.md) | `StrEnum`, not a documented `str` |
 | [Bootstrap's constants live with their subpackage](bootstrap-constants.md) | One `constants.py` per bootstrap subpackage, no re-exports |
 | [A domain's constants facade re-exports what other packages read](domain-constants.md) | Which names `exactdocs.retrieval.constants` and `exactdocs.ingestion.constants` re-export, and where the domains' own modules import the rest from |
+| [Inheritance is an exception with named cases](inheritance.md) | Which classes may inherit, and the limits on one class cut across modules |
 | [Retrieval's build takes records and delegates to sub-builders](retrieval-sub-builders.md) | Why `RetrievalModule.build` takes six records, how to add a sub-builder, and how they count for builder-origins |
 
 ## All decisions

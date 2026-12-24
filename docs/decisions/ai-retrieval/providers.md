@@ -139,8 +139,9 @@ Bedrock, Google/Vertex, Voyage and sentence-transformers models. Two limits appl
 
 - On Python 3.14 the Voyage and sentence-transformers extras are not installable (their
   requirements stop at 3.13).
-- Our code never subclasses third-party bases (the only inheritance in the codebase is
-  exceptions), so a local model cannot be added as an `EmbeddingModel` subclass.
+- When this was decided, our code subclassed no third-party class, so a local model could not be
+  added as an `EmbeddingModel` subclass. [Inheritance](../inheritance.md) has the current rule;
+  the port below stays.
 
 Hence retrieval declares its own **`Embeddings` driven port** (embed documents, embed a query,
 model identity, dimensions), with:
