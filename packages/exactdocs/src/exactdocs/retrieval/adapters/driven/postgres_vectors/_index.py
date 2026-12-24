@@ -15,12 +15,12 @@ from sqlalchemy.types import TypeEngine
 
 from exactdocs.retrieval.adapters.driven.postgres_vectors._errors import first_line, transient
 from exactdocs.retrieval.adapters.driven.postgres_vectors._pgvector import pgvector_type
+from exactdocs.retrieval.adapters.driven.postgres_vectors._queries import for_space
 from exactdocs.retrieval.adapters.driven.vector_tables import (
     chunk_ids,
     iso,
     space_from_row,
     spaces_table,
-    vector_table,
 )
 from exactdocs.retrieval.constants._indexes._postgres import POSTGRES_TAG_CONDITIONS
 from exactdocs.retrieval.constants._indexes._vectors import (
@@ -189,7 +189,7 @@ class PostgresVectorIndex:
         if not rows:
             return
         statement = text(
-            _PG_VECTOR_UPSERT.format(table=vector_table(space_id), schema=await self._schema())
+            for_space(_PG_VECTOR_UPSERT, space_id, schema=await self._schema())
         ).bindparams(bindparam("embedding", type_=self.vector_type()))
         await connection.execute(
             statement, [{"key": key, "embedding": list(vector)} for key, vector in rows]
@@ -206,11 +206,10 @@ class PostgresVectorIndex:
             dimensions: Its vectors' dimensions.
             schema: pgvector's schema, quoted.
         """
-        table = vector_table(space_id)
         await connection.exec_driver_sql(
-            _PG_VECTOR_CREATE.format(table=table, schema=schema, dimensions=dimensions)
+            for_space(_PG_VECTOR_CREATE, space_id, schema=schema, dimensions=dimensions)
         )
-        await connection.exec_driver_sql(_PG_VECTOR_INLINE.format(table=table))
+        await connection.exec_driver_sql(for_space(_PG_VECTOR_INLINE, space_id))
 
     async def activate_space(self, space_id: EmbeddingSpaceId, at: datetime) -> EmbeddingSpace:
         """Mark the space active, keeping the time of its first activation.
@@ -233,9 +232,7 @@ class PostgresVectorIndex:
                 )
             )
             # It was just filled: searches must not wait for autovacuum to get good plans.
-            await connection.exec_driver_sql(
-                _PG_VECTOR_ANALYZE.format(table=vector_table(space_id))
-            )
+            await connection.exec_driver_sql(for_space(_PG_VECTOR_ANALYZE, space_id))
             row = (
                 await connection.execute(select(spaces_table).where(spaces_table.c.id == space_id))
             ).one()
@@ -254,7 +251,7 @@ class PostgresVectorIndex:
                 .where(spaces_table.c.id == space_id)
                 .values(state=SpaceState.RETIRED.value)
             )
-            await connection.exec_driver_sql(_VECTOR_DROP.format(table=vector_table(space_id)))
+            await connection.exec_driver_sql(for_space(_VECTOR_DROP, space_id))
 
     async def upsert(
         self, space_id: EmbeddingSpaceId, vectors: Mapping[ChunkKey, Sequence[float]]
@@ -273,9 +270,9 @@ class PostgresVectorIndex:
         dimensions = await self._dimensions_of(space_id)
         checked = {k: checked_vector(v, dimensions) for k, v in vectors.items()}
         schema = await self._schema()
-        statement = text(
-            _PG_VECTOR_UPSERT.format(table=vector_table(space_id), schema=schema)
-        ).bindparams(bindparam("embedding", type_=self.vector_type()))
+        statement = text(for_space(_PG_VECTOR_UPSERT, space_id, schema=schema)).bindparams(
+            bindparam("embedding", type_=self.vector_type())
+        )
         async with self._write() as connection:
             await self._live(connection, space_id)  # not retired meanwhile
             ids = await chunk_ids(connection, list(checked))
@@ -297,7 +294,7 @@ class PostgresVectorIndex:
         async with self._write() as connection:
             await self._live(connection, space_id)
             ids = list((await chunk_ids(connection, list(set(keys)))).values())
-            statement = text(_VECTOR_DELETE.format(table=vector_table(space_id))).bindparams(
+            statement = text(for_space(_VECTOR_DELETE, space_id)).bindparams(
                 bindparam("keys", expanding=True)
             )
             gone = 0
@@ -318,7 +315,7 @@ class PostgresVectorIndex:
         Returns:
             Each vector found, by chunk, as ``real`` (float32) values.
         """
-        statement = text(_PG_VECTOR_READ.format(table=vector_table(space_id))).bindparams(
+        statement = text(for_space(_PG_VECTOR_READ, space_id)).bindparams(
             bindparam("keys", expanding=True)
         )
         async with self.engine.connect() as connection:
@@ -363,7 +360,7 @@ class PostgresVectorIndex:
         async with self.engine.connect() as connection:
             tags = POSTGRES_TAG_CONDITIONS[tag_filter.match if tag_filter.tags else None]
             statement = text(
-                _PG_VECTOR_NEAREST.format(table=vector_table(space_id), schema=schema, tags=tags)
+                for_space(_PG_VECTOR_NEAREST, space_id, schema=schema, tags=tags)
             ).bindparams(bindparam("query", type_=self.vector_type()))
             params: dict[str, object] = {
                 "query": list(checked),
@@ -390,7 +387,7 @@ class PostgresVectorIndex:
         Returns:
             The counts.
         """
-        statement = text(_VECTOR_COVERAGE.format(table=vector_table(space_id)))
+        statement = text(for_space(_VECTOR_COVERAGE, space_id))
         async with self.engine.connect() as connection:
             await self._live(connection, space_id)
             row = (await connection.execute(statement, {"manifest": manifest_id})).one()
@@ -410,7 +407,7 @@ class PostgresVectorIndex:
         """
         if not manifest_ids:
             return {}
-        statement = text(_VECTOR_COVERAGE_MANY.format(table=vector_table(space_id))).bindparams(
+        statement = text(for_space(_VECTOR_COVERAGE_MANY, space_id)).bindparams(
             bindparam("manifests", expanding=True)
         )
         async with self.engine.connect() as connection:
@@ -433,7 +430,7 @@ class PostgresVectorIndex:
         Returns:
             The keys.
         """
-        statement = text(_VECTOR_MISSING.format(table=vector_table(space_id)))
+        statement = text(for_space(_VECTOR_MISSING, space_id))
         async with self.engine.connect() as connection:
             await self._live(connection, space_id)
             rows = await connection.execute(statement, {"manifest": manifest_id, "limit": limit})
@@ -449,7 +446,7 @@ class PostgresVectorIndex:
         Returns:
             The count.
         """
-        statement = text(_VECTOR_MISSING_COUNT.format(table=vector_table(space_id)))
+        statement = text(for_space(_VECTOR_MISSING_COUNT, space_id))
         async with self.engine.connect() as connection:
             await self._live(connection, space_id)
             return int(
@@ -473,7 +470,7 @@ class PostgresVectorIndex:
         """
         if not manifest_ids:
             return PendingChunks(chunks=0, characters=0)
-        missing = "" if space_id is None else _VECTOR_ABSENT.format(table=vector_table(space_id))
+        missing = "" if space_id is None else for_space(_VECTOR_ABSENT, space_id)
         statement = text(_PG_VECTOR_PENDING.format(missing=missing)).bindparams(
             bindparam("manifests", expanding=True)
         )
