@@ -13,7 +13,12 @@
 
 - **`Protocol`, not ABC.** Ports are structural. Adapters and use cases never inherit from them;
   `ty` checks conformance where they are wired (`CatalogModule.build(repository=...)`).
-  Importing `abc.ABC` is banned by ruff. The only inheritance in the codebase is exceptions.
+  Importing `abc.ABC` is banned by ruff.
+- **Composition before inheritance.** A class holds its collaborators as fields. Errors, enums,
+  DTOs, ports, a library's extension point and variants of an index backend may inherit. So may
+  one class cut across private modules of its own package: one line of dataclasses, no overrides,
+  and only the last one is built or exported. Past three classes, say why in the pull request
+  ([record](../decisions/inheritance.md)).
 - **Immutable by default.** `@dataclass(frozen=True, slots=True, kw_only=True)` for entities,
   value objects, use cases, modules and adapters; `ConfigDict(frozen=True, extra="forbid")` for
   DTOs. A dataclass that cannot follow it says why on its decorator line, with a non-empty reason
