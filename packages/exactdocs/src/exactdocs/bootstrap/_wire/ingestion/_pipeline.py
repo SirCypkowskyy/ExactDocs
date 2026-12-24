@@ -11,7 +11,7 @@ from exactdocs.bootstrap._wire.ingestion._inputs import (
 )
 from exactdocs.bootstrap._wire.ingestion._locks import library_locks
 from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
-from exactdocs.bootstrap._wire.ingestion._webhooks import webhook_stores
+from exactdocs.bootstrap._wire.ingestion._triggers import auto_sync_store, webhook_stores
 from exactdocs.bootstrap.access.caller import current_person
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
@@ -29,7 +29,6 @@ from exactdocs.ingestion.adapters.driven.dbos import (
     DbosScheduleSwitch,
 )
 from exactdocs.ingestion.adapters.driven.sqlite import (
-    SqliteAutoSyncStore,
     SqliteCredentialVault,
     SqliteJobRepository,
 )
@@ -37,6 +36,7 @@ from exactdocs.ingestion.constants import SCHEDULE
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.ports.driven import (
     Chunker,
+    CredentialVault,
     GitGateway,
     GitRemote,
     JobHandler,
@@ -53,7 +53,7 @@ from exactdocs_kernel import SystemClock
 def _imports(
     settings: Settings,
     providers: CatalogAndRetrievalForIngestion,
-    vault: SqliteCredentialVault,
+    vault: CredentialVault,
     tag_locks: LibraryLocks,
     gateway: GitGateway,
     chunker: Chunker | None,
@@ -100,7 +100,7 @@ def build_ingestion(
     *,
     catalog: CatalogModule,
     retrieval: RetrievalModule,
-    vault: SqliteCredentialVault,
+    vault: CredentialVault,
     access: IdentityAccessPolicy,
     remote: GitRemote,
     gateway: GitGateway,
@@ -162,7 +162,7 @@ def build_ingestion(
         settings=providers.catalog.settings,
         texts=providers.catalog.texts,
         runner=DbosJobQueue(),
-        auto_syncs=SqliteAutoSyncStore(engine=engine),
+        auto_syncs=auto_sync_store(engine),
         schedule_switch=DbosScheduleSwitch(SCHEDULE),
         embedder=providers.retrieval.embedder,
         checkpoints=DbosCheckpoints(),
