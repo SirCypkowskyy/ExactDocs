@@ -63,7 +63,7 @@ elasticsearch = ["elasticsearch==8.19.3"]
 opensearch = ["opensearch-py==3.2.0"]
 # LanceDB as the search and vector backend (#356, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND
 # = lancedb): embedded, a directory or an object-store URI, no server. Imported only by
-# `retrieval/adapters/driven/lancedb_index.py`, and only once an operator names the backend. Not
+# `retrieval/adapters/driven/lancedb_index/`, and only once an operator names the backend. Not
 # in any image (lancedb and pyarrow take about 350 MB installed, near the base image's whole
 # budget): `pip install 'exactdocs[lancedb]'` or `uvx --from 'exactdocs[lancedb]' exactdocs`.
 # Exact pin: 0.41.0 (2026-10-29) has manylinux_2_28 wheels for x86_64 and aarch64 (abi3; checked
@@ -109,7 +109,7 @@ mongodb = ["pymongo==4.20.1"]
 # libSQL as the search and vector backend (#358, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND
 # = libsql): only a *local file* needs it (libSQL embedded in the process); a libSQL server is
 # reached over its HTTP API with httpx2, so it works without this extra. Imported only by
-# `retrieval/adapters/driven/libsql_index.py`. Not in the images. Exact pin: 0.1.11 (2025-09-02)
+# `retrieval/adapters/driven/libsql_index/`. Not in the images. Exact pin: 0.1.11 (2025-09-02)
 # is the latest release; for Python 3.14 it has a wheel for Linux x86_64 only (other platforms
 # build it from source, which needs Rust).
 libsql = ["libsql==0.1.11"]

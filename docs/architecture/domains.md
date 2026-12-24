@@ -251,7 +251,7 @@ Ask which side starts the call.
   `SearchDocsText` port.
 - **Driven** adapters are called by the domain. A use case needs to store, fetch or compute
   something outside itself, so it calls a driven port, and an adapter implements that port on a
-  real technology. Example: `retrieval/adapters/driven/lancedb_index.py` implements the
+  real technology. Example: `retrieval/adapters/driven/lancedb_index/` implements the
   `SearchBackend` and `VectorBackend` ports on LanceDB.
 - A bridge in `bootstrap/bridges/` is both at once: it implements one domain's driven port by
   calling another domain's driving port.

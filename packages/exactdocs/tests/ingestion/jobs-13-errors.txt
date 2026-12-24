@@ -271,6 +271,7 @@ exactdocs.ingestion.errors._webhooks.InvalidWebhookSignatureError
 exactdocs.ingestion.errors._webhooks.MissingDeliveryIdError
 exactdocs.ingestion.errors._webhooks.WebhookSecretUnreadableError
 exactdocs.retrieval.adapters.driven.libsql_index._StatementError
+exactdocs.retrieval.adapters.driven.libsql_index._engines._errors.StatementError
 exactdocs.retrieval.errors.AgentCacheError
 exactdocs.retrieval.errors.AgentStoppedError
 exactdocs.retrieval.errors.AiBudgetReachedError
