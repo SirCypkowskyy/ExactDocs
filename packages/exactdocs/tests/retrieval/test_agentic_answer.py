@@ -389,6 +389,38 @@ async def test_progress_hears_every_tool_call_out_of_the_limit() -> None:
     assert heard.calls[-1] == (result.usage.tool_calls, result.usage.max_tool_calls)
 
 
+async def test_progress_counts_the_calls_one_by_one() -> None:
+    world = await _world()
+    heard = Heard()
+
+    result = await _ask(world, progress=heard)
+
+    limit = result.usage.max_tool_calls
+    assert heard.calls == [(made, limit) for made in range(1, result.usage.tool_calls + 1)]
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+async def test_an_answer_reports_the_usage_the_ledger_booked(stopped: bool) -> None:
+    model, bounds = (greedy(30), AgentBounds(max_tool_calls=5)) if stopped else (None, None)
+    world = await _world(model, bounds=bounds)
+
+    result = await _ask(world)
+
+    used = result.usage
+    booked = next(
+        row
+        for key, row in world.ledger.rows.items()
+        if (key.scope_kind, key.window) == (SpendScope.INSTANCE, SpendWindow.DAY)
+    )
+    assert (result.fallback_reason is not None) is stopped
+    assert used.tool_calls >= 1
+    assert used.input_tokens > used.output_tokens > 0
+    assert (used.requests, used.input_tokens + used.output_tokens) == (
+        booked.requests,
+        booked.tokens,
+    )
+
+
 async def test_a_library_with_ai_off_is_never_read() -> None:
     world = await _world()
     world.modes.overrides[BILLING.casefold()] = LibraryAi(enabled=False)
