@@ -398,6 +398,38 @@ test.describe("films", () => {
     await film.scroll("ranks", (await boxOf(first)).y - 200, 0.8, { target: first });
   });
 
+  test("intro 1-2: one guide in two versions", async ({ page }) => {
+    await signIn(page, USER, PASSWORD);
+    const film = new Film(page, "intro");
+    const top = (y: number) => page.evaluate((by) => scrollBy({ top: by, behavior: "instant" }), y);
+    await page.goto(`/libraries${PAYMENTS}?version=v1.4.0&path=${encodeURIComponent("docs/guide/install.md")}`);
+    const docker = page.getByRole("heading", { name: /^Docker/ });
+    await docker.waitFor();
+    await page.waitForLoadState("networkidle");
+    // The heading rests at 84 in both versions, so the two commands are at the same place in the picture.
+    const far = (await boxOf(docker)).y - 84 - 33;
+    await top(far + 33);
+    await page.mouse.move(700, 470);
+    await film.still("newer");
+    await film.scroll("newer-up", -far, 1);
+    const change = page.getByRole("button", { name: /Change version/ });
+    await film.click("picker", change);
+    const older = page.getByRole("list", { name: "Versions" }).getByText("v1.3.0");
+    const at = await page.evaluate(() => scrollY);
+    await film.hover("older-hover", older);
+    await film.motion(
+      "older",
+      async () => {
+        await older.click();
+        await expect(page.getByText("docker pull registry.acme.invalid/payments:1.3")).toBeAttached();
+        await page.waitForLoadState("networkidle");
+        await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), at);
+      },
+      0.4,
+    );
+    await film.scroll("older-down", (await boxOf(docker)).y - 84, 1, { target: docker });
+  });
+
   test("connect-agent 1-10: a client with a token of its own", async ({ page, browser }) => {
     test.setTimeout(20 * 60_000);
     await signIn(page, USER, PASSWORD);

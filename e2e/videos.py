@@ -177,6 +177,7 @@ def record(video: str, grep: str) -> int:
 
 def main() -> int:
     known = [video["id"] for video in json.loads(SCENES.read_text(encoding="utf-8"))["videos"]]
+    known.append("intro")  # the promotional film, which has no spoken scenes
     parser = argparse.ArgumentParser()
     parser.add_argument("videos", nargs="*", metavar="video", help=f"one of {', '.join(known)}")
     parser.add_argument("--grep", default="", help="only the tests of videos.ts that match")
