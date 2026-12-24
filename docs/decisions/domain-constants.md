@@ -61,11 +61,9 @@ none of these constants.
    its import from the facade, and the facade keeps the names it reads. A module with a
    `module-size` row cannot grow. Today that is:
     - retrieval's `adapters/driving/http.py`: 12 request limits and field descriptions
-      nothing else reads;
-    - ingestion's `adapters/driving/http.py` and `adapters/driving/dbos_worker.py`: 3 names;
-    - ingestion's `models/_unsplit.py` and `use_cases/_unsplit.py`, which #886 and #885 are
-      cutting into modules: 50 names. Their imports are left alone so that those cuts do not
-      conflict with this one.
+      nothing else reads.
+
+   Ingestion's modules of this kind are split (#885, #886, #1135).
 
    When such a module is split under the limit, the names that only it read can leave the
    facade.

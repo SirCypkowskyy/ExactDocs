@@ -6,13 +6,9 @@ from typing import Never
 
 import pytest
 
-from exactdocs.ingestion.adapters.driving.mcp import (
-    KnownLibrary,
-    _Adder,
-    _no_articles,
-    _paths,
-    _status,
-)
+from exactdocs.ingestion.adapters.driving.mcp import KnownLibrary
+from exactdocs.ingestion.adapters.driving.mcp._adder import Adder
+from exactdocs.ingestion.adapters.driving.mcp._answers import _paths, no_articles_line, status_line
 from exactdocs.ingestion.constants import (
     ARTICLE_SUFFIXES,
     MAX_ANSWER_ERROR,
@@ -60,12 +56,12 @@ def _job(*, error: str | None = None, code: str | None = None, version: str = "m
 
 
 def test_a_failed_job_names_its_message_on_its_line() -> None:
-    line = _status(_job(error=str(NoArticlesError()), code=NoArticlesError.code))
+    line = status_line(_job(error=str(NoArticlesError()), code=NoArticlesError.code))
     assert line == f"failed: {LIBRARY}@main, files 0/0, no_articles: {NoArticlesError()}"
 
 
 def test_a_long_or_multi_line_message_stays_one_short_line() -> None:
-    line = _status(_job(error="first\nsecond " + "x" * 1000, code="unexpected"), with_id=True)
+    line = status_line(_job(error="first\nsecond " + "x" * 1000, code="unexpected"), with_id=True)
     assert "\n" not in line
     assert "unexpected: first second x" in line
     assert line.endswith(", job job-1")
@@ -73,7 +69,7 @@ def test_a_long_or_multi_line_message_stays_one_short_line() -> None:
 
 
 def test_a_code_without_a_message_is_named_alone() -> None:
-    assert _status(_job(code="no_articles")).endswith("files 0/0, no_articles")
+    assert status_line(_job(code="no_articles")).endswith("files 0/0, no_articles")
 
 
 def test_the_paths_are_named_on_one_short_line() -> None:
@@ -86,7 +82,7 @@ def test_the_paths_are_named_on_one_short_line() -> None:
 
 def test_no_articles_names_the_paths_and_offers_add_docs_while_nothing_is_imported() -> None:
     known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
-    line = _no_articles("failed", known)
+    line = no_articles_line("failed", known)
     assert line.startswith(f"failed; paths: none set; reads {READ_SUFFIXES}; ")
     assert "add_docs" in line
 
@@ -95,7 +91,7 @@ def test_no_articles_does_not_offer_add_docs_once_a_version_is_imported() -> Non
     known = KnownLibrary(
         id=LIBRARY, source_url="https://github.com/keycloak/keycloak", versions={"main": "abc"}
     )
-    line = _no_articles("failed", known)
+    line = no_articles_line("failed", known)
     assert line.startswith(f"failed; paths: none set; reads {READ_SUFFIXES}")
     assert "add_docs" not in line  # it would refuse: the paths are changed in the web UI
 
@@ -108,7 +104,7 @@ def test_the_suffixes_read_are_every_article_suffix() -> None:
 
 
 class Recorder:
-    """Plays every port ``_Adder`` calls; records the commands."""
+    """Plays every port ``Adder`` calls; records the commands."""
 
     def __init__(self, failed: list[str], gone: frozenset[str] = frozenset()) -> None:
         self.failed = failed
@@ -145,7 +141,7 @@ class Recorder:
         )
 
 
-def _adder(recorder: Recorder, known: KnownLibrary) -> _Adder:
+def _adder(recorder: Recorder, known: KnownLibrary) -> Adder:
     async def unused(*_: object) -> Never:
         raise AssertionError
 
@@ -158,7 +154,7 @@ def _adder(recorder: Recorder, known: KnownLibrary) -> _Adder:
     async def find(_: str) -> KnownLibrary:
         return known
 
-    return _Adder(
+    return Adder(
         add_library=no_library,
         add_version=recorder.add_version,
         sync_library=no_sync,

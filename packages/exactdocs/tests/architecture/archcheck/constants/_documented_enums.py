@@ -102,7 +102,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "ingestion/adapters/driven/git_cli/_folder/_sparse:_anchored.return": (
         "sparse-checkout lines; `None` and `[]` are not text values"
     ),
-    "ingestion/adapters/driving/mcp:_repository.return": (
+    "ingestion/adapters/driving/mcp/_spelling:repository_key.return": (
         "any host and path; the quoted values are the suffixes it loses"
     ),
     "ingestion/dtos/_sources/_file:SourceLibrary.include_paths": (
