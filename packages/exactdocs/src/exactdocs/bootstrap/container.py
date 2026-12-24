@@ -13,7 +13,7 @@ import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._wire.ai_startup import LocalRoles, warm_ai
-from exactdocs.bootstrap._wire.git import SystemGit, locate_git
+from exactdocs.bootstrap._wire.git import wire_git
 from exactdocs.bootstrap._wire.identity import build_identity, build_usage
 from exactdocs.bootstrap._wire.ingestion import build_ingestion, check_shared_key, credential_vault
 from exactdocs.bootstrap._wire.read_side import ReadSide
@@ -41,14 +41,13 @@ from exactdocs.bootstrap.serving.usage_meter import flushing
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import (
     check_schema_is_current,
-    is_postgres,
     migrate,
     open_database,
     open_spend_ledger_database,
     warn_unless_session,
 )
 from exactdocs.bootstrap.storage.instance_lock import using_instance
-from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
+from exactdocs.bootstrap.storage.workdirs import held, sweep_abandoned_work
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
@@ -82,62 +81,6 @@ def _log_late_failure(task: asyncio.Task[None]) -> None:
     """
     if not task.cancelled() and (error := task.exception()) is not None:
         logger.warning("the nightly upkeep left behind failed", exc_info=error)
-
-
-def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[SystemGit, Path | None]:
-    """Return the system ``git`` (or ``MissingGit``, logged) and this process's work folder.
-
-    On SQLite fetches work in ``<data dir>/work``; on PostgreSQL, where processes may share the
-    data directory, in a folder of this process's own (``workdirs.py``).
-
-    Args:
-        settings: The instance's settings.
-        engine: The app's database.
-
-    Returns:
-        The git adapter, and on PostgreSQL the work folder ``running()`` holds (else ``None``).
-    """
-    work_root, owner = settings.data_dir / WORK_DIR, None
-    if is_postgres(engine):
-        work_root = owner = new_work_root(work_root)
-    return locate_git(settings, work_root), owner
-
-
-def _with_system_git(
-    settings: Settings,
-    engine: AsyncEngine,
-    remote: GitRemote | None,
-    gateway: GitGateway | None,
-    renames: RenameSource | None,
-    tree: RepositoryTree | None,
-    files: RepositoryFiles | None,
-) -> tuple[
-    GitRemote, GitGateway, RenameSource | None, RepositoryTree, RepositoryFiles, Path | None
-]:
-    """Fill in the git adapters a caller did not hand in with the system ``git``.
-
-    Args:
-        settings: The instance's settings.
-        engine: The app's database.
-        remote: Lists refs, if given.
-        gateway: Fetches repositories, if given (then renames are only detected when
-            ``renames`` is given too).
-        renames: Detects renamed articles, if given.
-        tree: Reads one commit's tree, if given.
-        files: Reads instruction files, if given.
-
-    Returns:
-        The adapters, then the work folder ``running()`` holds on PostgreSQL (else ``None``).
-    """
-    git, work_owner = _system_git(settings, engine)
-    return (
-        remote or git,
-        gateway or git,
-        renames or (git if gateway is None else None),
-        tree or git,
-        files or git,
-        work_owner,
-    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -352,12 +295,16 @@ class Container:
         outbound_network(settings.outbound)  # an unusable proxy or CA bundle stops the start here
         engine = open_database(settings)  # creates the data dir first (or says why not)
         check_shared_key(settings, engine)
-        work_owner = None
-        if remote is None or gateway is None or tree is None:
-            # The system `git` stands in for every git adapter a test did not hand in.
-            remote, gateway, renames, tree, files, work_owner = _with_system_git(
-                settings, engine, remote, gateway, renames, tree, files
-            )
+        # The system `git` stands in for every git adapter a test did not hand in.
+        git = wire_git(
+            settings,
+            engine,
+            remote=remote,
+            gateway=gateway,
+            renames=renames,
+            tree=tree,
+            files=files,
+        )
         vault = credential_vault(settings, engine)
         identity = build_identity(settings, engine, sign_in or SignInStandIns())
         read = ReadSide.build(
@@ -377,12 +324,12 @@ class Container:
             retrieval=read.retrieval,
             vault=vault,
             access=identity.access,
-            remote=remote,
-            gateway=gateway,
-            tree=tree,
+            remote=git.remote,
+            gateway=git.gateway,
+            tree=git.tree,
             chunker=chunker,
-            renames=renames,
-            files=files,
+            renames=git.renames,
+            files=git.files,
         )
         operations = LibraryOperations.build(
             engine, catalog=read.catalog, retrieval=read.retrieval, ingestion=ingestion
@@ -392,7 +339,7 @@ class Container:
             engine=engine,
             access=identity.access,
             resolve_host=resolve_host or resolve_addresses,
-            work_owner=work_owner,
+            work_owner=git.work_owner,
             sign_in_client=identity.client,
             index_backends=read.index_backends,
             release_check=release_check(settings, engine),
