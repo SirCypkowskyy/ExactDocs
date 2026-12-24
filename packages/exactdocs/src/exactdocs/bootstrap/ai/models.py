@@ -54,7 +54,7 @@ from exactdocs_kernel import OutboundNetwork, SealedTextUnreadableError
 logger = logging.getLogger(__name__)
 
 
-def _installed(module: str) -> bool:
+def installed(module: str) -> bool:
     """Tell whether a module could be imported, without importing it.
 
     Args:
@@ -69,7 +69,7 @@ def _installed(module: str) -> bool:
         return False
 
 
-def _needs(profile: ProviderProfile) -> list[tuple[str, str]]:
+def required_modules(profile: ProviderProfile) -> list[tuple[str, str]]:
     """List the modules a profile's calls import, each with what to install for it.
 
     Args:
@@ -100,8 +100,8 @@ def _needs(profile: ProviderProfile) -> list[tuple[str, str]]:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PydanticAiModels:
-    """Implements ``retrieval.ports.driven.ModelFactory`` with pydantic-ai (lazily) and httpx2."""
+class ProviderEndpoints:
+    """The endpoint of each profile called so far, and the SDK side that builds them."""
 
     keys: Mapping[str, str] = field(default_factory=dict, repr=False)
     """The keys of profiles configured with ``api_key`` in the environment, by profile name."""
@@ -128,7 +128,9 @@ class PydanticAiModels:
         """
         if profile.kind is ProviderKind.LOCAL:
             return "a local profile runs in this process (LocalModels), not through an SDK"
-        return next((why for module, why in _needs(profile) if not _installed(module)), None)
+        return next(
+            (why for module, why in required_modules(profile) if not installed(module)), None
+        )
 
     async def warm(self) -> None:
         """Load the SDK side in a worker thread, so no request waits for it on the event loop.
@@ -138,7 +140,7 @@ class PydanticAiModels:
         installed extra) never stops the start: it is logged as a warning with the error's class
         only, and each later call to a model fails and falls back as usual.
         """
-        if AI_SDK_MODULE in sys.modules or not _installed("pydantic_ai"):
+        if AI_SDK_MODULE in sys.modules or not installed("pydantic_ai"):
             return
         started = time.perf_counter()
         load = asyncio.ensure_future(asyncio.to_thread(importlib.import_module, AI_SDK_MODULE))
@@ -256,6 +258,11 @@ class PydanticAiModels:
             if endpoint is not None:
                 await endpoint.client.aclose()
         self._locks.pop(name, None)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PydanticAiModels(ProviderEndpoints):
+    """Implements ``retrieval.ports.driven.ModelFactory`` with pydantic-ai (lazily) and httpx2."""
 
     async def chat_model(
         self, profile: ProviderProfile, model: str, *, thinking: ThinkingLevel | None = None
