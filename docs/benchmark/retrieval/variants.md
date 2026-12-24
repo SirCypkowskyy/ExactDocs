@@ -13,6 +13,9 @@
       219 ms (p50) and 303 ms (p95). On the 313 answerable questions the held-out part has now it
       puts the answer first for 87.9% (+10.2 over the BM25 shipped now, p < 0.001) and in the
       first five for 97.1% (+3.2, p < 0.001) ([below](#through-tei-on-a-gpu-744)).
+    - An open System One decision model, `nimble` in Ollama on the same GPU, ranks as well as that:
+      88.5% (+10.9, p < 0.001) and 96.5% (+2.6, p 0.012). It takes 7.2 s per search (p50).
+      TypeSafe's Jev is not measured ([below](#an-open-decision-model-in-ollama-1101)).
     - The cross-encoder ExactDocs offers today (`ms-marco-MiniLM-L-6-v2`) gains 6.8 points at
       rank 1, not significant here (p 0.076). Over the BM25 shipped since #800 it gains nothing
       ([Retrieval results](index.md#what-it-shows)).
@@ -75,7 +78,8 @@ then grouped by article as `search_docs` groups them.
 | `Alibaba-NLP/gte-reranker-modernbert-base` | 150M | **83.5%** (+13.5, p 0.002) | **97.0%** (+3.8, p 0.031) | **0.894** | **0.836** | 1,342 | 47.4% | 1.7 / 2.2 s |
 | `jina-reranker-v3`, hosted | hosted | **87.2%** (+17.3, p < 0.001) | **97.7%** (+4.5, p 0.016) | **0.919** | **0.852** | 1,157 | **56.4%** | 0.6 s / see below |
 | LLM judge, `claude-haiku-5.5` | hosted | **92.5%** (+22.6, p < 0.001) | **97.7%** (+4.5, p 0.016) | **0.950** | **0.878** | 1,359 | **49.6%** | 2.9 / 3.9 s |
-| System One decision model (#738) | hosted | not measured: needs the owner's key | | | | | | |
+| System One decision model, TypeSafe's Jev (#738) | hosted | not measured: needs a key | | | | | | |
+| System One decision model, `nimble` (#1101) | 9B | measured later, on more questions: [below](#an-open-decision-model-in-ollama-1101) | | | | | | |
 
 Bold: significantly better than no reranking. Latency is the reranking of 32 candidates, one
 question at a time, added to the BM25 search.
@@ -161,6 +165,72 @@ EXACTDOCS_AI__PROVIDERS__TEI__BASE_URL=http://127.0.0.1:8080 \
 just retrieval-bench --offline --configs bm25,bm25+ce --chunkings default --part held-out \
   --local-reranker tei:Alibaba-NLP/gte-reranker-modernbert-base
 ```
+
+### An open decision model in Ollama (#1101)
+
+[A decision model](../../search/reranking.md#decision-model-system-one-api) answers one yes/no
+question per candidate with a probability. The first one measured is `nimble`, an open 9B model by
+Bespoke Labs, as the judge of ExactDocs' own search. **It is not TypeSafe's Jev**, and these numbers
+say nothing about how Jev ranks. The questions and the BM25 are those of #744 above; BM25 gave all
+341 the same rank in both runs.
+
+| Reranker | Candidates | recall@1 | recall@5 | MRR | nDCG@10 | tokens to the answer | within 1,000 tokens | p50 / p95 per search |
+|---|---|---|---|---|---|---|---|---|
+| none (BM25 at `default`) | - | 77.6% | 93.9% | 0.845 | 0.813 | 1,406 | 44.4% | 110 / 356 ms |
+| `nimble`, Q8_0 | 24 | **88.5%** (+10.9, p < 0.001) | **96.5%** (+2.6, p 0.012) | **0.920** | **0.876** | 1,321 | 47.9% (p 0.19) | 7.2 / 9.8 s |
+| `gte-reranker-modernbert-base` (#744) | 32 | **87.9%** (+10.2, p < 0.001) | **97.1%** (+3.2, p < 0.001) | **0.917** | **0.877** | 1,310 | 48.6% (p 0.092) | 219 / 303 ms |
+| `bge-reranker-v2-m3` (#735) | 32 | **82.4%** (+4.8, p 0.048) | 94.9% (+1.0, p 0.42) | **0.881** | **0.841** | 1,719 | 39.9% (p 0.063) | 322 / 453 ms |
+
+Bold: significantly better than no reranking. The times are whole searches. Without a reranker a
+search returns BM25's order whatever the number of candidates, so the first row is the comparison at
+24 and at 32.
+
+| | |
+|---|---|
+| Report | `packages/exactdocs/evals/results/retrieval-system-one-nimble.json` |
+| Recorded | 24 December 2026 |
+| Model | `nimble` (9.0B parameters, Q8_0, Ollama ID `6aa3fde96874`) with `num_ctx` raised to 32,768, in Ollama 0.40.25 on the GPU of an NVIDIA GB10 |
+| Search | ExactDocs on an Apple M1 Pro that did other work, with the GPU reached over a network. The network is in the times, and so is the laptop's load; the two TEI rows ran on the GPU's own machine |
+| Load | one search at a time, all 341 cases, no warm-up pass; another model stayed loaded on the GPU, and its use was not recorded |
+| Settings | `top_n` 24, chosen on the tuning part; `[ai.judge] timeout` 60 s |
+| Cost | $0: no hosted API was called |
+
+- **It ranks as well as `gte-reranker-modernbert-base`.** Against it, `nimble` gains 22 questions at
+  rank 1 and loses 20 (+0.6 points, p 0.76), and in the first five it loses 2 and gains none (p 0.25).
+  Against `bge-reranker-v2-m3` it is better at rank 1 (+6.1, p 0.008).
+- **It is slower on the same GPU**: about 30 times `gte-reranker-modernbert-base` and 20 times
+  `bge-reranker-v2-m3`. The model's server took 7.0 s (p50) of the 7.2 s, so the network and the
+  laptop explain little of it.
+- **One search of 341 kept BM25's order**: Ollama answered `Context size has been exceeded`. No call
+  timed out at 60 s, and none was refused for its size. That search is in the results as it came
+  back.
+- **The default timeout of 10 s would have cut off 13 to 15 searches** (4%). 15 took longer than 10 s
+  as a whole, and in 13 the call alone did. With BM25's order for those 15, `nimble` scores 87.9%,
+  96.2% and an MRR of 0.914, each still significantly above BM25.
+- **24 candidates** gave the best rank 1, MRR and nDCG@10 of the four depths tried on the tuning part
+  (134 answerable questions), and no call failed there. At 32, 12 calls of 160 failed. The four differ
+  by at most 5 questions in recall@5 and 2 at rank 1
+  ([the table](../../search/reranking.md#with-ollama)).
+- **ExactDocs refused these answers until #1101.** Ollama reports the prompt once per question, on
+  average 249,000 input tokens per search here, and the 60,000 tokens one LLM step may use stopped
+  every search tried at 32 candidates after the answer had arrived.
+- **No default changes.** 2.6 points of recall@5 is under the 5-point margin
+  ([Recommended defaults](../defaults.md)).
+
+The full tables are under [Through Ollama, every table](#through-ollama-every-table). The run is:
+
+```bash
+EXACTDOCS_AI__PROVIDERS__OLLAMA__KIND=system-one \
+EXACTDOCS_AI__PROVIDERS__OLLAMA__BASE_URL=http://127.0.0.1:11434 \
+EXACTDOCS_AI__JUDGE__MODEL=ollama:nimble-32k \
+EXACTDOCS_AI__JUDGE__TIMEOUT=60 \
+EXACTDOCS_AI__RERANKER__TOP_N=24 \
+just retrieval-bench --offline --allow-providers --configs bm25,bm25+judge --chunkings default \
+  --part held-out
+```
+
+`nimble-32k` is `nimble` with the larger context, made from a Modelfile
+([With Ollama](../../search/reranking.md#with-ollama)).
 
 ## How little a search can return (#734)
 
@@ -951,4 +1021,38 @@ Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4)
 |---|---|---|---|---|---|---|---|---|---|---|
 | `bm25` | `default` | 3,530 [3,381, 3,685] | 1,406 [1,285, 1,536] | 44.4% [39.0, 49.8] | 72.2% [67.4, 77.3] | 91.4% [88.2, 94.2] | - | - | - | - |
 | `bm25+ce` | `default` | 5,441 [5,241, 5,642] | 1,719 [1,557, 1,887] | 39.9% [34.5, 45.4] | 63.6% [58.1, 68.7] | 87.9% [84.0, 91.4] | `bm25` at `default` | -4.5 [-9.3, +0.3], p 0.063 | **-8.6** [-13.4, -3.8], p < 0.001 | -3.5 [-7.0, +0.0], p 0.058 |
+<!-- /bench -->
+
+## Through Ollama, every table
+
+The run of #1101 above. `bm25+judge` is BM25 at `default` reranked by the decision model `nimble`. Its
+budget reads `hosted` because the benchmark counts every judge as hosted; this one ran on the
+project's own GPU.
+
+<!-- bench:retrieval-system-one -->
+#### Every configuration
+
+| configuration | chunking | budget | status | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | wrong version | unanswerable clean / no answer | answerable empty | p50 ms | p95 ms | tokens/q | USD/1000q | index s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.9% [91.0, 96.5] | 94.9% [92.3, 97.1] | 0.845 [0.810, 0.877] | 0.813 [0.780, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 109.9 | 356.0 | 0 | 0.0000 | - |
+| `bm25+judge` | `default` | hosted | ran | 88.5% [84.7, 92.0] | 96.5% [94.2, 98.4] | 96.5% [94.2, 98.4] | 0.920 [0.893, 0.945] | 0.876 [0.847, 0.902] | 0 | 100.0% / 0.0% | 0.0% | 7207.1 | 9826.4 | 248881 | 0.0000 | - |
+
+In brackets: the 95% interval, a percentile bootstrap over the cases (10,000 resamples, seed 489).
+
+#### Against the shipped search
+
+Each result against its budget's default, on the answerable cases both answered: the difference (recall@k in points, MRR and nDCG@10 as scores), its paired bootstrap interval in brackets, and the p-value of McNemar's test (mid-p) for recall@k or of a sign-flip permutation test for MRR and nDCG@10. **Bold**: significant at 5%.
+
+| configuration | chunking | budget | against | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 |
+|---|---|---|---|---|---|---|---|---|
+| `bm25+judge` | `default` | hosted | `bm25` at `default` | **+10.9** [+6.1, +16.0], p < 0.001 | **+2.6** [+0.6, +4.8], p 0.012 | +1.6 [+0.0, +3.2], p 0.07 | **+0.075** [+0.043, +0.108], p < 0.001 | **+0.064** [+0.039, +0.089], p < 0.001 |
+
+#### Within a token budget
+
+Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4) of the text returned, the results read whole and in order: a case counts when the result that first answers it ends within the budget (#575). Context: the estimated tokens of all the text returned per question (each chunk's content); to the first hit: up to and including the first result that answers. In brackets: the 95% interval. Against: the shipped search, the difference in points and the p-value of McNemar's test (mid-p), **bold** when significant.
+
+| configuration | chunking | context tokens / q | tokens to first hit | within 1,000 | within 2,000 | within 4,000 | against | 1,000 | 2,000 | 4,000 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | 3,530 [3,381, 3,685] | 1,406 [1,285, 1,536] | 44.4% [39.0, 49.8] | 72.2% [67.4, 77.3] | 91.4% [88.2, 94.2] | - | - | - | - |
+| `bm25+judge` | `default` | 3,882 [3,726, 4,036] | 1,321 [1,199, 1,448] | 47.9% [42.5, 53.3] | 76.7% [71.9, 81.2] | 92.7% [89.5, 95.2] | `bm25` at `default` | +3.5 [-1.6, +8.6], p 0.19 | +4.5 [-0.6, +9.6], p 0.082 | +1.3 [-1.3, +3.8], p 0.36 |
 <!-- /bench -->

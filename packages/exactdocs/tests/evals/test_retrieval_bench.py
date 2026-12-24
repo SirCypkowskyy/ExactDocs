@@ -570,6 +570,22 @@ def test_each_result_is_tested_against_its_budgets_default() -> None:
     assert tested["hybrid:big", "default"] is None  # no rows to pair
 
 
+def test_a_result_that_fell_back_is_no_default_but_is_tested_against_bm25() -> None:
+    judged = _result("bm25+judge", Budget.HOSTED, rows=_named(62))
+    results = [
+        _result("bm25", Budget.NONE, rows=_named(60)),
+        judged.model_copy(update={"rerank_fallbacks": 1}),
+    ]
+    picks = recommend(results)
+
+    _, tested = against_defaults(results, picks)
+
+    assert picks[-1].configuration is None
+    assert tested.versus_default is not None
+    assert tested.versus_default.configuration == "bm25"
+    assert tested.versus_default.tests["recall_at_5"].gained == 2
+
+
 def test_the_summary_shows_the_intervals_and_the_paired_tests() -> None:
     results = [
         _result("bm25", Budget.NONE, rows=_named(60)),

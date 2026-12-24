@@ -34,6 +34,20 @@ just retrieval-bench --offline --configs bm25,bm25+ce --chunkings default --part
   --local-reranker tei:Alibaba-NLP/gte-reranker-modernbert-base
 ```
 
+The `+judge` configurations take the judge, its timeout and `top_n` from the environment. The judge
+can be a decision model on a `system-one` profile
+([Decision model](../search/reranking.md#decision-model-system-one-api)), also one you run yourself;
+`--allow-providers` is needed either way:
+
+```bash
+EXACTDOCS_AI__PROVIDERS__OLLAMA__KIND=system-one \
+EXACTDOCS_AI__PROVIDERS__OLLAMA__BASE_URL=http://127.0.0.1:11434 \
+EXACTDOCS_AI__JUDGE__MODEL=ollama:nimble-32k EXACTDOCS_AI__JUDGE__TIMEOUT=60 \
+EXACTDOCS_AI__RERANKER__TOP_N=24 \
+just retrieval-bench --offline --allow-providers --configs bm25,bm25+judge --chunkings default \
+  --part held-out
+```
+
 `--part tuning` or `--part held-out` asks only that part of the golden set
 ([The split](golden-set.md#the-split)): choose settings on the first, publish from the second.
 
@@ -74,7 +88,7 @@ and appends it to `$GITHUB_STEP_SUMMARY`. It exits with 1 when a configuration:
 | `bm25+ce` | local | the local cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2`, timeout 30 s) |
 | `hybrid:<model>`<br/>`hybrid:<model>+ce` | local | a local embedding model[^local-models], and the cross-encoder |
 | `hybrid:hosted`<br/>`hybrid:hosted+ce` | hosted | the embedding model `EXACTDOCS_AI__EMBEDDING__MODEL` names (and the local cross-encoder) |
-| `<base>+judge` for each base above | hosted | the LLM judge, `EXACTDOCS_AI__JUDGE__MODEL` (else the `llm` role) |
+| `<base>+judge` for each base above | hosted | the LLM judge or decision model, `EXACTDOCS_AI__JUDGE__MODEL` (else the `llm` role) |
 | `hyde:hosted` | hosted | the hosted embedding model and `EXACTDOCS_AI__LLM__MODEL` |
 | `agentic:hosted` | hosted | `EXACTDOCS_AI__LLM__MODEL` |
 

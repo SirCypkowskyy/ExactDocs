@@ -44,12 +44,14 @@
       `wrong_version_cases`, `left_version_cases`;
     - `rows`: every case's outcome by case name (its kind, project, rank, nDCG, section ranks,
       wrong version, empty, search time, tokens and USD, and since #575 `context_tokens`,
-      `tokens_to_hit` and, scored from text, `cut_hits`), from which the metrics, intervals and
-      tests can be recomputed;
+      `tokens_to_hit` and, scored from text, `cut_hits`; since #1101 `fallback_reason`, why a
+      search was not reranked or was answered by a cheaper mode), from which the metrics,
+      intervals and tests can be recomputed;
     - `rows_from`: set when the rows come from a later run than the metrics;
     - `recorded_by`: set when a later run replaced the whole result (#575): that run's ExactDocs
       commit, platform, CPU count and date;
-    - `versus_default`: the paired tests against its budget's default.
+    - `versus_default`: the paired tests against its budget's default, or against the model-free
+      default when no result of the budget ran without a reranker fallback (#1101).
 
 The recorded run is `packages/exactdocs/evals/results/retrieval.json` and `retrieval.md`.
 `schema_version` changes when a field is renamed or removed. #489 only added fields, so it is

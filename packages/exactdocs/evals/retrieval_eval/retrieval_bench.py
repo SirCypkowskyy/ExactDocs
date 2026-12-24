@@ -481,8 +481,8 @@ class ConfigResult(_Model):
     changed, and only some configurations were run again): that run's ``exactdocs_commit``,
     ``platform``, ``cpus`` and ``date``. None: the report's own run."""
     versus_default: Versus | None = None
-    """Paired tests against its budget's default; None for the default itself, for a budget
-    with no default, and when either has no rows."""
+    """Paired tests against its budget's default, or the model-free one when its budget has none;
+    None for the default itself, without any default, and when either has no rows."""
 
     def with_breakdowns(self, rows: Sequence[Row]) -> Self:
         """Add the metrics overall, by question kind and by project.
@@ -739,6 +739,9 @@ def against_defaults(
 ) -> list[ConfigResult]:
     """Test every result against its budget's default, on the cases both answered.
 
+    A budget has no default when each of its results fell back at least once (``recommend``);
+    they are tested against the model-free default then (#1101).
+
     Args:
         results: Every result of the run.
         picks: The default of each budget (``recommend``).
@@ -751,7 +754,7 @@ def against_defaults(
     defaults = {p.budget: by_name.get((p.configuration or "", p.chunking or "")) for p in picks}
     tested = []
     for r in results:
-        default = defaults.get(r.budget)
+        default = defaults.get(r.budget) or defaults.get(Budget.NONE)
         same = default is not None and (default.configuration, default.chunking) == (
             r.configuration,
             r.chunking,

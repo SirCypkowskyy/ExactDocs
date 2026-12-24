@@ -8,7 +8,9 @@
       reranking off ([Which cross-encoder](#which-cross-encoder)).
     - An LLM judge can rerank instead, where it is chosen with `rerank_with = "judge"`.
     - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
-      instead of an LLM.
+      instead of an LLM. An open one, `nimble`, ranks as well as `gte-reranker-modernbert-base` but
+      takes 7.2 s per search on the same GPU ([measured](#what-is-known-about-its-ranking)). Jev is
+      not measured.
     - A reranker or judge that fails never fails a search: the order stays, and the result says why.
     - A measured reranker also says when even its best match is weak ([Weak matches](weak-matches.md)).
     - Only the query and the chunk text are sent, never a library, version or user.
@@ -287,9 +289,36 @@ version or user is sent. The candidates are the same as an LLM judge's: the best
 fit one call, at most 64 and about 18,500 estimated input tokens, and the ones beyond keep the
 mode's order. For prose and code that is within Jev's limits (32,000 tokens for the state and one
 question, 64,000 for a request); text that takes far more tokens than estimated can still be
-refused, and the search then keeps its order. Ollama takes at most 64 questions and a 64 KiB
-request, and the smallest basal model reads 8,192 tokens: with those, lower `[ai.reranker] top_n`
-(or the library's) until a call fits.
+refused, and the search then keeps its order. The smallest basal model reads 8,192 tokens: with it,
+lower `[ai.reranker] top_n` (or the library's) until a call fits.
+
+### With Ollama
+
+Measured with `nimble` (9B, Q8_0) in Ollama 0.40.25 on an NVIDIA GB10 (#1101), on the 160 questions
+of the golden set's tuning part:
+
+| `top_n` | recall@1 | recall@5 | MRR | search p50 / p95 / slowest | searches over 10 s | failed calls |
+|---|---|---|---|---|---|---|
+| no reranking | 73.9% | 94.8% | 0.831 | 0.1 / 0.3 / 0.4 s | 0 | - |
+| 8 | 86.6% | 94.8% | 0.904 | 1.4 / 2.0 / 2.3 s | 0 | 0 |
+| 16 | 85.8% | 96.3% | 0.906 | 2.6 / 3.4 / 3.9 s | 0 | 0 |
+| 24 | 87.3% | 97.8% | 0.922 | 7.3 / 9.7 / 15.3 s | 7 | 0 |
+| 32 (the default) | 86.6% | 98.5% | 0.921 | 9.9 / 13.5 / 16.2 s | 79 | 12 |
+
+- **Set `top_n = 16`** to stay within the judge's default timeout of 10 s. On a GPU like this one,
+  `top_n = 24` needs `[ai.judge] timeout = 20`. The default of 32 is too many: half of the searches
+  took longer than 10 s, and with the timeout raised to 60 s, 12 calls still failed.
+- **Raise the context to 32,768 tokens.** `nimble` loaded with 8,194 here, and 16 candidates take up
+  to 10,800 tokens. A Modelfile with `FROM nimble` and `PARAMETER num_ctx 32768` makes a model that
+  has it.
+- **The context runs out before the prompt fills it.** Ollama shares it between the 16 questions it
+  answers at once. The 12 calls that failed at 32 candidates got HTTP 500, `Context size has been
+  exceeded`, with prompts of about 14,000 to 19,000 tokens. On the held-out part one call in 341
+  failed the same way at 24.
+- **Ollama refuses a request over 64 KiB** (HTTP 413) or with more than 64 questions. No search in
+  these runs reached either limit, but 32 candidates cut at the full 2,000 characters would.
+- **It reports the prompt once per question**: 249,000 input tokens per search at 24 candidates,
+  110,000 at 16. A token budget counts them all.
 
 ### When it fails
 
@@ -306,13 +335,29 @@ and `llm_budget_reached` skips it. The tokens recorded are the ones the API repo
 (`usage.input_tokens`). TypeSafe bills input tokens only; Jev 1.13 and 1.14 are listed at $0.042
 per million, which is the price the bundled list gives a `system-one` profile's Jev model. Any
 other decision model is unpriced: with a US dollar budget, give it a price under `[ai.prices]`
-(0 for one you run yourself).
+(0 for one you run yourself). A step's limit of 60,000 tokens does not apply to a decision model,
+because Ollama's count passes it on almost every search with 16 candidates or more ([With Ollama](#with-ollama)).
 
 ### What is known about its ranking
 
-Nothing has been measured on ExactDocs' golden set yet: the adapter is tested against a stand-in
-of the API, and the comparison with the cross-encoders and an LLM judge is still open (#735).
-Published results disagree:
+One open model is measured, `nimble` (9B, Bespoke Labs), in Ollama on an NVIDIA GB10 (#1101).
+**This says nothing about how TypeSafe's Jev ranks**: Jev is another model, and no run has called
+it. ExactDocs' own search on the golden set's held-out part (313 answerable questions), over BM25 at
+`default`:
+
+| Reranker | Candidates | recall@1 | recall@5 | MRR | search p50 / p95 |
+|---|---|---|---|---|---|
+| none | - | 77.6% | 93.9% | 0.845 | 0.11 / 0.36 s |
+| `nimble` | 24 | 88.5% (+10.9, p < 0.001) | 96.5% (+2.6, p 0.012) | 0.920 (p < 0.001) | 7.2 / 9.8 s |
+| `gte-reranker-modernbert-base`, through TEI | 32 | 87.9% (+10.2, p < 0.001) | 97.1% (+3.2, p < 0.001) | 0.917 (p < 0.001) | 0.22 / 0.30 s |
+
+The two rerankers do not differ significantly on any of these (rank 1: +0.6 for `nimble`, p 0.76;
+first five: -0.6, p 0.25), so on a GPU of your own prefer `gte-reranker-modernbert-base`, which is
+about 30 times faster. The search with `nimble` ran on a laptop that reached the GPU over a network,
+so its times include that network; the TEI row ran on the GPU's machine.
+[How it ran](../benchmark/retrieval/variants.md#an-open-decision-model-in-ollama-1101) has the setup.
+
+Published results disagree about Jev and decision models in general:
 
 - [Ebrahimi et al., arXiv 2611.37664](https://arxiv.org/abs/2611.37664) reproduce pointwise
   binary, pointwise graded and list-based reranking with Jev on 14 datasets (TREC DL, BEIR,
