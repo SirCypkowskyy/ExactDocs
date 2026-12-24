@@ -9,6 +9,7 @@ from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+from app_lifespan import without_lifespan
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.mcp import build_mcp
@@ -35,13 +36,13 @@ def container() -> Container:
 async def client(
     container: Container, demo_catalog: dict[str, str]
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(container)
-    transport = httpx.ASGITransport(app=app)
     # ASGITransport does not run the app's lifespan, which is what migrates the database.
     async with (
-        container.running(),
+        without_lifespan(container) as app,
         httpx.AsyncClient(
-            transport=transport, base_url="http://localhost", cookies=demo_catalog
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://localhost",
+            cookies=demo_catalog,
         ) as client,
     ):
         yield client
