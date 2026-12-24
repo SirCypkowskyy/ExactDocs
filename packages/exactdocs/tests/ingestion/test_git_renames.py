@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven import git_cli
-from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit, _parse_renames
+from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit, _adapter
+from exactdocs.ingestion.adapters.driven.git_cli._answers import parse_renames
+from exactdocs.ingestion.adapters.driven.git_cli._disk import make_folder
 from exactdocs.ingestion.constants import MAX_RENAMES
 from exactdocs.ingestion.errors import (
     CommitUnavailableError,
@@ -62,19 +63,18 @@ async def test_nothing_but_trees_and_the_few_candidate_blobs_are_fetched(
 ) -> None:
     folders: list[Path] = []
     objects: list[str] = []
-    make, parse = git_cli._make_folder, git_cli._parse_renames  # ruff: ignore[private-member-access]
 
     def made(root: Path | None) -> str:
-        folders.append(Path(make(root)))
+        folders.append(Path(make_folder(root)))
         return str(folders[-1])
 
     def peek(output: bytes) -> list[GitRename]:  # runs before the folder is removed
         listing = git("cat-file", "--batch-all-objects", "--batch-check", cwd=folders[0])
         objects.extend(listing.split("\n"))
-        return parse(output)
+        return parse_renames(output)
 
-    monkeypatch.setattr(git_cli, "_make_folder", made)
-    monkeypatch.setattr(git_cli, "_parse_renames", peek)
+    monkeypatch.setattr(_adapter, "make_folder", made)
+    monkeypatch.setattr(_adapter, "parse_renames", peek)
 
     await gateway.renames(
         repository(docs_repo.file_url), sha(docs_repo, "v1.3.0"), sha(docs_repo, "v1.4.0")
@@ -194,16 +194,16 @@ async def test_thousands_of_exact_renames_with_long_paths_come_back_whole(
 def test_more_renames_than_the_cap_are_cut_not_refused() -> None:
     lines = b"".join(b"R100\0o%d.md\0n%d.md\0" % (i, i) for i in range(MAX_RENAMES + 5))
 
-    assert len(_parse_renames(lines)) == MAX_RENAMES
+    assert len(parse_renames(lines)) == MAX_RENAMES
 
 
 def test_the_name_status_output_is_parsed_whatever_the_file_names_hold() -> None:
     output = b"R100\0a b.md\0dir/n\xc3\xa4me.md\0R084\0x.mdx\0y.mdx\0R050\0q\nr.md\0s.md\0"
 
-    assert _parse_renames(output) == [
+    assert parse_renames(output) == [
         GitRename(old_path="a b.md", new_path="dir/näme.md", similarity=100),
         GitRename(old_path="x.mdx", new_path="y.mdx", similarity=84),
         GitRename(old_path="q\nr.md", new_path="s.md", similarity=50),
     ]
-    assert _parse_renames(b"") == []
-    assert _parse_renames(b"M\0a.md\0") == []  # not a rename record: skipped, never raised
+    assert parse_renames(b"") == []
+    assert parse_renames(b"M\0a.md\0") == []  # not a rename record: skipped, never raised

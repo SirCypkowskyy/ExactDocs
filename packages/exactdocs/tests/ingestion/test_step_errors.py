@@ -168,7 +168,7 @@ def test_every_domain_s_errors_are_checked() -> None:
         "exactdocs.catalog.errors._libraries.LibraryNotFoundError",
         "exactdocs.identity.errors._accounts.InvalidTokenError",
         "exactdocs.ingestion.errors._limits.RepositoryTooLargeError",
-        "exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError",  # an adapter's own
+        "exactdocs.ingestion.adapters.driven.git_cli._too_big.OutputTooBigError",  # an adapter's
         "exactdocs.retrieval.errors._ai.EmbeddingFailedError",
         "exactdocs.usage.errors.InvalidRetentionError",
     } <= names

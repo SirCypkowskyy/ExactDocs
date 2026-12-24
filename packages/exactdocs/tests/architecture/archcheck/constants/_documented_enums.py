@@ -97,7 +97,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "identity/use_cases/_libraries/_sharing:Sharing.log_page.sort": (
         "`field` and `-field` are the two spellings of any column"
     ),
-    "ingestion/adapters/driven/git_cli:_anchored.return": (
+    "ingestion/adapters/driven/git_cli/_folder/_sparse:_anchored.return": (
         "sparse-checkout lines; `None` and `[]` are not text values"
     ),
     "ingestion/adapters/driving/mcp:_repository.return": (

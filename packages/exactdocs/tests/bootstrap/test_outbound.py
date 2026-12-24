@@ -35,7 +35,8 @@ from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.network.outbound import publish, resolve
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.ingestion.adapters.driven.git_cli import GitCli, _environment
+from exactdocs.ingestion.adapters.driven.git_cli import GitCli
+from exactdocs.ingestion.adapters.driven.git_cli._process._environment import git_environment
 from exactdocs.ingestion.errors import RepositoryUnreachableError
 from exactdocs.ingestion.models import RepositoryUrl
 from exactdocs.retrieval.kinds import ModelRole
@@ -179,7 +180,7 @@ def test_git_is_given_the_resolution_not_this_processs_environment(
         ca_bundle=str(company.bundle),
     )
 
-    environment = _environment(str(tmp_path), None, network)
+    environment = git_environment(str(tmp_path), None, network)
 
     assert environment["https_proxy"] == environment["HTTPS_PROXY"] == "http://corp:8080"
     no_proxy = environment["no_proxy"].split(",")
@@ -190,7 +191,7 @@ def test_git_is_given_the_resolution_not_this_processs_environment(
 
 
 def test_without_a_proxy_git_gets_no_proxy_variable(tmp_path: Path) -> None:
-    environment = _environment(str(tmp_path), None, OutboundNetwork())
+    environment = git_environment(str(tmp_path), None, OutboundNetwork())
 
     assert not {"http_proxy", "https_proxy", "all_proxy", "no_proxy"} & {
         name.lower() for name in environment

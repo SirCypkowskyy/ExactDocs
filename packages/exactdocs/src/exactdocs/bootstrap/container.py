@@ -13,7 +13,7 @@ import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._wire.ai_startup import LocalRoles, warm_ai
-from exactdocs.bootstrap._wire.git import locate_git
+from exactdocs.bootstrap._wire.git import SystemGit, locate_git
 from exactdocs.bootstrap._wire.identity import build_identity, build_usage
 from exactdocs.bootstrap._wire.ingestion import build_ingestion, check_shared_key, credential_vault
 from exactdocs.bootstrap._wire.read_side import ReadSide
@@ -53,7 +53,7 @@ from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
 from exactdocs.ingestion import IngestionModule
-from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit, sweep_stale_fetches
+from exactdocs.ingestion.adapters.driven.git_cli import sweep_stale_fetches
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.adapters.driving.mcp import ResolveHost, resolve_addresses
 from exactdocs.ingestion.dtos import QueueEmbeddingCommand
@@ -84,7 +84,7 @@ def _log_late_failure(task: asyncio.Task[None]) -> None:
         logger.warning("the nightly upkeep left behind failed", exc_info=error)
 
 
-def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[GitCli | MissingGit, Path | None]:
+def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[SystemGit, Path | None]:
     """Return the system ``git`` (or ``MissingGit``, logged) and this process's work folder.
 
     On SQLite fetches work in ``<data dir>/work``; on PostgreSQL, where processes may share the
