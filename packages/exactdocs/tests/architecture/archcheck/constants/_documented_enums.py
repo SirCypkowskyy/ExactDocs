@@ -114,7 +114,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "retrieval/adapters/driven/ai_answerer_sdk:article_outline.path": (
         "an article path; the quoted names are the tools that give it"
     ),
-    "retrieval/adapters/driving/mcp:register_tools.read_chunk_tool.chunk_id": (
+    "retrieval/adapters/driving/mcp/_reading:register_reading_tools.read_chunk_tool.chunk_id": (
         "any chunk ID; the quoted names are the fields that carry one"
     ),
     "retrieval/dtos/_reads:ReadChunkQuery.chunk_id": (

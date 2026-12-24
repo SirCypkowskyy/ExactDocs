@@ -247,7 +247,7 @@ Ask which side starts the call.
 
 - **Driving** adapters start it. A request, a tool call, a CLI command or a queued job arrives
   from outside, and the adapter turns it into a call on a driving port. Example:
-  `retrieval/adapters/driving/mcp.py` registers the `search_docs` tool and calls the
+  `retrieval/adapters/driving/mcp/` registers the `search_docs` tool and calls the
   `SearchDocsText` port.
 - **Driven** adapters are called by the domain. A use case needs to store, fetch or compute
   something outside itself, so it calls a driven port, and an adapter implements that port on a
