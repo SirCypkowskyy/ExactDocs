@@ -1,5 +1,5 @@
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	5
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	11
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	10
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
@@ -186,38 +186,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class-helper	words_vector	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	extra-class	QdrantHybridVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	module-size	lines	565
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_any_of	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_distance	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_escape	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_filter	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_get	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_indexed_text	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_items	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_missing_index	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_no_check	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_password	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_reason	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_rows	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_schema	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_short	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_switch	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_tag_fields	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_text	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_text_fields	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_timed_out	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_timeout	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_tls_files	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_url	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_vector_bytes	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_words	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	search_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisHybridVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisSearchBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	_Settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	module-size	lines	952
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors/_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.chunk_ids	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors/_queries.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.vector_table	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors/_spaces.py	adapter-peer	exactdocs.retrieval.adapters.driven.vector_tables.iso	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py
