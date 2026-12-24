@@ -109,7 +109,7 @@ type Document = dict[str, Any]
 type Connect = Callable[[], AsyncMongoClient[Document]]
 
 
-def _text_fields(entry: IndexEntry) -> Document:
+def text_fields(entry: IndexEntry) -> Document:
     """Return an entry's three text fields: its heading, the headings above, its text.
 
     Args:
@@ -126,7 +126,7 @@ def _text_fields(entry: IndexEntry) -> Document:
     }
 
 
-def _document(entry: IndexEntry, write_id: str) -> Document:
+def entry_document(entry: IndexEntry, write_id: str) -> Document:
     """Return the document of an entry, without its words or vector.
 
     Args:
@@ -148,7 +148,7 @@ def _document(entry: IndexEntry, write_id: str) -> Document:
     }
 
 
-def _vector(values: Sequence[float]) -> Binary:
+def float32_vector(values: Sequence[float]) -> Binary:
     """Pack a vector as BSON float32 (a quarter of an array of doubles' size).
 
     Args:
@@ -160,7 +160,7 @@ def _vector(values: Sequence[float]) -> Binary:
     return Binary.from_vector(list(as_float32(values)), BinaryVectorDtype.FLOAT32)
 
 
-def _search_definition() -> Document:
+def search_definition() -> Document:
     """Return the Atlas Search index definition: the words, and the filter fields as tokens.
 
     Returns:
@@ -178,7 +178,7 @@ def _search_definition() -> Document:
     return {"mappings": {"dynamic": False, "fields": fields}}
 
 
-def _vector_definition(dimensions: int) -> Document:
+def vector_definition(dimensions: int) -> Document:
     """Return the Atlas Vector Search index definition of a space.
 
     Args:
@@ -196,7 +196,7 @@ def _vector_definition(dimensions: int) -> Document:
     }
 
 
-def _dimensions(index: Document) -> int | None:
+def index_dimensions(index: Document) -> int | None:
     """Read the dimensions of an existing vector index.
 
     Args:
@@ -230,7 +230,9 @@ def _search_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> list
     return clauses
 
 
-def _words(manifest_ids: Collection[str], terms: Sequence[str], tag_filter: TagFilter) -> Document:
+def any_word(
+    manifest_ids: Collection[str], terms: Sequence[str], tag_filter: TagFilter
+) -> Document:
     """Return the ``compound`` operator matching any term, in these versions only.
 
     Each term is analysed as the fields were (whitespace only): it is never parsed as syntax.
@@ -258,7 +260,7 @@ def _words(manifest_ids: Collection[str], terms: Sequence[str], tag_filter: TagF
     }
 
 
-def _vector_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> Document:
+def vector_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> Document:
     """Return the ``$vectorSearch`` pre-filter: these versions, and the tags.
 
     Args:
@@ -276,7 +278,7 @@ def _vector_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> Docu
     return clauses[0] if len(clauses) == 1 else {"$and": clauses}
 
 
-def _hit(row: Document, score: str = "score") -> BackendHit:
+def row_hit(row: Document, score: str = "score") -> BackendHit:
     """Make a hit of an aggregation's row.
 
     Args:
@@ -293,7 +295,7 @@ def _hit(row: Document, score: str = "score") -> BackendHit:
     )
 
 
-def _ranked(hits: Sequence[BackendHit], limit: int) -> list[BackendHit]:
+def ranked_hits(hits: Sequence[BackendHit], limit: int) -> list[BackendHit]:
     """Order hits best first, ties by chunk ID then manifest ID, and cut at the limit.
 
     Args:
@@ -322,7 +324,7 @@ def _short(error: BaseException, hidden: Collection[str]) -> str:
     return text[:200]
 
 
-def _reason(error: BaseException, hidden: Collection[str]) -> str:
+def failure_reason(error: BaseException, hidden: Collection[str]) -> str:
     """Say briefly why MongoDB did not answer, never with a credential.
 
     Args:
@@ -346,7 +348,7 @@ def _reason(error: BaseException, hidden: Collection[str]) -> str:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class _MongoIndex:
+class MongoIndex:
     """What both backends share: the client, the collections, the index waits."""
 
     connect: Connect
@@ -374,7 +376,9 @@ class _MongoIndex:
         try:
             self._client = self.connect()
         except PyMongoError as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error, self.hidden)) from error
+            raise IndexBackendUnavailableError(
+                self.name, failure_reason(error, self.hidden)
+            ) from error
         await self._call(self._client.admin.command("ping"))
 
     async def close(self) -> None:
@@ -409,7 +413,9 @@ class _MongoIndex:
         try:
             return await call
         except PyMongoError as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error, self.hidden)) from error
+            raise IndexBackendUnavailableError(
+                self.name, failure_reason(error, self.hidden)
+            ) from error
 
     async def _aggregate(self, collection: str, pipeline: list[Document]) -> list[Document]:
         """Run an aggregation and read every row.
@@ -465,11 +471,11 @@ class _MongoIndex:
                 await target.create_search_indexes(models)
             except OperationFailure as error:
                 if error.code != MONGODB_INDEX_EXISTS:  # another write made it first
-                    reason = _reason(error, self.hidden)
+                    reason = failure_reason(error, self.hidden)
                     raise IndexBackendUnavailableError(self.name, reason) from error
             except PyMongoError as error:
                 raise IndexBackendUnavailableError(
-                    self.name, _reason(error, self.hidden)
+                    self.name, failure_reason(error, self.hidden)
                 ) from error
         elif all(existing[n].get("queryable") for n in wanted):
             return
@@ -506,7 +512,9 @@ class _MongoIndex:
         except CollectionInvalid:
             pass  # already there
         except PyMongoError as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error, self.hidden)) from error
+            raise IndexBackendUnavailableError(
+                self.name, failure_reason(error, self.hidden)
+            ) from error
         target = self._db[collection]
         await self._call(target.create_index([("manifest_id", 1), ("chunk_id", 1)]))
         await self._call(target.create_index([("library", 1), ("manifest_id", 1)]))
@@ -630,17 +638,17 @@ class _MongoIndex:
         if not manifest_ids or not terms or limit < 1:
             return []
         order = {"score": {"$meta": "searchScore", "order": -1}, "chunk_id": 1, "manifest_id": 1}
-        stage = {"index": MONGODB_SEARCH_INDEX, "sort": order} | _words(
+        stage = {"index": MONGODB_SEARCH_INDEX, "sort": order} | any_word(
             manifest_ids, terms, tag_filter
         )
         shown = {"_id": 0, "manifest_id": 1, "chunk_id": 1, "score": {"$meta": "searchScore"}}
         rows = await self._aggregate(
             collection, [{"$search": stage}, {"$limit": limit}, {"$project": shown}]
         )
-        return [_hit(r) for r in rows]
+        return [row_hit(r) for r in rows]
 
 
-def _no_check(name: str, index: Document) -> None:
+def accept_index(name: str, index: Document) -> None:
     """Accept any existing full-text index.
 
     Args:
@@ -651,7 +659,7 @@ def _no_check(name: str, index: Document) -> None:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class MongoSearchBackend(_MongoIndex):
+class MongoSearchBackend(MongoIndex):
     """Implements ``ports.driven.SearchBackend`` over Atlas Search: BM25 on weighted fields."""
 
     async def put(self, manifest: IndexedManifest, entries: Sequence[IndexEntry]) -> None:
@@ -664,11 +672,12 @@ class MongoSearchBackend(_MongoIndex):
         del manifest  # every entry names its manifest
         if not entries:
             return
-        wanted = {MONGODB_SEARCH_INDEX: ("search", _search_definition())}
-        await self._ensure(self.collection, wanted, _no_check)
+        wanted = {MONGODB_SEARCH_INDEX: ("search", search_definition())}
+        await self._ensure(self.collection, wanted, accept_index)
         write_id = secrets.token_hex(8)
         documents = {
-            (e.manifest_id, e.chunk_id): _document(e, write_id) | _text_fields(e) for e in entries
+            (e.manifest_id, e.chunk_id): entry_document(e, write_id) | text_fields(e)
+            for e in entries
         }
         await self._write(self.collection, list(documents.values()))
         marked = {"equals": {"path": "write_id", "value": write_id}}
@@ -747,14 +756,14 @@ class MongoSearchBackend(_MongoIndex):
         """
         if not manifest_ids or not query.terms:
             return {}
-        stage = {"index": MONGODB_SEARCH_INDEX} | _words(manifest_ids, query.terms, tag_filter)
+        stage = {"index": MONGODB_SEARCH_INDEX} | any_word(manifest_ids, query.terms, tag_filter)
         group = {"_id": "$manifest_id", "n": {"$sum": 1}}
         rows = await self._aggregate(self.collection, [{"$search": stage}, {"$group": group}])
         return {str(r["_id"]): n for r in rows if (n := int(r["n"]))}
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its client
-class MongoVectorBackend(_MongoIndex):
+class MongoVectorBackend(MongoIndex):
     """Implements ``ports.driven.VectorBackend`` over Atlas Vector Search, by space."""
 
     exact: bool = False
@@ -787,9 +796,9 @@ class MongoVectorBackend(_MongoIndex):
         Returns:
             Each index's type and definition, by name.
         """
-        wanted = {MONGODB_VECTOR_INDEX: ("vectorSearch", _vector_definition(dimensions))}
+        wanted = {MONGODB_VECTOR_INDEX: ("vectorSearch", vector_definition(dimensions))}
         if self.words:
-            wanted[MONGODB_SEARCH_INDEX] = ("search", _search_definition())
+            wanted[MONGODB_SEARCH_INDEX] = ("search", search_definition())
         return wanted
 
     async def put(
@@ -829,7 +838,7 @@ class MongoVectorBackend(_MongoIndex):
             Raises:
                 IndexBackendUnavailableError: Its dimensions are not the space's.
             """
-            found = _dimensions(index) if name == MONGODB_VECTOR_INDEX else dimensions
+            found = index_dimensions(index) if name == MONGODB_VECTOR_INDEX else dimensions
             if found != dimensions:
                 message = (
                     f"the collection {collection!r} has a vector index of {found} dimensions, not"
@@ -842,10 +851,8 @@ class MongoVectorBackend(_MongoIndex):
         write_id = secrets.token_hex(8)
         documents: dict[tuple[str, str], Document] = {}
         for e in with_vectors:
-            document = _document(e, write_id) | {"vector": _vector(e.vector or ())}
-            documents[e.manifest_id, e.chunk_id] = document | (
-                _text_fields(e) if self.words else {}
-            )
+            document = entry_document(e, write_id) | {"vector": float32_vector(e.vector or ())}
+            documents[e.manifest_id, e.chunk_id] = document | (text_fields(e) if self.words else {})
         await self._write(collection, list(documents.values()))
         marked = {"write_id": {"$eq": write_id}}
         probe = next(iter(documents.values()))["vector"]
@@ -937,7 +944,7 @@ class MongoVectorBackend(_MongoIndex):
         if not manifest_ids or limit < 1:
             return []
         wanted = min(limit + MONGODB_TIE_MARGIN, MONGODB_MAX_CANDIDATES)
-        stage = self._vector_stage(query, _vector_filter(manifest_ids, tag_filter), wanted)
+        stage = self._vector_stage(query, vector_filter(manifest_ids, tag_filter), wanted)
         shown = {"_id": 0, "manifest_id": 1, "chunk_id": 1, "score": {"$meta": "vectorSearchScore"}}
         rows = await self._aggregate(
             self._collection(space.id), [{"$vectorSearch": stage}, {"$project": shown}]
@@ -968,7 +975,7 @@ class MongoVectorBackend(_MongoIndex):
         Returns:
             The stage's body.
         """
-        vector = query if isinstance(query, Binary) else _vector(query)
+        vector = query if isinstance(query, Binary) else float32_vector(query)
         stage: Document = {
             "index": MONGODB_VECTOR_INDEX,
             "path": "vector",
@@ -1012,11 +1019,11 @@ class MongoVectorBackend(_MongoIndex):
         dimensions = self._spaces_dimensions.get(collection)
         if dimensions is None:
             found = (await self._indexes(self._db[collection])).get(MONGODB_VECTOR_INDEX)
-            dimensions = _dimensions(found) if found is not None else None
+            dimensions = index_dimensions(found) if found is not None else None
         if not dimensions:
             return  # no vector index: nothing to wait for
         self._spaces_dimensions[collection] = dimensions
-        probe = _vector([1.0] + [0.0] * (dimensions - 1))
+        probe = float32_vector([1.0] + [0.0] * (dimensions - 1))
         if "chunk_id" in where:  # some chunks of one version
             text: Document = {
                 "compound": {
@@ -1084,13 +1091,15 @@ class MongoHybridVectorBackend(MongoVectorBackend):
             await cursor.to_list()
         except OperationFailure as error:
             if error.code in {MONGODB_UNAUTHORIZED, MONGODB_AUTH_FAILED}:
-                reason = _reason(error, self.hidden)
+                reason = failure_reason(error, self.hidden)
                 raise IndexBackendUnavailableError(self.name, reason) from error
             self.rank_fusion = False
             how = "unknown stage" if error.code == MONGODB_UNKNOWN_STAGE else f"code {error.code}"
             logger.info("MongoDB has no $rankFusion (%s): hybrid search fuses in ExactDocs", how)
         except PyMongoError as error:
-            raise IndexBackendUnavailableError(self.name, _reason(error, self.hidden)) from error
+            raise IndexBackendUnavailableError(
+                self.name, failure_reason(error, self.hidden)
+            ) from error
         else:
             self.rank_fusion = True
 
@@ -1131,10 +1140,12 @@ class MongoHybridVectorBackend(MongoVectorBackend):
                 BackendHit(manifest_id=f.manifest_id, chunk_id=f.chunk_id, score=f.score)
                 for f in fused[:limit]
             ]
-        stage = self._vector_stage(vector, _vector_filter(manifest_ids, tag_filter), depth)
+        stage = self._vector_stage(vector, vector_filter(manifest_ids, tag_filter), depth)
         pipelines: Document = {"vectors": [{"$vectorSearch": stage}]}
         if query.terms:
-            words = {"index": MONGODB_SEARCH_INDEX} | _words(manifest_ids, query.terms, tag_filter)
+            words = {"index": MONGODB_SEARCH_INDEX} | any_word(
+                manifest_ids, query.terms, tag_filter
+            )
             pipelines["words"] = [{"$search": words}, {"$limit": depth}]
         shown = {"_id": 0, "manifest_id": 1, "chunk_id": 1, "score": {"$meta": "score"}}
         rows = await self._aggregate(
@@ -1145,10 +1156,10 @@ class MongoHybridVectorBackend(MongoVectorBackend):
                 {"$project": shown},
             ],
         )
-        return _ranked([_hit(r) for r in rows], limit)
+        return ranked_hits([row_hit(r) for r in rows], limit)
 
 
-def _switch(options: Mapping[str, object], name: str, *, default: bool) -> bool:
+def read_switch(options: Mapping[str, object], name: str, *, default: bool) -> bool:
     """Read an on/off option (TOML booleans, or text from the environment).
 
     Args:
@@ -1201,7 +1212,7 @@ def _secret_file(options: Mapping[str, object], name: str) -> str | None:
     return text
 
 
-def _url(options: Mapping[str, object]) -> str:
+def read_url(options: Mapping[str, object]) -> str:
     """Read the connection string: ``url`` (no secret in it) or the file ``url_file`` names.
 
     Args:
@@ -1238,7 +1249,7 @@ def _url(options: Mapping[str, object]) -> str:
     return url
 
 
-def _password(options: Mapping[str, object]) -> str | None:
+def read_password(options: Mapping[str, object]) -> str | None:
     """Read the password from ``password`` (the environment) or the file ``password_file`` names.
 
     Args:
@@ -1258,7 +1269,7 @@ def _password(options: Mapping[str, object]) -> str | None:
     return given or from_file
 
 
-def _seconds(options: Mapping[str, object], name: str, default: int) -> int:
+def read_seconds(options: Mapping[str, object], name: str, default: int) -> int:
     """Read a whole number of seconds.
 
     Args:
@@ -1282,7 +1293,7 @@ def _seconds(options: Mapping[str, object], name: str, default: int) -> int:
     return seconds
 
 
-def _name(options: Mapping[str, object], option: str, default: str) -> str:
+def read_name(options: Mapping[str, object], option: str, default: str) -> str:
     """Read the ``database`` or ``collection`` option.
 
     Args:
@@ -1304,7 +1315,7 @@ def _name(options: Mapping[str, object], option: str, default: str) -> str:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Settings:
+class MongoSettings:
     """The options, checked: what both factories build from."""
 
     connect: Connect
@@ -1339,7 +1350,7 @@ def _uses_tls(url: str) -> bool:
     return url.lower().startswith("mongodb+srv://")
 
 
-def _settings(options: Mapping[str, object], network: OutboundNetwork | None) -> _Settings:
+def _settings(options: Mapping[str, object], network: OutboundNetwork | None) -> MongoSettings:
     """Check the ``[index_backends.mongodb]`` options.
 
     Args:
@@ -1359,10 +1370,10 @@ def _settings(options: Mapping[str, object], network: OutboundNetwork | None) ->
         known = ", ".join(sorted(MONGODB_OPTIONS))
         message = f"unknown options {', '.join(unknown)} (known: {known})"
         raise ValueError(message)
-    url = _url(options)
+    url = read_url(options)
     username = str(options.get("username") or "").strip() or None
-    password = _password(options)
-    timeout_ms = _seconds(options, "timeout", MONGODB_DEFAULT_TIMEOUT_SECONDS) * 1000
+    password = read_password(options)
+    timeout_ms = read_seconds(options, "timeout", MONGODB_DEFAULT_TIMEOUT_SECONDS) * 1000
     search = str(options.get("vector_search") or "approximate").strip().lower()
     if search not in MONGODB_VECTOR_SEARCH:
         message = f"vector_search must be approximate or exact (got {search!r})"
@@ -1394,13 +1405,13 @@ def _settings(options: Mapping[str, object], network: OutboundNetwork | None) ->
             **credentials,
         )
 
-    return _Settings(
+    return MongoSettings(
         connect=connect,
-        database=_name(options, "database", MONGODB_DEFAULT_DATABASE),
-        collection=_name(options, "collection", MONGODB_DEFAULT_COLLECTION),
-        index_timeout=_seconds(options, "index_timeout", MONGODB_DEFAULT_INDEX_TIMEOUT_SECONDS),
+        database=read_name(options, "database", MONGODB_DEFAULT_DATABASE),
+        collection=read_name(options, "collection", MONGODB_DEFAULT_COLLECTION),
+        index_timeout=read_seconds(options, "index_timeout", MONGODB_DEFAULT_INDEX_TIMEOUT_SECONDS),
         hidden=hidden,
-        hybrid=_switch(options, "hybrid", default=True),
+        hybrid=read_switch(options, "hybrid", default=True),
         exact=search == "exact",
     )
 
