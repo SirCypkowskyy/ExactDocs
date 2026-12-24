@@ -139,7 +139,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------- documents and queries
 
 
-def _key(manifest_id: str, chunk_id: str) -> str:
+def document_key(manifest_id: str, chunk_id: str) -> str:
     """Return the document key of a chunk of a version.
 
     Args:
@@ -175,7 +175,9 @@ def _text_fields(entry: IndexEntry) -> Document:
     )
 
 
-def _document(entry: IndexEntry, write_id: str, *, words: bool, semantic: bool = False) -> Document:
+def entry_document(
+    entry: IndexEntry, write_id: str, *, words: bool, semantic: bool = False
+) -> Document:
     """Return the document of an entry, without its vector.
 
     Args:
@@ -189,7 +191,7 @@ def _document(entry: IndexEntry, write_id: str, *, words: bool, semantic: bool =
         The document.
     """
     document: Document = {
-        AZURE_SEARCH_KEY_FIELD: _key(entry.manifest_id, entry.chunk_id),
+        AZURE_SEARCH_KEY_FIELD: document_key(entry.manifest_id, entry.chunk_id),
         "manifest_id": entry.manifest_id,
         "library": entry.library,
         "version_id": entry.version_id,
@@ -204,7 +206,7 @@ def _document(entry: IndexEntry, write_id: str, *, words: bool, semantic: bool =
     return document | _text_fields(entry) if words else document
 
 
-def _semantic_configuration(name: str) -> Document:
+def semantic_configuration(name: str) -> Document:
     """Return ExactDocs' semantic configuration of a space's index (REST shape).
 
     Args:
@@ -223,7 +225,7 @@ def _semantic_configuration(name: str) -> Document:
     }
 
 
-def _semantic_fields() -> list[Document]:
+def semantic_fields() -> list[Document]:
     """Return the plain-text fields the semantic ranker reads (REST shape).
 
     Returns:
@@ -244,7 +246,7 @@ def _semantic_fields() -> list[Document]:
     ]
 
 
-def _definition(name: str, dimensions: int | None, semantic: str | None = None) -> Document:
+def index_definition(name: str, dimensions: int | None, semantic: str | None = None) -> Document:
     """Return the definition of an ExactDocs index (REST shape).
 
     Args:
@@ -297,8 +299,8 @@ def _definition(name: str, dimensions: int | None, semantic: str | None = None) 
     if dimensions is None:
         return definition
     if semantic is not None:
-        fields.extend(_semantic_fields())
-        definition["semantic"] = {"configurations": [_semantic_configuration(semantic)]}
+        fields.extend(semantic_fields())
+        definition["semantic"] = {"configurations": [semantic_configuration(semantic)]}
     fields.append(
         {
             "name": AZURE_SEARCH_VECTOR_FIELD,
@@ -349,7 +351,7 @@ def _field_mismatch(wanted: Document, found: Document | None) -> str | None:
     return None
 
 
-def _mismatch(wanted: Document, found: Document) -> str | None:
+def index_mismatch(wanted: Document, found: Document) -> str | None:
     """Say how an existing index differs from what ExactDocs needs (``None``: it serves).
 
     Extra fields are fine; a missing or different one, another similarity, a missing scoring
@@ -410,7 +412,7 @@ def _prioritized(configuration: Document) -> tuple[str | None, tuple[str, ...], 
     return title, content, keywords
 
 
-def _semantic_mismatch(name: str, found: Document) -> str | None:
+def semantic_mismatch(name: str, found: Document) -> str | None:
     """Say how an index's semantic parts differ from ExactDocs' (``None``: they serve, or are none).
 
     Missing parts (the plain-text fields, the configuration) can be added to the index; a field
@@ -424,7 +426,7 @@ def _semantic_mismatch(name: str, found: Document) -> str | None:
         The first difference, or ``None``.
     """
     fields = {f.get("name"): f for f in found.get("fields") or []}
-    for spec in _semantic_fields():
+    for spec in semantic_fields():
         existing = fields.get(spec["name"])
         problem = None if existing is None else _field_mismatch(spec, existing)
         if problem:
@@ -432,7 +434,7 @@ def _semantic_mismatch(name: str, found: Document) -> str | None:
     configurations = (found.get("semantic") or {}).get("configurations") or []
     existing = next((c for c in configurations if c.get("name") == name), None)
     if existing is not None and _prioritized(existing) != _prioritized(
-        _semantic_configuration(name)
+        semantic_configuration(name)
     ):
         title, content = AZURE_SEARCH_SEMANTIC_FIELDS
         return (
@@ -442,32 +444,32 @@ def _semantic_mismatch(name: str, found: Document) -> str | None:
     return None
 
 
-def _with_semantic(name: str, found: Document) -> Document | None:
+def with_semantic(name: str, found: Document) -> Document | None:
     """Return the index's definition with the missing semantic parts added.
 
     Args:
         name: The ``semantic_configuration`` option.
-        found: The index's definition, which ``_semantic_mismatch`` accepted.
+        found: The index's definition, which ``semantic_mismatch`` accepted.
 
     Returns:
         The definition to update the index with (its etag kept, so a concurrent change is not
         overwritten), or ``None`` when nothing is missing.
     """
     names = {f.get("name") for f in found.get("fields") or []}
-    missing = [spec for spec in _semantic_fields() if spec["name"] not in names]
+    missing = [spec for spec in semantic_fields() if spec["name"] not in names]
     semantic = dict(found.get("semantic") or {})
     configurations = list(semantic.get("configurations") or [])
     has_configuration = any(c.get("name") == name for c in configurations)
     if not missing and has_configuration:
         return None
     if not has_configuration:
-        configurations.append(_semantic_configuration(name))
+        configurations.append(semantic_configuration(name))
     semantic["configurations"] = configurations
     kept = {k: v for k, v in found.items() if not k.startswith("@odata.") or k == "@odata.etag"}
     return kept | {"fields": [*(found.get("fields") or []), *missing], "semantic": semantic}
 
 
-def _literal(value: str) -> str:
+def literal(value: str) -> str:
     """Quote a string for an OData filter.
 
     Args:
@@ -479,7 +481,7 @@ def _literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def _any_of(field_name: str, values: Collection[str]) -> str:
+def any_of(field_name: str, values: Collection[str]) -> str:
     """Return an OData clause matching any of these values (``search.in``, or ``eq`` clauses).
 
     Args:
@@ -492,12 +494,12 @@ def _any_of(field_name: str, values: Collection[str]) -> str:
     distinct = list(dict.fromkeys(values))
     for delimiter in AZURE_SEARCH_DELIMITERS:
         if not any(delimiter in v for v in distinct):
-            joined = _literal(delimiter.join(distinct))
-            return f"search.in({field_name}, {joined}, {_literal(delimiter)})"
-    return "(" + " or ".join(f"{field_name} eq {_literal(v)}" for v in distinct) + ")"
+            joined = literal(delimiter.join(distinct))
+            return f"search.in({field_name}, {joined}, {literal(delimiter)})"
+    return "(" + " or ".join(f"{field_name} eq {literal(v)}" for v in distinct) + ")"
 
 
-def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
+def version_filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     """Return the OData filter of a query: these versions, and the tags.
 
     Args:
@@ -507,15 +509,15 @@ def _filter(manifest_ids: Collection[str], tag_filter: TagFilter) -> str:
     Returns:
         The filter.
     """
-    clauses = [_any_of("manifest_id", manifest_ids)]
+    clauses = [any_of("manifest_id", manifest_ids)]
     if tag_filter.tags and tag_filter.match is TagMatch.ALL:
-        clauses += [f"tags/any(t: t eq {_literal(tag)})" for tag in tag_filter.tags]
+        clauses += [f"tags/any(t: t eq {literal(tag)})" for tag in tag_filter.tags]
     elif tag_filter.tags:
-        clauses.append(f"tags/any(t: {_any_of('t', tag_filter.tags)})")
+        clauses.append(f"tags/any(t: {any_of('t', tag_filter.tags)})")
     return " and ".join(clauses)
 
 
-def _lucene(terms: Sequence[str]) -> str | None:
+def lucene_query(terms: Sequence[str]) -> str | None:
     """Return the full Lucene query matching any of the terms, each escaped: never syntax.
 
     Args:
@@ -531,7 +533,7 @@ def _lucene(terms: Sequence[str]) -> str | None:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Query:
+class Query:
     """One search request, as the backends ask it of an index."""
 
     where: str | None = None
@@ -557,7 +559,7 @@ class _Query:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Answer:
+class Answer:
     """What a search returned."""
 
     rows: list[Document]
@@ -568,7 +570,7 @@ class _Answer:
     """Every match, when ``total`` was asked; else 0."""
 
 
-def _hits(rows: Sequence[Document], limit: int) -> list[BackendHit]:
+def ranked_hits(rows: Sequence[Document], limit: int) -> list[BackendHit]:
     """Turn search results into hits, best first, ties by chunk ID then manifest ID.
 
     Args:
@@ -590,7 +592,7 @@ def _hits(rows: Sequence[Document], limit: int) -> list[BackendHit]:
     return hits[:limit]
 
 
-def _reranked(rows: Sequence[Document], limit: int) -> NativeRanking:
+def reranked_hits(rows: Sequence[Document], limit: int) -> NativeRanking:
     """Turn the results of a semantically reranked query into hits.
 
     Args:
@@ -614,14 +616,14 @@ def _reranked(rows: Sequence[Document], limit: int) -> NativeRanking:
     ]
     head.sort(key=lambda h: (-h.score, h.chunk_id, h.manifest_id))
     rest = [row for row in rows if row.get("@search.reranker_score") is None]
-    hits = [*head, *_hits(rest, len(rest))][:limit]
+    hits = [*head, *ranked_hits(rest, len(rest))][:limit]
     return NativeRanking(hits=tuple(hits), reranked=min(len(head), len(hits)))
 
 
 # ---------------------------------------------------------------- errors
 
 
-def _short(text: str, hidden: Collection[str]) -> str:
+def short_message(text: str, hidden: Collection[str]) -> str:
     """Return a message on one line, cut at 200 characters, without any secret.
 
     Args:
@@ -637,7 +639,7 @@ def _short(text: str, hidden: Collection[str]) -> str:
     return line[:200]
 
 
-def _server_message(error: HttpResponseError) -> str:
+def server_message(error: HttpResponseError) -> str:
     """Return what the service said about a refused request.
 
     Args:
@@ -655,7 +657,7 @@ def _server_message(error: HttpResponseError) -> str:
     return str(message or error.reason or type(error).__name__)
 
 
-def _reason(error: AzureError, hidden: Collection[str]) -> str:
+def failure_reason(error: AzureError, hidden: Collection[str]) -> str:
     """Say briefly why Azure AI Search did not answer, never with a credential.
 
     Args:
@@ -673,21 +675,21 @@ def _reason(error: AzureError, hidden: Collection[str]) -> str:
             "Contributor)"
         )
     if isinstance(error, ClientAuthenticationError):
-        return f"no Entra ID token ({_short(str(error), hidden)})"
+        return f"no Entra ID token ({short_message(str(error), hidden)})"
     if isinstance(error, HttpResponseError) and status is not None:
-        return f"HTTP {status}: {_short(_server_message(error), hidden)}"
+        return f"HTTP {status}: {short_message(server_message(error), hidden)}"
     if isinstance(error, ServiceResponseError):
         return f"the answer was cut or timed out ({type(error).__name__})"
     if isinstance(error, ServiceRequestError):
-        return f"no answer ({_short(str(error), hidden)})"
-    return f"{type(error).__name__}: {_short(str(error), hidden)}"
+        return f"no answer ({short_message(str(error), hidden)})"
+    return f"{type(error).__name__}: {short_message(str(error), hidden)}"
 
 
 # ---------------------------------------------------------------- credentials
 
 
 @dataclass(frozen=True, slots=True)  # conventions: allow-positional -- wraps one credential
-class _ThreadedCredential:
+class ThreadedCredential:
     """An async Entra ID credential over a sync one (``azure.identity.aio`` would need aiohttp).
 
     A token is asked for about once an hour (the credentials cache it), in a worker thread.
@@ -760,7 +762,7 @@ class _ThreadedCredential:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Connection:
+class Connection:
     """How to reach the service: what both backends are built from."""
 
     endpoint: str
@@ -782,10 +784,10 @@ class _Connection:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- holds its clients
-class _Service:
+class Service:
     """The clients of one backend and what both backends do with them."""
 
-    connection: _Connection
+    connection: Connection
     """How to reach the service."""
     name: str = AZURE_SEARCH_BACKEND
     """The registered name, for messages."""
@@ -818,7 +820,7 @@ class _Service:
         for client in clients:
             await client.close()
         credential, self._credential = self._credential, None
-        if isinstance(credential, _ThreadedCredential):
+        if isinstance(credential, ThreadedCredential):
             await credential.close()
         transport, self._transport = self._transport, None
         if transport is not None:
@@ -889,7 +891,7 @@ class _Service:
         try:
             return await call
         except AzureError as error:
-            reason = _reason(error, self.connection.hidden)
+            reason = failure_reason(error, self.connection.hidden)
             raise IndexBackendUnavailableError(self.name, reason) from error
 
     async def ensure(self, index: str, dimensions: int | None, semantic: str | None = None) -> None:
@@ -912,7 +914,7 @@ class _Service:
         """
         if index in self._ready:
             return
-        wanted = _definition(index, dimensions, semantic)
+        wanted = index_definition(index, dimensions, semantic)
         found = await self._definition_of(index)
         if found is None:
             try:
@@ -920,11 +922,13 @@ class _Service:
             except ResourceExistsError:  # made meanwhile by another process: check it
                 found = await self._definition_of(index)
             except AzureError as error:
-                reason = _reason(error, self.connection.hidden)
+                reason = failure_reason(error, self.connection.hidden)
                 raise IndexBackendUnavailableError(self.name, reason) from error
-        problem = None if found is None else _mismatch(_definition(index, dimensions), found)
+        problem = (
+            None if found is None else index_mismatch(index_definition(index, dimensions), found)
+        )
         if found is not None and semantic is not None:
-            problem = problem or _semantic_mismatch(semantic, found)
+            problem = problem or semantic_mismatch(semantic, found)
         if problem:
             message = (
                 f"the index {index!r} does not have ExactDocs' schema ({problem}): delete it, "
@@ -943,7 +947,7 @@ class _Service:
             semantic: The ``semantic_configuration`` option.
             found: The index's definition, which serves otherwise.
         """
-        updated = _with_semantic(semantic, found)
+        updated = with_semantic(semantic, found)
         if updated is None:
             return
         await self.call(
@@ -1008,7 +1012,7 @@ class _Service:
 
         return await self.call(names())
 
-    async def search(self, index: str, query: _Query) -> _Answer:
+    async def search(self, index: str, query: Query) -> Answer:
         """Run a search on an index.
 
         Args:
@@ -1018,9 +1022,9 @@ class _Service:
         Returns:
             The results, facets and count; nothing when there is no such index.
         """
-        words = _lucene(query.terms)
+        words = lucene_query(query.terms)
 
-        async def run() -> _Answer:
+        async def run() -> Answer:
             """Search and read every result.
 
             Returns:
@@ -1052,8 +1056,8 @@ class _Service:
                 facets = await results.get_facets() if query.facets else None
                 count = await results.get_count() if query.total else None
             except ResourceNotFoundError:
-                return _Answer(rows=[], facets={}, count=0)
-            return _Answer(rows=rows, facets=dict(facets or {}), count=int(count or 0))
+                return Answer(rows=[], facets={}, count=0)
+            return Answer(rows=rows, facets=dict(facets or {}), count=int(count or 0))
 
         return await self.call(run())
 
@@ -1067,9 +1071,9 @@ class _Service:
         Returns:
             How many; 0 when there is no such index.
         """
-        return (await self.search(index, _Query(where=where, total=True))).count
+        return (await self.search(index, Query(where=where, total=True))).count
 
-    async def facets(self, index: str, facet: str, query: _Query) -> list[tuple[str, int]]:
+    async def facets(self, index: str, facet: str, query: Query) -> list[tuple[str, int]]:
         """Count the matching documents of an index by the values of a field.
 
         Args:
@@ -1095,7 +1099,7 @@ class _Service:
             One per version held, by manifest ID.
         """
         if library is None:
-            counted = await self.facets(index, f"library,count:{AZURE_SEARCH_FACETS}", _Query())
+            counted = await self.facets(index, f"library,count:{AZURE_SEARCH_FACETS}", Query())
             libraries = [name for name, _ in counted]
         else:
             libraries = [library]
@@ -1105,7 +1109,7 @@ class _Service:
             for manifest_id, entries in await self.facets(
                 index,
                 f"manifest_id,count:{AZURE_SEARCH_FACETS}",
-                _Query(where=f"library eq {_literal(name)}"),
+                Query(where=f"library eq {literal(name)}"),
             )
         ]
         return sorted(held, key=lambda h: h.manifest_id)
@@ -1155,10 +1159,10 @@ class _Service:
                 first = failed[0]
                 message = (
                     f"{len(failed)} of {len(batch)} documents were refused (HTTP "
-                    f"{first.status_code}: {_short(first.error_message or '', ())})"
+                    f"{first.status_code}: {short_message(first.error_message or '', ())})"
                 )
                 raise IndexBackendUnavailableError(self.name, message)
-        marked = f"write_id eq {_literal(write_id)}"
+        marked = f"write_id eq {literal(write_id)}"
 
         async def counted() -> bool:
             """Tell whether the index counts every document written.
@@ -1193,7 +1197,7 @@ class _Service:
                 if isinstance(error.__cause__, ResourceNotFoundError):
                     return
                 raise
-            gone = _any_of(AZURE_SEARCH_KEY_FIELD, batch)
+            gone = any_of(AZURE_SEARCH_KEY_FIELD, batch)
 
             async def deleted(gone: str = gone) -> bool:
                 """Tell whether the index counts none of them.
@@ -1216,7 +1220,7 @@ class _Service:
             where: The OData filter.
         """
         while True:
-            page = _Query(where=where, select=(AZURE_SEARCH_KEY_FIELD,), top=AZURE_SEARCH_PAGE)
+            page = Query(where=where, select=(AZURE_SEARCH_KEY_FIELD,), top=AZURE_SEARCH_PAGE)
             rows = (await self.search(index, page)).rows
             if not rows:
                 return
@@ -1230,7 +1234,7 @@ class _Service:
 class AzureSearchBackend:
     """Implements ``ports.driven.SearchBackend`` on Azure AI Search (BM25 on the words)."""
 
-    service: _Service
+    service: Service
     """The clients."""
 
     @property
@@ -1269,7 +1273,7 @@ class AzureSearchBackend:
         await self.service.ensure(self.index, None)
         write_id = secrets.token_hex(8)
         documents = {
-            (e.manifest_id, e.chunk_id): _document(e, write_id, words=True) for e in entries
+            (e.manifest_id, e.chunk_id): entry_document(e, write_id, words=True) for e in entries
         }
         await self.service.write(self.index, list(documents.values()), write_id)
 
@@ -1280,7 +1284,7 @@ class AzureSearchBackend:
             manifest_ids: The versions.
         """
         if manifest_ids:
-            await self.service.delete_where(self.index, _any_of("manifest_id", manifest_ids))
+            await self.service.delete_where(self.index, any_of("manifest_id", manifest_ids))
 
     async def held(self, library: str | None) -> Sequence[HeldVersion]:
         """List the versions the index holds, by facets on ``library`` and ``manifest_id``.
@@ -1311,14 +1315,14 @@ class AzureSearchBackend:
             return []
         answer = await self.service.search(
             self.index,
-            _Query(
-                where=_filter(manifest_ids, tag_filter),
+            Query(
+                where=version_filter(manifest_ids, tag_filter),
                 terms=query.terms,
                 order_by=("search.score() desc", "chunk_id asc", "manifest_id asc"),
                 top=limit,
             ),
         )
-        return _hits(answer.rows, limit)
+        return ranked_hits(answer.rows, limit)
 
     async def count(
         self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter
@@ -1339,7 +1343,7 @@ class AzureSearchBackend:
             self.index,
             # As many values as versions asked: every shard returns all of them, so exact counts.
             f"manifest_id,count:{len(set(manifest_ids))}",
-            _Query(where=_filter(manifest_ids, tag_filter), terms=query.terms),
+            Query(where=version_filter(manifest_ids, tag_filter), terms=query.terms),
         )
         return dict(counted)
 
@@ -1348,7 +1352,7 @@ class AzureSearchBackend:
 class AzureVectorBackend:
     """Implements ``ports.driven.VectorBackend`` on Azure AI Search: an index per space."""
 
-    service: _Service
+    service: Service
     """The clients."""
     words: bool = False
     """Whether the documents carry the words too (``hybrid``)."""
@@ -1413,7 +1417,9 @@ class AzureVectorBackend:
         write_id = secrets.token_hex(8)
         semantic = self.semantic is not None
         documents = {
-            (e.manifest_id, e.chunk_id): _document(e, write_id, words=self.words, semantic=semantic)
+            (e.manifest_id, e.chunk_id): entry_document(
+                e, write_id, words=self.words, semantic=semantic
+            )
             | {AZURE_SEARCH_VECTOR_FIELD: list(as_float32(e.vector or ()))}
             for e in with_vectors
         }
@@ -1430,7 +1436,7 @@ class AzureVectorBackend:
             chunk_ids: The chunks.
         """
         if chunk_ids:
-            keys = [_key(manifest_id, chunk_id) for chunk_id in chunk_ids]
+            keys = [document_key(manifest_id, chunk_id) for chunk_id in chunk_ids]
             await self.service.delete_keys(self.space_index(space_id), keys)
 
     async def delete(self, manifest_ids: Collection[str]) -> None:
@@ -1441,7 +1447,7 @@ class AzureVectorBackend:
         """
         if not manifest_ids:
             return
-        where = _any_of("manifest_id", manifest_ids)
+        where = any_of("manifest_id", manifest_ids)
         for index in await self._spaces():
             await self.service.delete_where(index, where)
 
@@ -1490,8 +1496,8 @@ class AzureVectorBackend:
         wanted = limit + AZURE_SEARCH_TIE_MARGIN
         answer = await self.service.search(
             self.space_index(space.id),
-            _Query(
-                where=_filter(manifest_ids, tag_filter),
+            Query(
+                where=version_filter(manifest_ids, tag_filter),
                 vectors=(self._vector_query(query, wanted),),
                 top=wanted,
             ),
@@ -1537,14 +1543,14 @@ class AzureVectorBackend:
         wanted = limit + AZURE_SEARCH_TIE_MARGIN
         answer = await self.service.search(
             self.space_index(space.id),
-            _Query(
-                where=_filter(manifest_ids, tag_filter),
+            Query(
+                where=version_filter(manifest_ids, tag_filter),
                 terms=query.terms,
                 vectors=(self._vector_query(vector, max(wanted, RRF_DEPTH)),),
                 top=wanted,
             ),
         )
-        return _hits(answer.rows, limit)
+        return ranked_hits(answer.rows, limit)
 
     async def semantic_search(
         self,
@@ -1589,8 +1595,8 @@ class AzureVectorBackend:
         try:
             answer = await self.service.search(
                 self.space_index(space.id),
-                _Query(
-                    where=_filter(manifest_ids, tag_filter),
+                Query(
+                    where=version_filter(manifest_ids, tag_filter),
                     terms=query.terms,
                     vectors=(self._vector_query(vector, max(wanted, RRF_DEPTH)),),
                     top=wanted,
@@ -1608,11 +1614,11 @@ class AzureVectorBackend:
                 "%s: the semantic ranker refused the search (HTTP %s: %s); answering without it",
                 self.name,
                 refused.status_code,
-                _short(_server_message(refused), self.service.connection.hidden),
+                short_message(server_message(refused), self.service.connection.hidden),
             )
             hits = await self.hybrid_search(space, manifest_ids, query, vector, tag_filter, limit)
             return NativeRanking(hits=tuple(hits), reranked=0)
-        return _reranked(answer.rows, limit)
+        return reranked_hits(answer.rows, limit)
 
     def _vector_query(self, vector: Sequence[float], k: int) -> VectorizedQuery:
         """Return the vector query of a search.
@@ -1799,7 +1805,7 @@ class AzureSemanticVectorBackend(AzureHybridVectorBackend):
 # ---------------------------------------------------------------- options
 
 
-def _switch(options: Mapping[str, object], name: str, *, default: bool) -> bool:
+def read_switch(options: Mapping[str, object], name: str, *, default: bool) -> bool:
     """Read an on/off option (TOML booleans, or text from the environment).
 
     Args:
@@ -1825,7 +1831,7 @@ def _switch(options: Mapping[str, object], name: str, *, default: bool) -> bool:
     raise ValueError(message)
 
 
-def _seconds(options: Mapping[str, object], name: str, default: int) -> int:
+def read_seconds(options: Mapping[str, object], name: str, default: int) -> int:
     """Read a whole number of seconds.
 
     Args:
@@ -1849,7 +1855,7 @@ def _seconds(options: Mapping[str, object], name: str, default: int) -> int:
     return seconds
 
 
-def _text(options: Mapping[str, object], name: str) -> str | None:
+def read_text(options: Mapping[str, object], name: str) -> str | None:
     """Read a text option, trimmed.
 
     Args:
@@ -1862,7 +1868,7 @@ def _text(options: Mapping[str, object], name: str) -> str | None:
     return str(options.get(name) or "").strip() or None
 
 
-def _api_key(options: Mapping[str, object]) -> str | None:
+def read_api_key(options: Mapping[str, object]) -> str | None:
     """Read the API key from ``api_key`` (the environment) or the file ``api_key_file`` names.
 
     Args:
@@ -1874,8 +1880,8 @@ def _api_key(options: Mapping[str, object]) -> str | None:
     Raises:
         ValueError: Both are set, or the file cannot be read or is empty.
     """
-    given = _text(options, "api_key")
-    path = _text(options, "api_key_file")
+    given = read_text(options, "api_key")
+    path = read_text(options, "api_key_file")
     if given and path:
         message = "set api_key or api_key_file, not both"
         raise ValueError(message)
@@ -1892,7 +1898,7 @@ def _api_key(options: Mapping[str, object]) -> str | None:
     return key
 
 
-def _endpoint(options: Mapping[str, object]) -> str:
+def read_endpoint(options: Mapping[str, object]) -> str:
     """Read the service's endpoint.
 
     Args:
@@ -1904,7 +1910,7 @@ def _endpoint(options: Mapping[str, object]) -> str:
     Raises:
         ValueError: It is missing, not HTTPS, or holds a path, a query or credentials.
     """
-    endpoint = (_text(options, "endpoint") or "").rstrip("/")
+    endpoint = (read_text(options, "endpoint") or "").rstrip("/")
     parts = urlsplit(endpoint)
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
         message = "endpoint must be the service's URL, https://<service>.search.windows.net"
@@ -1931,12 +1937,12 @@ def _credential(
     Raises:
         ValueError: ``auth`` is unknown, or does not match whether a key is given.
     """
-    auth = (_text(options, "auth") or ("api_key" if key else "default")).lower()
+    auth = (read_text(options, "auth") or ("api_key" if key else "default")).lower()
     if auth not in AZURE_SEARCH_AUTH:
         known = ", ".join(sorted(AZURE_SEARCH_AUTH))
         message = f"auth must be one of {known} (got {auth!r})"
         raise ValueError(message)
-    client_id = _text(options, "client_id")
+    client_id = read_text(options, "client_id")
     if auth == "api_key":
         if key is None:
             message = (
@@ -1952,7 +1958,7 @@ def _credential(
         message = f"auth = {auth} uses Entra ID: drop api_key / api_key_file, or set auth = api_key"
         raise ValueError(message)
     if entra is not None:
-        return functools.partial(_ThreadedCredential, entra)
+        return functools.partial(ThreadedCredential, entra)
 
     def make() -> Credential:
         """Make the Entra ID credential (no token asked for yet).
@@ -1962,9 +1968,9 @@ def _credential(
         """
         if auth == "managed_identity":
             identity = ManagedIdentityCredential(client_id=client_id) if client_id else None
-            return _ThreadedCredential(identity or ManagedIdentityCredential())
+            return ThreadedCredential(identity or ManagedIdentityCredential())
         chosen = {"managed_identity_client_id": client_id} if client_id else {}
-        return _ThreadedCredential(DefaultAzureCredential(**chosen))
+        return ThreadedCredential(DefaultAzureCredential(**chosen))
 
     return make
 
@@ -1987,7 +1993,7 @@ def _connection(
     transport: Transport | None,
     credential: TokenCredential | None,
     network: OutboundNetwork | None = None,
-) -> _Connection:
+) -> Connection:
     """Check the ``[index_backends.azure_search]`` options.
 
     Args:
@@ -2008,20 +2014,20 @@ def _connection(
         known = ", ".join(sorted(AZURE_SEARCH_OPTIONS))
         message = f"unknown options {', '.join(unknown)} (known: {known})"
         raise ValueError(message)
-    endpoint = _endpoint(options)
-    index = _text(options, "index") or AZURE_SEARCH_DEFAULT_INDEX
+    endpoint = read_endpoint(options)
+    index = read_text(options, "index") or AZURE_SEARCH_DEFAULT_INDEX
     if not AZURE_SEARCH_INDEX_NAME.fullmatch(index):
         message = (
             f"index {index!r} must be 2 to 100 lower-case letters, digits and single dashes, "
             "starting and ending with a letter or digit"
         )
         raise ValueError(message)
-    audience = _text(options, "audience")
+    audience = read_text(options, "audience")
     if audience is not None and urlsplit(audience).scheme != "https":
         message = "audience must be an https:// URL (e.g. https://search.azure.us)"
         raise ValueError(message)
-    key = _api_key(options)
-    timeout = _seconds(options, "timeout", AZURE_SEARCH_DEFAULT_TIMEOUT_SECONDS)
+    key = read_api_key(options)
+    timeout = read_seconds(options, "timeout", AZURE_SEARCH_DEFAULT_TIMEOUT_SECONDS)
     network = network or OutboundNetwork()
     trust: Document = {} if network.ca_bundle is None else {"connection_verify": network.ca_bundle}
 
@@ -2035,12 +2041,12 @@ def _connection(
             connection_timeout=timeout, read_timeout=timeout, use_env_settings=False, **trust
         )
 
-    return _Connection(
+    return Connection(
         endpoint=endpoint,
         credential=_credential(options, key, credential),
         transport=transport or requests_transport,
         index=index,
-        index_timeout=_seconds(
+        index_timeout=read_seconds(
             options, "index_timeout", AZURE_SEARCH_DEFAULT_INDEX_TIMEOUT_SECONDS
         ),
         audience=audience,
@@ -2049,7 +2055,7 @@ def _connection(
     )
 
 
-def _vector_search(options: Mapping[str, object]) -> bool:
+def read_vector_search(options: Mapping[str, object]) -> bool:
     """Read ``vector_search``.
 
     Args:
@@ -2061,14 +2067,14 @@ def _vector_search(options: Mapping[str, object]) -> bool:
     Raises:
         ValueError: It is neither ``approximate`` nor ``exact``.
     """
-    search = (_text(options, "vector_search") or "approximate").lower()
+    search = (read_text(options, "vector_search") or "approximate").lower()
     if search not in AZURE_SEARCH_VECTOR_SEARCH:
         message = f"vector_search must be approximate or exact (got {search!r})"
         raise ValueError(message)
     return search == "exact"
 
 
-def _semantic(options: Mapping[str, object], *, hybrid: bool) -> str | None:
+def read_semantic(options: Mapping[str, object], *, hybrid: bool) -> str | None:
     """Read ``semantic_configuration``.
 
     Args:
@@ -2081,7 +2087,7 @@ def _semantic(options: Mapping[str, object], *, hybrid: bool) -> str | None:
     Raises:
         ValueError: It is not a valid name, or ``hybrid`` is off.
     """
-    name = _text(options, "semantic_configuration")
+    name = read_text(options, "semantic_configuration")
     if name is None:
         return None
     if not AZURE_SEARCH_SEMANTIC_NAME.fullmatch(name):
@@ -2122,10 +2128,10 @@ def search_backend(
     Returns:
         The backend, not connected yet.
     """
-    _semantic(options, hybrid=_switch(options, "hybrid", default=True))
-    _vector_search(options)
+    read_semantic(options, hybrid=read_switch(options, "hybrid", default=True))
+    read_vector_search(options)
     return AzureSearchBackend(
-        service=_Service(connection=_connection(options, transport, credential, network))
+        service=Service(connection=_connection(options, transport, credential, network))
     )
 
 
@@ -2155,12 +2161,12 @@ def vector_backend(
         The backend, not connected yet; with ``NativeHybrid`` when ``hybrid`` is on, and
         ``NativeRerank`` too with ``semantic_configuration``.
     """
-    hybrid = _switch(options, "hybrid", default=True)
-    semantic = _semantic(options, hybrid=hybrid)
+    hybrid = read_switch(options, "hybrid", default=True)
+    semantic = read_semantic(options, hybrid=hybrid)
     vectors = AzureVectorBackend(
-        service=_Service(connection=_connection(options, transport, credential, network)),
+        service=Service(connection=_connection(options, transport, credential, network)),
         words=hybrid,
-        exact=_vector_search(options),
+        exact=read_vector_search(options),
         semantic=semantic,
     )
     if semantic is not None:

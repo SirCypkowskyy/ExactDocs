@@ -41,7 +41,7 @@ from exactdocs.retrieval.adapters.driven.azure_search_index import (
     AzureSearchBackend,
     AzureSemanticVectorBackend,
     AzureVectorBackend,
-    _ThreadedCredential,
+    ThreadedCredential,
     search_backend,
     vector_backend,
 )
@@ -229,9 +229,9 @@ def test_entra_id_is_the_default_credential_and_a_managed_identity_can_be_named(
         {"endpoint": ENDPOINT, "auth": "managed_identity", "client_id": "client-1"}
     ).service.connection.credential()
 
-    assert isinstance(default, _ThreadedCredential)
+    assert isinstance(default, ThreadedCredential)
     assert isinstance(default.credential, DefaultAzureCredential)
-    assert isinstance(managed, _ThreadedCredential)
+    assert isinstance(managed, ThreadedCredential)
     assert isinstance(managed.credential, ManagedIdentityCredential)
 
 
