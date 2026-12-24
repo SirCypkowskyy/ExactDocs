@@ -13,9 +13,6 @@ web/src/features/leaderboard/components/leaderboard-page.tsx	module-size	lines	9
 web/src/features/libraries/components	package-width	modules	7
 web/src/features/library-settings/components	package-width	modules	4
 web/src/features/library-settings/components/ai-section.tsx	module-size	lines	207
-web/src/features/library-settings/components/paths-section.tsx	module-size	lines	59
-web/src/features/library-settings/components/versions-section.tsx	module-size	lines	101
-web/src/features/library-settings/model/settings.ts	module-size	lines	217
 web/src/features/search/components/global-search-page.tsx	module-size	lines	166
 web/src/features/sharing/components/sharing-page.tsx	module-size	lines	92
 web/src/features/users/components/users-page.tsx	module-size	lines	168

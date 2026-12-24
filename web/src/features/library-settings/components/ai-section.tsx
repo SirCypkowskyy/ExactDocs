@@ -1,5 +1,5 @@
 import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, ShieldOff } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { type FormEvent, Fragment, useState } from "react";
 import { toast } from "sonner";
 import { THINKING_LEVELS } from "@/shared/config/ai-queries";
@@ -26,30 +26,23 @@ import { libraryRetrievalQueryOptions, saveLibraryRetrieval } from "../api/retri
 import { MAX_TOP_N, OVERRIDABLE, REPO_GUIDANCE, RERANK_WITH, THINKING_ROLES } from "../constants";
 import { pageMessages } from "../messages/page";
 import { retrievalMessages } from "../messages/retrieval";
+import { explainProfilesError, explainRetrievalSave } from "../model/explain";
 import {
   bodyOf,
   ceilingHint,
   type DraftErrors,
   instanceThinking,
   type LibraryRetrieval,
-  modeSource,
-  type OverridableRole,
-  pipelineSteps,
-  profileOptions,
   type RepoGuidance,
   type RerankWith,
   type RetrievalDraft,
   retrievalDraftOf,
-  rolesInUse,
   sameDraft,
   validateRetrieval,
 } from "../model/retrieval";
-import {
-  type Activity,
-  explainProfilesError,
-  explainRetrievalSave,
-  type Problem,
-} from "../model/settings";
+import type { Activity, Problem } from "../model/settings";
+import { PipelineSummary } from "./ai/pipeline-summary";
+import { RoleOverride } from "./ai/role-override";
 import { useReportDirty } from "./dirty";
 import { SaveRow } from "./save-row";
 import { SettingsSection } from "./settings-section";
@@ -110,58 +103,6 @@ function isCustomised(d: RetrievalDraft): boolean {
       d.monthlyUsd ||
       d.dailyTokens ||
       d.monthlyTokens,
-  );
-}
-
-/** The pipeline a search without `mode` runs now, step by step, and the models it uses. */
-function PipelineSummary({
-  r,
-  roles,
-}: {
-  r: LibraryRetrieval;
-  roles: readonly AiRole[] | undefined;
-}) {
-  const language = useLanguage();
-  const t = retrievalMessages[language];
-  const ai = aiLabels[language];
-  const used = rolesInUse(r, roles);
-  return (
-    <section aria-labelledby="pipeline-heading" className="mb-6 rounded-lg bg-raised p-4">
-      <h3 id="pipeline-heading" className="text-body font-medium text-muted-foreground">
-        {t.effectivePipeline}
-      </h3>
-      <p className="mt-0.5 text-section font-semibold" data-testid="effective-mode">
-        {t.modes[r.effective_mode]}
-      </p>
-      <p className="mt-0.5 text-body text-muted-foreground">{modeSource(r, language)}</p>
-      <ol className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-body [&>li:not(:last-child)]:after:ml-2 [&>li:not(:last-child)]:after:text-muted-foreground [&>li:not(:last-child)]:after:content-['→']">
-        {pipelineSteps(r, language).map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      {r.ai_enabled ? (
-        used.length > 0 && (
-          <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-body">
-            {used.map((u) => (
-              <div key={u.role} className="contents">
-                <dt className="text-muted-foreground">{ai.roles[u.role]}</dt>
-                <dd className="[overflow-wrap:anywhere]">
-                  <span className="font-mono">{u.model ?? t.configured}</span>
-                  <span className="text-muted-foreground">
-                    {u.from === "library" ? t.fromLibrary : t.fromInstance}
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )
-      ) : (
-        <p className="mt-3 flex items-start gap-2 text-body">
-          <ShieldOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-route" />
-          <span>{t.noContentSent}</span>
-        </p>
-      )}
-    </section>
   );
 }
 
@@ -454,54 +395,5 @@ function AiForm({ owner, repo, r, roles, providers, activity, onStart }: FormPro
         </div>
       </div>
     </form>
-  );
-}
-
-function RoleOverride({
-  role,
-  value,
-  providers,
-  error,
-  onChange,
-}: {
-  role: OverridableRole;
-  value: RetrievalDraft[OverridableRole];
-  providers: readonly AiProvider[] | undefined;
-  error: string | undefined;
-  onChange: (value: RetrievalDraft[OverridableRole]) => void;
-}) {
-  const language = useLanguage();
-  const t = retrievalMessages[language];
-  const label = aiLabels[language].roles[role];
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <SelectField
-        id={`ai-${role}-profile`}
-        label={t.profile(label)}
-        hint={role === "reranker" ? t.rerankerProfileHint : undefined}
-        value={value.profile}
-        // Until the profiles are read only the stored one is offered, never marked missing.
-        disabled={providers === undefined}
-        onChange={(e) => onChange({ profile: e.target.value, model: value.model })}
-      >
-        <option value="">{role === "judge" ? t.instanceProfileJudge : t.instanceProfile}</option>
-        {profileOptions(providers, value.profile, language).map((p) => (
-          <option key={p.value} value={p.value}>
-            {p.value}
-            {p.note}
-          </option>
-        ))}
-      </SelectField>
-      {value.profile ? (
-        <Field
-          id={`ai-${role}`}
-          label={t.model(label)}
-          autoComplete="off"
-          value={value.model}
-          error={error}
-          onChange={(e) => onChange({ profile: value.profile, model: e.target.value })}
-        />
-      ) : null}
-    </div>
   );
 }

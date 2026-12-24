@@ -12,7 +12,7 @@ import type { RetrievalMode } from "@/shared/lib/retrieval-modes";
 import type { TableConfig } from "@/shared/ui/data-table/table-search";
 import type { FallbackReason, ModelRole, RepoGuidance, RerankWith, Step } from "./model/retrieval";
 import type { SectionId } from "./model/sections";
-import type { SettingsChange } from "./model/settings";
+import type { SettingsChange } from "./model/selection";
 
 /** Jobs that re-process every version of a library after its settings were edited. */
 export const LIBRARY_JOBS = new Set(["reprocess", "rechunk", "retag"]);
