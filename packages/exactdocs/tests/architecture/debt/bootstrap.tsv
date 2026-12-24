@@ -136,8 +136,7 @@ packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_resource_caller	
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	app_renderer_html	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	build_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	build_stdio_mcp	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	extra-class	ExactDocsMCP	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	module-size	lines	115
+packages/exactdocs/src/exactdocs/bootstrap/mcp.py	module-size	lines	62
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	single-importer	build_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	single-importer	build_stdio_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/network/outbound.py	class-helper	_readable	1
