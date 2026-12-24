@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from exactdocs.bootstrap._indexes import vector_index
@@ -17,6 +18,7 @@ from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
 from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex
 from exactdocs.retrieval.constants import VECTOR_MMAP_BYTES
 from exactdocs.retrieval.errors import RetiredEmbeddingSpaceError, VectorStoreUnavailableError
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     Chunk,
     ChunkId,
@@ -104,6 +106,29 @@ async def test_without_sqlite_vec_vectors_are_kept_but_cannot_be_searched(
     with pytest.raises(VectorStoreUnavailableError) as error:
         await vectors.nearest(space.id, "m1", [1, 0, 0], TagFilter(), 5)
     assert error.value.code == "vector_store_unavailable"
+
+
+async def test_libsql_vectors_need_a_libsql_database(engine: AsyncEngine) -> None:
+    vectors = SqliteVectorIndex(engine=engine, native=True)  # but the database is SQLite
+    await _store_manifest(engine)
+    space = await vectors.create_space(SPEC, T0)
+
+    assert vectors.requirement() is VectorStoreRequirement.LIBSQL
+    assert not await vectors.available()
+    with pytest.raises(VectorStoreUnavailableError):
+        await vectors.nearest(space.id, "m1", [1, 0, 0], TagFilter(), 5)
+
+
+async def test_a_lost_table_of_a_live_space_is_not_reported_as_retired(
+    engine: AsyncEngine,
+) -> None:
+    vectors = SqliteVectorIndex(engine=engine)
+    space = await vectors.create_space(SPEC, T0)
+    async with engine.begin() as connection:
+        await connection.execute(text(f"DROP TABLE retrieval_vec_{space.id}"))
+
+    with pytest.raises(OperationalError, match="no such table"):
+        await vectors.nearest(space.id, "m1", [1, 0, 0], TagFilter(), 5)
 
 
 async def test_sqlite_vec_is_loaded_only_by_a_search(engine: AsyncEngine) -> None:
