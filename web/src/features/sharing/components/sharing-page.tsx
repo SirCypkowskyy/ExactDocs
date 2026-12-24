@@ -1,29 +1,17 @@
-import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightLeft, Lock, ScrollText, Trash2, UserPlus } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { ArrowRightLeft, ScrollText, Trash2, UserPlus } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { ruleGrant, ruleSource } from "@/shared/lib/role-rules";
 import { usePageTitle } from "@/shared/lib/use-page-title";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/shared/ui/breadcrumb";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { type RowAction, restoreRowFocus } from "@/shared/ui/data-table/row-actions";
-import { DataTableSkeleton, TableError, TableMessage } from "@/shared/ui/data-table/states";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader, Section } from "@/shared/ui/page";
-import { Skeleton } from "@/shared/ui/skeleton";
-import { OutOfDate } from "@/shared/ui/states/load-failed";
 import { putGrant, revokeGrant, sharingKey, sharingSummaryQueryOptions } from "../api/grants";
 import { ROLE_ICONS } from "../constants";
 import { messages } from "../messages";
@@ -31,22 +19,14 @@ import {
   explainSharingError,
   type Grant,
   type GrantedRole,
-  type GrantList,
   givableRoles,
   grantKey,
 } from "../model/grant";
+import { GrantsBody } from "./grants-body";
 import { GrantsTable } from "./grants-table";
 import { ShareDialog } from "./share-dialog";
+import { type Props, SharingBreadcrumb } from "./sharing-breadcrumb";
 import { TransferDialog } from "./transfer-dialog";
-
-interface Props {
-  owner: string;
-  repo: string;
-  /** The library's ID (`/owner/repo`), title and `logo` (its version), for the header. */
-  libraryId: string;
-  title?: string | undefined;
-  logo?: string | null | undefined;
-}
 
 /** Who may read, change and manage one library; its admins share it, its creator hands it over. */
 export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
@@ -280,113 +260,8 @@ export function SharingPage({ owner, repo, libraryId, title, logo }: Props) {
   );
 }
 
-/** The grants in each of their states: loading, refused, failed, never shared, or the table. */
-function GrantsBody({
-  summary,
-  shareAction,
-  children,
-}: {
-  summary: UseQueryResult<GrantList>;
-  shareAction: ReactNode;
-  children: (caller: GrantList["caller_role"]) => ReactNode;
-}) {
-  const t = useMessages(messages);
-  if (summary.isPending) return <GrantsSkeleton />;
-  if (summary.error instanceof HttpError && summary.error.status === 403) {
-    return (
-      <TableMessage icon={Lock} title={t.page.adminsOnlyTitle}>
-        {t.page.adminsOnly}
-      </TableMessage>
-    );
-  }
-  if (summary.isLoadingError) {
-    return (
-      <TableError
-        message={`${t.table.loadFailed} ${explainSharingError(summary.error)}`}
-        query={summary}
-      />
-    );
-  }
-  return (
-    <>
-      <OutOfDate query={summary} />
-      {summary.data.total === 0 ? (
-        <TableMessage icon={UserPlus} title={t.page.emptyTitle} action={shareAction}>
-          {t.page.empty}
-        </TableMessage>
-      ) : (
-        children(summary.data.caller_role)
-      )}
-    </>
-  );
-}
-
-function SharingBreadcrumb({ owner, repo, libraryId }: Omit<Props, "title" | "logo">) {
-  const t = useMessages(messages);
-  return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link to="/">{t.page.libraries}</Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild className="font-mono text-small">
-            <Link to="/libraries/$owner/$repo" params={{ owner, repo }}>
-              {libraryId}
-            </Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage>{t.page.title}</BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-}
-
 function Owner({ creator }: { creator: string | null }) {
   const t = useMessages(messages);
   if (creator === null) return <>{t.page.noCreator}</>;
   return <>{t.page.createdBy(<span className="font-medium text-foreground">{creator}</span>)}</>;
-}
-
-/** The grants table as it will stand: the toolbar, then rows of who, kind and role. */
-function GrantsSkeleton() {
-  const t = useMessages(messages);
-  return (
-    <div aria-busy="true" className="pending-in">
-      <p role="status" className="sr-only">
-        {t.page.loading}
-      </p>
-      <DataTableSkeleton
-        columns={[
-          { id: "subject", header: t.table.who, shape: "avatar" },
-          { id: "kind", header: t.table.kind, shape: "pill" },
-          { id: "role", header: t.table.role, shape: "pill" },
-        ]}
-        filters={2}
-        rows={4}
-      />
-    </div>
-  );
-}
-
-/** The sharing page while its library loads (the route's `pendingComponent`). */
-export function SharingSkeleton({ owner, repo }: { owner: string; repo: string }) {
-  const t = useMessages(messages);
-  return (
-    <Page aria-busy="true" className="pending-in">
-      <PageHeader
-        mark={<Skeleton className="size-9 rounded-md" />}
-        title={t.page.title}
-        description={t.page.description}
-        above={<SharingBreadcrumb owner={owner} repo={repo} libraryId={`/${owner}/${repo}`} />}
-      />
-      <GrantsSkeleton />
-    </Page>
-  );
 }

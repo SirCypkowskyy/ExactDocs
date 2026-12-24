@@ -1,6 +1,8 @@
 import { aiLabels } from "@/shared/lib/ai-queries";
 import { defineMessages, formatNumber, plural } from "@/shared/lib/i18n";
 import { money } from "./constants";
+import { modesMessages } from "./messages/modes";
+import { usageMessages } from "./messages/usage";
 
 /*
  * The instance AI page's strings: providers and roles, embedding progress, usage and budgets.
@@ -95,113 +97,8 @@ export const messages = defineMessages(
       ) =>
         `${done}%: ${formatNumber(chunksEmbedded, "en")} of ${plural.en(chunks, { one: "# chunk", other: "# chunks" })}, ${formatNumber(versionsEmbedded, "en")} of ${plural.en(versions, { one: "# version", other: "# versions" })}`,
     },
-    usage: {
-      title: "Usage and budgets",
-      description:
-        "What AI calls spent today and this month (UTC), and what is left of each budget. A used-up budget skips the paid step; searches still answer.",
-      searchesPerMinute: "LLM searches per minute per caller: ",
-      notLimited: "not limited",
-      table: "Usage table",
-      scope: "Scope",
-      today: "Today",
-      thisMonth: "This month",
-      budgets: "Budgets",
-      /** The table's filters: the kind of scope, and where it stands against its budgets. */
-      kind: "Kind",
-      budgetFilter: "Budget",
-      scopeKinds: {
-        instance: "Instance",
-        embedding: "Embedding runs",
-        library: "Libraries",
-        user: "Accounts",
-      },
-      budgetStates: {
-        reached: "Used up",
-        near: "Near the limit",
-        within: "Within budget",
-        none: "No budget",
-      },
-      find: "Find a scope",
-      findPlaceholder: "A library or an account",
-      noMatch: "No scope matches",
-      empty: "Nothing has been spent yet",
-      scopes: {
-        instance: "The instance",
-        embedding: "Embedding runs",
-        library: (id: string) => `Library ${id}`,
-        account: (id: string) => `Account ${id}`,
-      },
-      /** "3,000 tokens (+1,200 local, not budgeted) · 3 calls, 1 unpriced". */
-      spent: (tokens: number, local: number, calls: number, unpriced: number) =>
-        `${plural.en(tokens, { one: "# token", other: "# tokens" })}${local ? ` (+${formatNumber(local, "en")} local, not budgeted)` : ""} · ${plural.en(calls, { one: "# call", other: "# calls" })}${unpriced ? `, ${formatNumber(unpriced, "en")} unpriced` : ""}`,
-      usdLeft: (left: string, limit: string) => `${left} of ${limit} left`,
-      tokensLeft: (left: number, limit: number) =>
-        `${formatNumber(left, "en")} of ${formatNumber(limit, "en")} tokens left`,
-      budget: (window: "day" | "month", parts: string) =>
-        `${window === "day" ? "Today" : "This month"}: ${parts}`,
-      reachedUntil: (when: string) => ` · reached until ${when}`,
-      used: (window: "day" | "month") =>
-        `${window === "day" ? "Today's" : "This month's"} budget used`,
-      tokens: (n: number) => plural.en(n, { one: "# token", other: "# tokens" }),
-      ownBudget: (own: string) =>
-        `The instance limit is lower than the library's own budget (${own}), so it applies.`,
-    },
-    /** A failed read or check, in words. */
-    modes: {
-      title: "Retrieval modes",
-      description:
-        "Which mode searches run in when a call names none, which modes this instance can run, and who may use them.",
-      loading: "Loading the retrieval modes",
-      instance: "Instance default",
-      instanceHint:
-        "Set with EXACTDOCS_AI__MODE, or mode under [ai] in the configuration file. A library's mode and an account's own come before it.",
-      best: "The best mode available",
-      bestHint: "BM25, until the benchmark makes another mode the default.",
-      rulesTitle: "Who may use which mode",
-      rulesNote:
-        "An account that no rule matches may use every mode. One that rules match may use every mode they list, and always BM25. A call for another mode is refused; a default it may not use falls back.",
-      none: "No rule yet: every account may use every mode.",
-      listLabel: "Mode rules",
-      kind: { role: "Role", group: "Group" },
-      roleNames: { user: "User accounts", admin: "Operators" },
-      configured: "Configuration file",
-      edit: (subject: string) => `Change the rule of ${subject}`,
-      remove: (subject: string) => `Remove the rule of ${subject}`,
-      add: "Add a rule",
-      formTitle: "A rule",
-      ruleFor: "The rule is for",
-      role: "Account role",
-      group: "Group name",
-      groupHint:
-        "As ExactDocs stores it, with the provider's prefix: the name a library's sharing page uses.",
-      groupMissing: "Name the group.",
-      allowed: "Modes they may use",
-      allowedHint: "Modes that cannot run on this instance yet cannot be ticked.",
-      save: "Save rule",
-      saved: (subject: string) => `Saved the rule of ${subject}`,
-      removeTitle: (subject: string) => `Remove the rule of ${subject}?`,
-      removeBody: "It stops limiting anyone at their next search.",
-      removed: (subject: string) => `Removed the rule of ${subject}`,
-    },
-    account: {
-      title: "Your search mode",
-      description:
-        "The mode your searches use when a call names none, in the web UI and through your API tokens. A call can still ask for another mode you may use.",
-      loading: "Loading your search mode",
-      legend: "Your default mode",
-      inherit: "No default of my own",
-      inheritHint: "The library's mode applies, else the instance's.",
-      limited: "An operator limits which modes your account may use.",
-      effective: (mode: string) =>
-        `Your searches use ${mode} now, on a library with no mode of its own.`,
-      fellBack: {
-        mode_not_allowed:
-          "Your account may no longer use the mode that was set, so the next one answers.",
-        other: "The mode that was set can't run now, so the next one answers.",
-      },
-      saved: (mode: string) => `Your searches now default to ${mode}`,
-      cleared: "Your searches follow the library's mode again",
-    },
+    ...usageMessages.en,
+    ...modesMessages.en,
     errors: {
       sessionEnded: "Your session ended. Sign in again.",
       adminsOnly: "Only admins can see the instance's AI settings.",
@@ -288,111 +185,8 @@ export const messages = defineMessages(
       progress: (done, chunksEmbedded, chunks, versionsEmbedded, versions) =>
         `${done}%: ${formatNumber(chunksEmbedded, "pl")} z ${plural.pl(chunks, { one: "# fragmentu", few: "# fragmentów", many: "# fragmentów" })}, ${formatNumber(versionsEmbedded, "pl")} z ${formatNumber(versions, "pl")} wersji`,
     },
-    usage: {
-      title: "Zużycie i budżety",
-      description:
-        "Ile wydały wywołania AI dziś i w tym miesiącu (UTC) oraz ile zostało z każdego budżetu. Po wyczerpaniu budżetu płatny krok jest pomijany; wyszukiwanie nadal odpowiada.",
-      searchesPerMinute: "Wyszukiwania LLM na minutę dla jednego wywołującego: ",
-      notLimited: "bez limitu",
-      table: "Tabela zużycia",
-      scope: "Zakres",
-      today: "Dziś",
-      thisMonth: "Ten miesiąc",
-      budgets: "Budżety",
-      kind: "Rodzaj",
-      budgetFilter: "Budżet",
-      scopeKinds: {
-        instance: "Instancja",
-        embedding: "Przebiegi embeddingu",
-        library: "Biblioteki",
-        user: "Konta",
-      },
-      budgetStates: {
-        reached: "Wyczerpany",
-        near: "Blisko limitu",
-        within: "W ramach budżetu",
-        none: "Bez budżetu",
-      },
-      find: "Znajdź zakres",
-      findPlaceholder: "Biblioteka lub konto",
-      noMatch: "Żaden zakres nie pasuje",
-      empty: "Jeszcze nic nie wydano",
-      scopes: {
-        instance: "Instancja",
-        embedding: "Przebiegi embeddingu",
-        library: (id) => `Biblioteka ${id}`,
-        account: (id) => `Konto ${id}`,
-      },
-      spent: (tokens, local, calls, unpriced) =>
-        `${plural.pl(tokens, { one: "# token", few: "# tokeny", many: "# tokenów" })}${local ? ` (+${formatNumber(local, "pl")} lokalnie, poza budżetem)` : ""} · ${plural.pl(calls, { one: "# wywołanie", few: "# wywołania", many: "# wywołań" })}${unpriced ? `, bez wyceny: ${formatNumber(unpriced, "pl")}` : ""}`,
-      usdLeft: (left, limit) => `zostało ${left} z ${limit}`,
-      tokensLeft: (left, limit) =>
-        `zostało ${formatNumber(left, "pl")} z ${plural.pl(limit, { one: "# tokena", few: "# tokenów", many: "# tokenów" })}`,
-      budget: (window, parts) => `${window === "day" ? "Dziś" : "W tym miesiącu"}: ${parts}`,
-      reachedUntil: (when) => ` · wyczerpany do ${when}`,
-      used: (window) =>
-        window === "day"
-          ? "Wykorzystanie dzisiejszego budżetu"
-          : "Wykorzystanie budżetu na ten miesiąc",
-      tokens: (n) => plural.pl(n, { one: "# token", few: "# tokeny", many: "# tokenów" }),
-      ownBudget: (own) =>
-        `Limit instancji jest niższy niż własny budżet biblioteki (${own}), więc to on obowiązuje.`,
-    },
-    modes: {
-      title: "Tryby wyszukiwania",
-      description:
-        "W jakim trybie działają wyszukiwania, gdy wywołanie go nie podaje, które tryby ta instancja może uruchomić i kto może ich używać.",
-      loading: "Wczytywanie trybów wyszukiwania",
-      instance: "Domyślny dla instancji",
-      instanceHint:
-        "Ustawiany przez EXACTDOCS_AI__MODE albo mode w sekcji [ai] pliku konfiguracyjnego. Tryb biblioteki i własny tryb konta mają przed nim pierwszeństwo.",
-      best: "Najlepszy dostępny tryb",
-      bestHint: "BM25, dopóki benchmark nie uczyni domyślnym innego trybu.",
-      rulesTitle: "Kto może używać którego trybu",
-      rulesNote:
-        "Konto, do którego nie pasuje żadna reguła, może używać każdego trybu. Konto, do którego pasują reguły, może używać każdego trybu z tych reguł i zawsze BM25. Wywołanie z innym trybem jest odrzucane, a niedozwolony tryb domyślny ustępuje następnemu.",
-      none: "Brak reguł: każde konto może używać każdego trybu.",
-      listLabel: "Reguły trybów",
-      kind: { role: "Rola", group: "Grupa" },
-      roleNames: { user: "Konta użytkowników", admin: "Operatorzy" },
-      configured: "Plik konfiguracyjny",
-      edit: (subject) => `Zmień regułę: ${subject}`,
-      remove: (subject) => `Usuń regułę: ${subject}`,
-      add: "Dodaj regułę",
-      formTitle: "Reguła",
-      ruleFor: "Reguła dotyczy",
-      role: "Rola konta",
-      group: "Nazwa grupy",
-      groupHint:
-        "Tak, jak przechowuje ją ExactDocs, z prefiksem dostawcy: nazwa używana na stronie udostępniania biblioteki.",
-      groupMissing: "Podaj nazwę grupy.",
-      allowed: "Tryby, których mogą używać",
-      allowedHint: "Trybów, których ta instancja nie może jeszcze uruchomić, nie da się zaznaczyć.",
-      save: "Zapisz regułę",
-      saved: (subject) => `Zapisano regułę: ${subject}`,
-      removeTitle: (subject) => `Usunąć regułę: ${subject}?`,
-      removeBody: "Przestanie kogokolwiek ograniczać przy następnym wyszukiwaniu.",
-      removed: (subject) => `Usunięto regułę: ${subject}`,
-    },
-    account: {
-      title: "Twój tryb wyszukiwania",
-      description:
-        "Tryb, którego używają Twoje wyszukiwania, gdy wywołanie go nie podaje, w interfejsie i przez Twoje tokeny API. Wywołanie może nadal poprosić o inny tryb, którego możesz używać.",
-      loading: "Wczytywanie Twojego trybu wyszukiwania",
-      legend: "Twój tryb domyślny",
-      inherit: "Bez własnego trybu domyślnego",
-      inheritHint: "Obowiązuje tryb biblioteki, a gdy go nie ma, tryb instancji.",
-      limited: "Operator ogranicza tryby, których może używać Twoje konto.",
-      effective: (mode) =>
-        `Twoje wyszukiwania używają teraz trybu ${mode} w bibliotece bez własnego trybu.`,
-      fellBack: {
-        mode_not_allowed:
-          "Twoje konto nie może już używać ustawionego trybu, więc odpowiada następny.",
-        other: "Ustawiony tryb nie może teraz działać, więc odpowiada następny.",
-      },
-      saved: (mode) => `Twoje wyszukiwania domyślnie używają teraz trybu ${mode}`,
-      cleared: "Twoje wyszukiwania znów używają trybu biblioteki",
-    },
+    ...usageMessages.pl,
+    ...modesMessages.pl,
     errors: {
       sessionEnded: "Twoja sesja wygasła. Zaloguj się ponownie.",
       adminsOnly: "Tylko administratorzy widzą ustawienia AI instancji.",

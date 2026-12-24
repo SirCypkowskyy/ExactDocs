@@ -1,32 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Route, Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Plus, Route } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { card } from "@/shared/config/recipes";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
-import { modeHelp, modeWords, type RetrievalMode } from "@/shared/lib/retrieval-modes";
-import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/ui/badge";
-import { Button, IconButton } from "@/shared/ui/button";
+import { modeHelp, type RetrievalMode } from "@/shared/lib/retrieval-modes";
+import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import { Field } from "@/shared/ui/field";
-import { FormAlert } from "@/shared/ui/form-alert";
 import { ModePicker } from "@/shared/ui/mode-picker";
 import { Section } from "@/shared/ui/page";
-import { SelectField } from "@/shared/ui/select-field";
 import {
   accountRetrievalQueryOptions,
   type ModeRule,
-  type ModeRuleKind,
-  type ModeRules,
   modeRulesQueryOptions,
   removeModeRule,
-  saveModeRule,
   setAccountMode,
 } from "../api/modes";
 import { NEW_RULE } from "../constants";
 import { messages } from "../messages";
 import { explainModeError } from "../model/ai";
+import { RuleForm } from "./modes/rule-form";
+import { RuleList } from "./modes/rule-list";
+import { type Draft, subjectName } from "./modes/subject";
 import { stateMessages } from "./states/messages";
 import { Problem } from "./states/problems";
 import { ModePickerSkeleton } from "./states/skeletons";
@@ -87,189 +81,6 @@ export function AccountModeSettings() {
         </div>
       )}
     </Section>
-  );
-}
-
-export type Draft = { kind: ModeRuleKind; subject: string; modes: RetrievalMode[] };
-
-type Words = (typeof messages)["en"]["modes"];
-
-/** A rule's role or group as people read it: a role by its name, a group as it is stored. */
-const subjectName = (rule: Pick<ModeRule, "kind" | "subject">, t: Words) =>
-  rule.kind === "role" && (rule.subject === "user" || rule.subject === "admin")
-    ? t.roleNames[rule.subject]
-    : rule.subject;
-
-/** The rules in force; a stored one can be changed or removed, a configured one only read. */
-function RuleList({
-  rules,
-  onEdit,
-  onRemove,
-}: {
-  rules: readonly ModeRule[];
-  onEdit: (rule: ModeRule) => void;
-  onRemove: (rule: ModeRule) => void;
-}) {
-  const t = useMessages(messages).modes;
-  const names = useMessages(modeHelp);
-  if (rules.length === 0) {
-    return <p className={cn(card, "p-4 text-body text-muted-foreground")}>{t.none}</p>;
-  }
-  return (
-    <ul aria-label={t.listLabel} className={cn(card, "divide-y divide-rule px-4")}>
-      {rules.map((rule) => (
-        <li key={`${rule.kind}:${rule.subject}`} className="flex items-center gap-3 py-2.5">
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-medium">
-              <span className="text-muted-foreground">{t.kind[rule.kind]}</span>
-              <span
-                className={cn(
-                  "[overflow-wrap:anywhere]",
-                  rule.kind === "group" && "font-mono text-mono",
-                )}
-              >
-                {subjectName(rule, t)}
-              </span>
-              {rule.configured && <Badge>{t.configured}</Badge>}
-            </p>
-            <p className="text-small text-muted-foreground">
-              {rule.modes.map((mode) => names[mode].name).join(", ")}
-            </p>
-          </div>
-          {!rule.configured && (
-            <>
-              <IconButton
-                size="icon-sm"
-                label={t.edit(subjectName(rule, t))}
-                onClick={() => onEdit(rule)}
-              >
-                <Pencil aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                size="icon-sm"
-                variant="destructive"
-                label={t.remove(subjectName(rule, t))}
-                onClick={() => onRemove(rule)}
-              >
-                <Trash2 aria-hidden="true" />
-              </IconButton>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Sets the modes of one role or group; saving replaces the rule it had. */
-function RuleForm({
-  draft,
-  setDraft,
-  modes,
-  onDone,
-}: {
-  draft: Draft;
-  setDraft: (draft: Draft) => void;
-  modes: ModeRules["modes"];
-  onDone: () => void;
-}) {
-  const t = useMessages(messages).modes;
-  const c = useMessages(common);
-  const words = useMessages(modeWords);
-  const { save: failed } = useMessages(stateMessages);
-  const queryClient = useQueryClient();
-  const [missing, setMissing] = useState(false);
-  const save = useMutation({
-    mutationFn: saveModeRule,
-    onSuccess: (rule) => {
-      onDone();
-      toast.success(t.saved(subjectName(rule, t)));
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: modeRulesQueryOptions().queryKey }),
-  });
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (save.isPending) return;
-    const subject = draft.subject.trim();
-    setMissing(!subject);
-    if (!subject) return document.getElementById("mode-rule-subject")?.focus();
-    // BM25 is always allowed: it is sent with the rest, so the stored rule says what applies.
-    save.mutate({
-      ...draft,
-      subject,
-      modes: [...new Set<RetrievalMode>(["bm25", ...draft.modes])],
-    });
-  }
-
-  return (
-    <form onSubmit={submit} noValidate className={cn(card, "fade-in flex flex-col gap-4 p-4")}>
-      <h4 className="text-body font-semibold">{t.formTitle}</h4>
-      <FormAlert
-        id="mode-rule-alert"
-        message={save.isError ? `${failed.rule} ${explainModeError(save.error)}` : undefined}
-        cause={save.error}
-      />
-      <fieldset className="flex flex-col gap-1">
-        <legend className="text-body font-medium">{t.ruleFor}</legend>
-        <div className="flex flex-wrap gap-x-5">
-          {(["group", "role"] as const).map((kind) => (
-            <label key={kind} className="inline-flex min-h-11 cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                name="mode-rule-kind"
-                checked={draft.kind === kind}
-                onChange={() =>
-                  setDraft({ ...draft, kind, subject: kind === "role" ? "user" : "" })
-                }
-                className="size-4 accent-primary"
-              />
-              {t.kind[kind]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {draft.kind === "role" ? (
-        <SelectField
-          id="mode-rule-subject"
-          label={t.role}
-          value={draft.subject}
-          onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
-        >
-          <option value="user">{t.roleNames.user}</option>
-          <option value="admin">{t.roleNames.admin}</option>
-        </SelectField>
-      ) : (
-        <Field
-          id="mode-rule-subject"
-          label={t.group}
-          hint={t.groupHint}
-          value={draft.subject}
-          onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
-          error={missing && !draft.subject.trim() ? t.groupMissing : undefined}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-      )}
-      <ModePicker
-        multiple
-        legend={t.allowed}
-        hint={t.allowedHint}
-        modes={modes}
-        value={draft.modes}
-        onChange={(next) => setDraft({ ...draft, modes: next })}
-        locked={{ bm25: words.alwaysAllowed }}
-      />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onDone}>
-          {c.cancel}
-        </Button>
-        <Button type="submit" variant="outline" pending={save.isPending}>
-          {t.save}
-        </Button>
-      </div>
-    </form>
   );
 }
 
