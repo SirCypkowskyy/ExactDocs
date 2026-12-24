@@ -145,5 +145,3 @@ packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	sing
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	webhook_provider	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	13	packages/exactdocs/src/exactdocs/ingestion/module.py
 packages/exactdocs/src/exactdocs/ingestion/module/_jobs/_handlers.py	builder-tuple	import_job	1	packages/exactdocs/src/exactdocs/ingestion/module.py
-packages/exactdocs/src/exactdocs/ingestion/ports/driven/_unsplit.py	module-size	lines	1213	packages/exactdocs/src/exactdocs/ingestion/ports/driven.py
-packages/exactdocs/src/exactdocs/ingestion/ports/driving.py	module-size	lines	420

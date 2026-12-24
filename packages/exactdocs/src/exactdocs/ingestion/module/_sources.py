@@ -8,7 +8,7 @@ from exactdocs.ingestion.module._absent._stores._no_known_libraries import NoKno
 from exactdocs.ingestion.module._absent._stores._no_texts import NoTexts
 from exactdocs.ingestion.module._library_contents import LibraryContents
 from exactdocs.ingestion.module._library_edits import LibraryEdits
-from exactdocs.ingestion.module._scheduling import Scheduling
+from exactdocs.ingestion.module._remote import Scheduling
 from exactdocs.ingestion.ports.driven import JobRepository, KnownLibraries, LibraryTexts
 from exactdocs.ingestion.ports.driving import ApplySources, PlanSources
 from exactdocs.ingestion.use_cases import ApplySourcesUseCase, PlanSourcesUseCase, SourcesReader

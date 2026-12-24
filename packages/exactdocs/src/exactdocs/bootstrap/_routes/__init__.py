@@ -3,4 +3,5 @@
 Private to bootstrap: ``http`` is the only caller of each function here.
 
 - ``identity``: the routes of sign-in, accounts, tokens and sharing, and who may call them.
+- ``ingestion``: the routes of adding, syncing and removing libraries, their jobs and webhooks.
 """

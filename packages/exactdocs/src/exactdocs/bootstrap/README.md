@@ -16,8 +16,8 @@ What goes where:
 - ``_wire/``: how the container builds each domain module, how it starts the AI models, and
   the worker and release check it runs beside them. Private to bootstrap: each builder has
   one caller.
-- ``_routes/``: how ``http`` adds identity's routers and who may call them. Private to
-  bootstrap too.
+- ``_routes/``: how ``http`` adds identity's and ingestion's routers and who may call them.
+  Private to bootstrap too.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
   domains it asks.
