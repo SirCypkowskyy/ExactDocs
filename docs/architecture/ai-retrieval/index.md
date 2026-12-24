@@ -60,7 +60,7 @@ Bootstrap's `ModelFactory` is `AiModels`: `local` profiles go to `LocalModels`
 
 ### The adapters
 
-`retrieval/adapters/driven/local_models.py`: `LocalEmbeddings`, `LocalReranker`.
+`retrieval/adapters/driven/local_models/`: `LocalEmbeddings`, `LocalReranker`.
 
 - They never import fastembed: they call the loaded model through small structural types.
 - Document batches (at most 16 texts) run on a one-worker pool; query embeddings and reranks on a

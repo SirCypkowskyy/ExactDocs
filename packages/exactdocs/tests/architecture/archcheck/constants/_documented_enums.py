@@ -111,7 +111,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "ingestion/models/_libraries/_sources_plan:_repository_key.return": (
         "any URL; the quoted values are the suffixes it loses"
     ),
-    "retrieval/adapters/driven/ai_answerer_sdk:article_outline.path": (
+    "retrieval/adapters/driven/ai_answerer_sdk/_agent:article_outline.path": (
         "an article path; the quoted names are the tools that give it"
     ),
     "retrieval/adapters/driving/mcp/_reading:register_reading_tools.read_chunk_tool.chunk_id": (

@@ -20,10 +20,8 @@ from pydantic_ai.models.instrumented import InstrumentationSettings, Instrumente
 from pydantic_ai.workspaces import WorkspaceReadOnlyError
 
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
-from exactdocs.retrieval.adapters.driven.ai_guidance_sdk import (
-    GuidanceBackend,
-    _estimated_tokens,
-)
+from exactdocs.retrieval.adapters.driven.ai_guidance_sdk import GuidanceBackend
+from exactdocs.retrieval.adapters.driven.ai_guidance_sdk._usage_floor import _estimated_tokens
 from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryChunkRepository,
     InMemoryDefaultVersions,
