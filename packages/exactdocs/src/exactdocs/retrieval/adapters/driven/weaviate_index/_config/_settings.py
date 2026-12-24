@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from weaviate.classes.query import HybridFusion
 
-from exactdocs.retrieval.adapters.driven.weaviate_index._collections import Connect
+from exactdocs.retrieval.adapters.driven.weaviate_index._connection import Connect
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
