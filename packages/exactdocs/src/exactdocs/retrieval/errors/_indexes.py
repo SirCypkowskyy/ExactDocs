@@ -97,8 +97,9 @@ class IndexBackendUnavailableError(DomainError):
             backend: The backend's registered name (``qdrant``, ``memory``...).
             reason: A short reason (an error type, a status), never a credential.
         """
-        super().__init__(f"the index backend {backend!r} is unavailable: {data(reason)}")
-        self.backend = backend
+        plain = str(backend)  # a ``StrEnum`` member would show its repr and be pickled as itself
+        super().__init__(f"the index backend {plain!r} is unavailable: {data(reason)}")
+        self.backend = plain
         self.reason = reason
 
 

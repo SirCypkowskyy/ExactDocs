@@ -44,6 +44,7 @@ from agent_bench.harness import (
 )
 from agent_bench.report import UNANSWERABLE, BenchReport, Spread, spread
 from exactdocs.retrieval.constants import CHARS_PER_TOKEN
+from exactdocs.retrieval.kinds import Detail
 from fixture_repo import git
 from retrieval_eval.dataset import Question, parts_of
 from retrieval_eval.stats import DEFAULT as DEFAULT_STATS
@@ -261,7 +262,7 @@ async def searched(shape: shapes.Shape, server: shapes.Call, args: dict[str, Any
         snippets.
     """
     if shape.served:
-        detail = "detailed" if args.get("detail") == "detailed" else "concise"
+        detail = Detail.DETAILED if args.get("detail") == Detail.DETAILED else Detail.CONCISE
         return await shapes.served_search(
             await server(SEARCH, args), server, detail, quiet=shape.quiet
         )

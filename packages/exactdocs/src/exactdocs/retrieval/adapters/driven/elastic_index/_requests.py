@@ -11,9 +11,8 @@ from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_FIELD_BOOSTS,
     ELASTIC_TIE_BREAKER,
     ELASTIC_WORDS_PATTERN,
-    OPENSEARCH_BACKEND,
-    ElasticFlavour,
 )
+from exactdocs.retrieval.kinds import ElasticFlavour
 from exactdocs.retrieval.models import (
     IndexEntry,
     TagFilter,
@@ -149,7 +148,7 @@ def settings(options: ElasticOptions, flavour: ElasticFlavour) -> Json:
     index: Json = {"number_of_shards": options.number_of_shards}
     if options.number_of_replicas is not None:
         index["number_of_replicas"] = options.number_of_replicas
-    if flavour == OPENSEARCH_BACKEND:
+    if flavour == ElasticFlavour.OPENSEARCH:
         index["knn"] = True
     return {
         "index": index,
@@ -196,7 +195,7 @@ def mappings(flavour: ElasticFlavour, dimensions: int | None) -> Json:
         "body": words,
         "identifiers": {"type": "text", "analyzer": "exactdocs_identifiers"},
     }
-    if dimensions is not None and flavour == OPENSEARCH_BACKEND:
+    if dimensions is not None and flavour == ElasticFlavour.OPENSEARCH:
         properties["vector"] = {
             "type": "knn_vector",
             "dimension": dimensions,

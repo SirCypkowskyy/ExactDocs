@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import SearchDocsQuery, SearchDocsTextResult
-from exactdocs.retrieval.models import Detail
+from exactdocs.retrieval.kinds import Detail
 from exactdocs.retrieval.use_cases._response_size import text_budget
 from exactdocs.retrieval.use_cases._searching._docs import SearchDocsUseCase
 
@@ -19,7 +19,7 @@ class SearchDocsTextUseCase:
     ``text_budget``'s, the best chunk whole up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``."""
 
     async def __call__(
-        self, query: SearchDocsQuery, *, detail: Detail = "concise", caller: str | None = None
+        self, query: SearchDocsQuery, *, detail: Detail = Detail.CONCISE, caller: str | None = None
     ) -> SearchDocsTextResult:
         """Search, and say how much of the chunks the text may carry.
 

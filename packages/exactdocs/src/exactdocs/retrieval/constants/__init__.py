@@ -124,12 +124,6 @@ from exactdocs.retrieval.constants._queries import (
     UNKNOWN_MANIFEST_GRACE,
     WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
-from exactdocs.retrieval.constants._search_servers import (
-    ELASTIC_MIN_MAJOR,
-    ELASTICSEARCH_BACKEND,
-    OPENSEARCH_BACKEND,
-    ElasticFlavour,
-)
 from exactdocs.retrieval.constants._spending import (
     DEFAULT_EMBEDDING_BATCH,
     ESTIMATE_NOTE,
@@ -167,8 +161,6 @@ __all__ = [
     "DEFAULT_SANDBOX_SUSPENSIONS",
     "DENSE_RUN_MIN_CHARS",
     "DUCKDB_CONFIG",
-    "ELASTICSEARCH_BACKEND",
-    "ELASTIC_MIN_MAJOR",
     "ESTIMATE_NOTE",
     "EXPLORER_GUIDANCE",
     "EXPLORER_INSTRUCTIONS",
@@ -240,7 +232,6 @@ __all__ = [
     "MORE_MATCHES",
     "NOTICE_HEADER",
     "NOT_SHOWN",
-    "OPENSEARCH_BACKEND",
     "PATH_WEIGHT",
     "PG_SEARCH_BOOSTS",
     "PG_SEARCH_QUIET_SCANS",
@@ -269,5 +260,4 @@ __all__ = [
     "UNKNOWN_MANIFEST_GRACE",
     "VECTOR_MMAP_BYTES",
     "WHOLE_FIRST_CHUNK_TOKEN_CAP",
-    "ElasticFlavour",
 ]

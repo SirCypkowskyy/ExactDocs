@@ -6,7 +6,7 @@ from http import HTTPMethod, HTTPStatus
 
 from exactdocs.retrieval.adapters.driven.elastic_index._cluster import Cluster
 from exactdocs.retrieval.adapters.driven.elastic_index._requests import doc_id, document, text_query
-from exactdocs.retrieval.constants._search_servers import ELASTIC_PAGE, ElasticFlavour
+from exactdocs.retrieval.constants._search_servers import ELASTIC_PAGE
 from exactdocs.retrieval.models import (
     BackendHit,
     HeldVersion,
@@ -25,9 +25,9 @@ class ElasticSearchBackend:
     """The connection and options."""
 
     @property
-    def name(self) -> ElasticFlavour:
-        """The registered name (``elasticsearch`` or ``opensearch``)."""
-        return self.cluster.name
+    def name(self) -> str:
+        """The cluster's registered name, as plain text: messages quote it with ``!r``."""
+        return self.cluster.name.value
 
     @property
     def index(self) -> str:

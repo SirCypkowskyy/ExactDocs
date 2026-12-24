@@ -53,7 +53,8 @@ from exactdocs.retrieval.dtos import (
     SearchDocsTextResult,
     SearchResultOut,
 )
-from exactdocs.retrieval.models import Detail, Packed
+from exactdocs.retrieval.kinds import Detail
+from exactdocs.retrieval.models import Packed
 from exactdocs.retrieval.use_cases import text_budget
 
 JSON: Final[str] = "json"
@@ -788,7 +789,7 @@ def budget_of(shape: Shape, detail: object) -> int:
     Returns:
         The shape's budget, ``DETAILED`` times it for ``detailed``.
     """
-    return shape.budget * (DETAILED if detail == "detailed" else 1)
+    return shape.budget * (DETAILED if detail == Detail.DETAILED else 1)
 
 
 def hook(shape: Shape) -> ProcessToolCallback:
@@ -890,7 +891,7 @@ async def served_hook(
         return result
     if name == READ_CHUNK:
         return _recorded(ctx, "\n\n".join([result["notice"], result["content"]]))
-    detail = "detailed" if args.get("detail") == "detailed" else "concise"
+    detail = Detail.DETAILED if args.get("detail") == Detail.DETAILED else Detail.CONCISE
     found = await served_search(result, call_tool, detail, quiet=quiet)
     await _take(ctx, found, call_tool)
     return _recorded(ctx, found.text)

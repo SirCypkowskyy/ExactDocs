@@ -17,8 +17,8 @@ from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
 from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_DISTANCE_DECIMALS,
     ELASTIC_MAX_CANDIDATES,
-    OPENSEARCH_BACKEND,
 )
+from exactdocs.retrieval.kinds import ElasticFlavour
 from exactdocs.retrieval.models import (
     BackendHit,
     BackendNeighbour,
@@ -173,7 +173,7 @@ class ElasticVectorQueries:
         words = text_query(manifest_ids, query, tag_filter)
         params: dict[str, str] | None = None
         body: Json
-        if self.cluster.flavour == OPENSEARCH_BACKEND:
+        if self.cluster.flavour == ElasticFlavour.OPENSEARCH:
             knn = self._knn(manifest_ids, vector, tag_filter, window)["query"]
             body = {"size": window, "query": {"hybrid": {"queries": [words, knn]}}}
             params = {"search_pipeline": self.pipeline}
@@ -263,7 +263,7 @@ class ElasticVectorQueries:
         """
         wanted = {"bool": {"filter": filters(manifest_ids, tag_filter)}}
         values = [float(v) for v in vector]
-        if self.cluster.flavour == OPENSEARCH_BACKEND:
+        if self.cluster.flavour == ElasticFlavour.OPENSEARCH:
             return {"query": {"knn": {"vector": {"vector": values, "k": k, "filter": wanted}}}}
         candidates = min(max(k, self.cluster.options.num_candidates), ELASTIC_MAX_CANDIDATES)
         return {

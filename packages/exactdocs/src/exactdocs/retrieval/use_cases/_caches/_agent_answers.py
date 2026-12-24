@@ -12,9 +12,9 @@ from exactdocs.retrieval.constants._cache import (
 )
 from exactdocs.retrieval.constants._modes import QUERY_EMBEDDING_TIMEOUT
 from exactdocs.retrieval.errors import AgentCacheError
+from exactdocs.retrieval.kinds import AgentCacheAudience
 from exactdocs.retrieval.models import (
     AgentBounds,
-    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     BudgetLimit,
@@ -69,7 +69,7 @@ class AgentAnswerCaching:
     """How similar (0 to 1) a question must be to a cached one to reuse its answer; ``None``:
     ``DEFAULT_AGENT_CACHE_THRESHOLD`` with an embedding model, else
     ``DEFAULT_BM25_CACHE_THRESHOLD``."""
-    audience: AgentCacheAudience = "library"
+    audience: AgentCacheAudience = AgentCacheAudience.LIBRARY
     """Who shares answers: ``library`` (every caller of the version) or ``caller``."""
     timeout: float = QUERY_EMBEDDING_TIMEOUT
     """Seconds to wait for the question's embedding before comparing words only."""
@@ -200,7 +200,11 @@ class AgentAnswerCaching:
             Empty with ``scope = "library"``; with ``"caller"``, an HMAC of the caller (never
             the account name itself).
         """
-        return caller_audience(caller, key=self.key) if self.audience == "caller" else ""
+        return (
+            caller_audience(caller, key=self.key)
+            if self.audience == AgentCacheAudience.CALLER
+            else ""
+        )
 
     async def store(
         self,

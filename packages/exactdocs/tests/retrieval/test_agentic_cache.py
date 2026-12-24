@@ -12,12 +12,12 @@ from collections.abc import AsyncGenerator, AsyncIterator, Collection, Sequence
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 
 import psycopg
 import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
+from pydantic import ValidationError
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -60,7 +60,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
     SetLibraryRetrievalCommand,
 )
-from exactdocs.retrieval.kinds import ModelRole, SpendScope
+from exactdocs.retrieval.kinds import AgentCacheAudience, ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentCacheScope,
@@ -363,7 +363,7 @@ async def _world(
     *,
     threshold: float | None = None,
     enabled: bool = True,
-    scope: Literal["library", "caller"] = "library",
+    scope: AgentCacheAudience = AgentCacheAudience.LIBRARY,
     cache: AgentAnswerCache | None = None,
     budgets: Budgets | None = None,
     embeddings: QuestionModels | None = None,
@@ -812,6 +812,16 @@ def test_the_cache_is_opt_in_by_default() -> None:
     assert AiSettings().agentic_cache.enabled is False
 
 
+@pytest.mark.parametrize("scope", ["library", "caller"])
+def test_the_scope_setting_reads_and_writes_its_two_values(scope: str) -> None:
+    settings = AiSettings.model_validate({"agentic_cache": {"scope": scope}})
+
+    assert settings.agentic_cache.scope is AgentCacheAudience(scope)
+    assert settings.model_dump(mode="json")["agentic_cache"]["scope"] == scope
+    with pytest.raises(ValidationError, match="Input should be 'library' or 'caller'"):
+        AiSettings.model_validate({"agentic_cache": {"scope": scope.title()}})
+
+
 async def test_turned_on_with_an_embedding_model_a_re_ask_hits() -> None:
     world = await _world(embeddings=QuestionModels())
     await _ask(world, FIRST)
@@ -820,7 +830,7 @@ async def test_turned_on_with_an_embedding_model_a_re_ask_hits() -> None:
 
 
 async def test_with_scope_caller_callers_never_share_answers() -> None:
-    world = await _world(scope="caller")
+    world = await _world(scope=AgentCacheAudience.CALLER)
     await _ask(world, FIRST, caller="ana")
 
     other = await _ask(world, SIMILAR, caller="bob")
