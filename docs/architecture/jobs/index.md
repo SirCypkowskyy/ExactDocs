@@ -57,7 +57,7 @@ request. A `Job` has:
 
 ## The worker is DBOS
 
-DBOS runs durable workflows (`ingestion/adapters/driving/dbos_worker.py`), started in the app
+DBOS runs durable workflows (`ingestion/adapters/driving/dbos_worker/`), started in the app
 lifespan (`Container.running()`).
 
 - Every job is one DBOS workflow whose ID is the job's ID and whose body is the `RunJob` driving

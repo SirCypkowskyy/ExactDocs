@@ -39,7 +39,6 @@ from exactdocs.bootstrap.storage.database import (
     open_database,
 )
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
-from exactdocs.ingestion.adapters.driving import dbos_worker
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.kinds import SlotState
 from exactdocs.retrieval.adapters.driven.memory import ReadOnlySpendLedger
@@ -48,6 +47,7 @@ from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from import_child import big_repository, page, run
 from queue_child import queue_process
+from replace_dbos import replace_dbos
 
 pytestmark = [integration.POSTGRES, pytest.mark.usefixtures("on_postgres")]
 
@@ -703,7 +703,7 @@ async def test_a_slot_still_held_after_a_long_claim_is_confirmed_before_dbos_sta
 
     monkeypatch.setattr(_NoDbos, "launched", False)
     monkeypatch.setattr(_NoDbos, "on_launch", staticmethod(outage))
-    monkeypatch.setattr(dbos_worker, "DBOS", _NoDbos)
+    replace_dbos(monkeypatch, _NoDbos)
     slots = _Slots(PostgresExecutorSlots(engine=engines[0]), claim_grace)
     worker = _starting_worker(stopped, slots, now)
 
@@ -729,7 +729,7 @@ async def test_a_slot_retaken_before_dbos_starts_is_kept(
         yield
 
     monkeypatch.setattr(_NoDbos, "launched", False)
-    monkeypatch.setattr(dbos_worker, "DBOS", _NoDbos)
+    replace_dbos(monkeypatch, _NoDbos)
     slots = _Slots(PostgresExecutorSlots(engine=engines[0]), connection_dies)
     worker = _starting_worker(stopped, slots, now)
 
@@ -755,7 +755,7 @@ async def test_a_slot_taken_by_another_process_before_dbos_starts_fails_the_star
             yield
 
     monkeypatch.setattr(_NoDbos, "launched", False)
-    monkeypatch.setattr(dbos_worker, "DBOS", _NoDbos)
+    replace_dbos(monkeypatch, _NoDbos)
     slots = _Slots(PostgresExecutorSlots(engine=engines[0]), taken_meanwhile)
     worker = _starting_worker(stopped, slots, now)
 
