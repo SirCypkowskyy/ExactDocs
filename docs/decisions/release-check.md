@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-02 |
-| **Scope** | `bootstrap/serving/release_check.py`, the `update_check` setting, `GET` and `PUT /api/v1/instance/release-check`, the web UI's instance banner and *Overview* |
+| **Scope** | `bootstrap/serving/release_check/`, the `update_check` setting, `GET` and `PUT /api/v1/instance/release-check`, the web UI's instance banner and *Overview* |
 | **Issue** | #736 |
 
 ## Context

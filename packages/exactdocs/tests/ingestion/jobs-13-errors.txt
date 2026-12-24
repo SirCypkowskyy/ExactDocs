@@ -1,5 +1,6 @@
 exactdocs.bootstrap.errors.StartupError
 exactdocs.bootstrap.serving.release_check.ReleaseCheckConfiguredError
+exactdocs.bootstrap.serving.release_check._errors.ReleaseCheckConfiguredError
 exactdocs.catalog.errors.AmbiguousCommitError
 exactdocs.catalog.errors.ArticleNotFoundError
 exactdocs.catalog.errors.AssetNotFoundError
