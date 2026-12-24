@@ -12,7 +12,12 @@ from typing import Literal
 import pytest
 from pydantic_evals import Case
 
-from exactdocs.bootstrap.settings import AiSettings, ProviderSettings, RerankerSettings
+from exactdocs.bootstrap.settings import (
+    AiSettings,
+    JudgeSettings,
+    ProviderSettings,
+    RerankerSettings,
+)
 from exactdocs.retrieval.models import RerankWith
 from retrieval_bench_stand_ins import HOSTED, stand_in_container, tiny_corpus
 from retrieval_eval.dataset import Answer, CaseInfo, Hit, Question, results_of
@@ -713,6 +718,37 @@ def test_a_reranker_of_a_tei_profile_runs_through_it_and_needs_no_pull(tmp_path:
 
     assert isinstance(ai, AiSettings)
     assert (ai.reranker.model, ai.providers) == ("tei:BAAI/bge-reranker-v2-m3", {"tei": tei})
+
+
+def test_a_decision_model_judges_as_many_candidates_as_the_environment_says(tmp_path: Path) -> None:
+    ollama = ProviderSettings(kind="system-one", base_url="http://127.0.0.1:11434")
+    judge = JudgeSettings(model="ollama:nimble", timeout=60)
+    models = Models(
+        hosted=AiSettings(
+            providers={"ollama": ollama},
+            judge=judge,
+            reranker=RerankerSettings(model="ollama:unused", top_n=16),
+        ),
+        models_dir=tmp_path,
+        local_reranker="unused",
+    )
+    (config,) = [c for c in matrix([]) if c.name == "bm25+judge"]
+
+    ai = ai_for(config, models)
+
+    assert isinstance(ai, AiSettings)
+    assert (ai.judge, ai.rerank_with) == (judge, RerankWith.JUDGE)
+    assert (ai.reranker.model, ai.reranker.top_n) == (None, 16)
+
+
+def test_a_row_says_why_its_search_was_not_reranked() -> None:
+    case = Case[Question, Answer, CaseInfo](
+        name="a", inputs=Question(query="q", version="v1"), expected_output=Answer(hits=[A])
+    )
+
+    row = row_of(case, Answer(hits=[A], fallback_reason="reranker_timeout"))
+
+    assert row.fallback_reason == "reranker_timeout"
 
 
 def test_a_served_model_needs_no_folder_name(tmp_path: Path) -> None:

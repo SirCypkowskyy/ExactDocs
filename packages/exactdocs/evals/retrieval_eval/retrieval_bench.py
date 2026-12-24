@@ -100,6 +100,9 @@ class Row(_Model):
     """Model tokens it cost."""
     usd: float
     """What it cost in USD."""
+    fallback_reason: str | None = None
+    """Why the search did not answer as configured (``reranker_timeout``, ``reranker_failed``, a
+    cheaper mode); None when it did, or in a row recorded without it."""
     context_tokens: int | None = None
     """Estimated tokens (characters / 4, as ``CHARS_PER_TOKEN``) of all the text it returned:
     each chunk's content, or each text result (#575). None in a row recorded without it."""
@@ -213,6 +216,7 @@ def row_of(
         search_ms=answer.search_ms or 0.0,
         tokens=answer.tokens,
         usd=answer.usd,
+        fallback_reason=answer.fallback_reason,
         context_tokens=context,
         tokens_to_hit=to_hit,
     )

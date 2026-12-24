@@ -1,6 +1,7 @@
 """The judge calls on pydantic-ai: a list judge (``judge``) and a decision model (``decides``)."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -205,6 +206,9 @@ async def _decide(
     }
     relevance = create_model("Relevance", __config__=ConfigDict(extra="forbid"), **fields)
     agent = Agent(handle, output_type=relevance, retries=0, capabilities=[limits.spend])
+    # Ollama reports the prompt once per question, which passes the step's token limit although
+    # ``judge_window`` bounded what was sent: the one call is made, so its answer is kept (#1101).
+    limits = replace(limits, usage=replace(limits.usage, total_tokens_limit=None))
     result = await _run(agent, [StructuredContent(decision_state(query, candidates))], limits)
     usage = result.usage
     return JudgeVerdict(
