@@ -91,7 +91,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "identity/adapters/driven/_svg:_pixels.value": (
         "any attribute text; `width` and `height` name the attributes"
     ),
-    "identity/adapters/driven/oidc:OidcClaimNames.username": (
+    "identity/adapters/driven/oidc/_provider:OidcClaimNames.username": (
         "any claim name; the two from ADFS are examples"
     ),
     "identity/use_cases/_libraries/_sharing:Sharing.log_page.sort": (

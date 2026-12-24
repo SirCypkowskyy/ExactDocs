@@ -19,7 +19,7 @@ Identity providers are configured in settings only (`[auth.providers.<name>]`,
 
 - the domain's `SignInPolicy` (`models.py`: who is admitted, `admin_groups`, `group_prefix`, the
   revalidation times);
-- a `SignInProvider` driven adapter (`identity/adapters/driven/oidc.py:OidcProvider`: discovery,
+- a `SignInProvider` driven adapter (`OidcProvider` in `identity/adapters/driven/oidc/`: discovery,
   PKCE through Authlib, the ID token through joserfc, HTTP through `httpx2`).
 
 The redirect URI is built from `EXACTDOCS_PUBLIC_URL`.
