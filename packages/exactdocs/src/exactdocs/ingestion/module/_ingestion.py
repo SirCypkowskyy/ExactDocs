@@ -18,10 +18,8 @@ from exactdocs.ingestion.module._jobs import Jobs
 from exactdocs.ingestion.module._library_contents import LibraryContents
 from exactdocs.ingestion.module._library_edits import LibraryEdits
 from exactdocs.ingestion.module._ports import IngestionPorts
-from exactdocs.ingestion.module._repositories import Repositories
-from exactdocs.ingestion.module._scheduling import Scheduling
+from exactdocs.ingestion.module._remote import Remote
 from exactdocs.ingestion.module._sources import Sources
-from exactdocs.ingestion.module._webhooks import Webhooks
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     AutoSyncStore,
@@ -190,9 +188,11 @@ class IngestionModule(IngestionPorts):
             manual_tags=manual_tags,
             tag_locks=tag_locks,
         )
-        scheduling = Scheduling.build(
+        following = Remote.build(
             fallbacks=shared,
             remote=remote,
+            tree=tree,
+            library_ids=library_ids,
             jobs=jobs,
             clock=clock,
             enqueue_job=enqueue_job,
@@ -201,9 +201,9 @@ class IngestionModule(IngestionPorts):
             remove_version=contents.remove_version,
             wrap_handler=wrap_handler,
         )
+        scheduling, repositories = following.scheduling, following.repositories
+        hooks = following.webhooks
         queue.handlers[JobKind.PUSH] = scheduling.push
-        repositories = Repositories.build(remote=remote, library_ids=library_ids, tree=tree)
-        hooks = Webhooks.build(fallbacks=shared, clock=clock, enqueue_job=enqueue_job)
         files = Sources.build(
             known_libraries=known_libraries,
             fallbacks=shared,

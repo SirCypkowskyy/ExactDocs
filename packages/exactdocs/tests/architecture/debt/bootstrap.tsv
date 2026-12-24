@@ -4,7 +4,7 @@ packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_rele
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_slot	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/identity.py	builder-origins	build_identity	3
 packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-origins	_imports	2
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-origins	build_ingestion	14	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-origins	build_ingestion	13	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
 packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-tuple	_imports	1	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	builder-tuple	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	bind_caller	1
@@ -112,17 +112,15 @@ packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_log_late_f
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	324
-packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	18
+packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	309
+packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	14
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_mode_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_reading_routers	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_sync_triggers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_mount_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_operation_id	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_username_of	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	extra-class	OriginCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	219
+packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	108
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_build	1

@@ -13,6 +13,7 @@ import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._wire.ai_startup import LocalRoles, warm_ai
+from exactdocs.bootstrap._wire.git import locate_git
 from exactdocs.bootstrap._wire.identity import build_identity, build_usage
 from exactdocs.bootstrap._wire.ingestion import build_ingestion, check_shared_key, credential_vault
 from exactdocs.bootstrap._wire.read_side import ReadSide
@@ -24,7 +25,6 @@ from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import (
-    KNOWN_HOSTS_FILE,
     UPKEEP_RECANCEL_SECONDS,
     UPKEEP_STOP_SECONDS,
     USAGE_FLUSH_SECONDS,
@@ -54,11 +54,9 @@ from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
 from exactdocs.ingestion import IngestionModule
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit, sweep_stale_fetches
-from exactdocs.ingestion.adapters.driven.known_hosts import seed_known_hosts
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.adapters.driving.mcp import ResolveHost, resolve_addresses
 from exactdocs.ingestion.dtos import QueueEmbeddingCommand
-from exactdocs.ingestion.errors import GitNotInstalledError
 from exactdocs.ingestion.ports.driven import (
     Chunker,
     GitGateway,
@@ -102,20 +100,7 @@ def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[GitCli | Missi
     work_root, owner = settings.data_dir / WORK_DIR, None
     if is_postgres(engine):
         work_root = owner = new_work_root(work_root)
-    try:
-        seed_known_hosts(settings.data_dir / KNOWN_HOSTS_FILE)
-        git: GitCli | MissingGit = GitCli.locate(
-            work_root=work_root,
-            known_hosts=settings.data_dir / KNOWN_HOSTS_FILE,
-            network=outbound_network(settings.outbound),  # git's proxy, NO_PROXY, CA bundle (#538)
-            max_tree_listing_bytes=settings.max_tree_listing_bytes,
-            max_fetch_files=settings.max_fetch_files,
-            max_fetch_bytes=settings.max_fetch_bytes,
-        )
-    except GitNotInstalledError as exc:
-        logger.warning("%s", exc)
-        git = MissingGit()
-    return git, owner
+    return locate_git(settings, work_root), owner
 
 
 def _with_system_git(
