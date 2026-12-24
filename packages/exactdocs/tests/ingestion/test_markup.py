@@ -4,7 +4,7 @@ from collections import UserDict
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven.markdown_chunker import _anchor
+from exactdocs.ingestion.adapters.driven.markdown_chunker._sections import _anchor
 from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import slug
