@@ -336,7 +336,8 @@ and `llm_budget_reached` skips it. The tokens recorded are the ones the API repo
 per million, which is the price the bundled list gives a `system-one` profile's Jev model. Any
 other decision model is unpriced: with a US dollar budget, give it a price under `[ai.prices]`
 (0 for one you run yourself). A step's limit of 60,000 tokens does not apply to a decision model,
-because Ollama's count passes it on almost every search with 16 candidates or more ([With Ollama](#with-ollama)).
+because Ollama's count passes it on almost every search with 16 candidates or more
+([With Ollama](#with-ollama)).
 
 ### What is known about its ranking
 
