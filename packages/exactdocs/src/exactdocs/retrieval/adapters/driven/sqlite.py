@@ -93,6 +93,22 @@ from exactdocs.retrieval.models import (
     VersionCounts,
 )
 
+__all__ = [
+    "SqliteAgentAnswerCache",
+    "SqliteChunkRepository",
+    "SqliteHypothesisCache",
+    "SqliteLibraryModes",
+    "SqliteModeSettings",
+    "SqliteProviderProfiles",
+    "SqliteRoleThinkingLevels",
+    "SqliteSpendLedger",
+    "ai_spend",
+    "chunk_set_rows",
+    "chunks",
+    "indexed_manifests",
+    "manifest_chunks",
+]
+
 logger = logging.getLogger(__name__)
 
 # Retrieval's tables, prefixed `retrieval_`. The schema itself is created by an Alembic revision
@@ -295,7 +311,7 @@ ai_spend_replays = Table(
 )
 
 
-def _iso(moment: datetime) -> str:
+def iso(moment: datetime) -> str:
     """UTC ISO 8601, so stored timestamps compare as text.
 
     Args:
@@ -382,7 +398,7 @@ class SqliteChunkRepository:
                     "content_hash": c.content_hash,
                     "anchor": c.anchor,
                     "code_languages": json.dumps(c.code_languages),
-                    "headings": _headings_json(c.headings),
+                    "headings": headings_json(c.headings),
                 }
                 for s in new
                 for i, c in enumerate(s.chunks)
@@ -394,7 +410,7 @@ class SqliteChunkRepository:
                     manifest_id=manifest.manifest_id,
                     version_id=manifest.version_id,
                     library=manifest.library,
-                    indexed_at=_iso(manifest.indexed_at),
+                    indexed_at=iso(manifest.indexed_at),
                 )
             )
             if rows:
@@ -449,7 +465,7 @@ class SqliteChunkRepository:
                             content_hash=row.content_hash,
                             anchor=row.anchor,
                             code_languages=tuple(json.loads(row.code_languages)),
-                            headings=_headings(row.headings),
+                            headings=stored_headings(row.headings),
                         )
                     )
         return {
@@ -483,13 +499,13 @@ class SqliteChunkRepository:
         """
         if not chunk_ids:
             return {}
-        query = _stored_chunks().where(
+        query = stored_chunks().where(
             manifest_chunks.c.manifest_id == manifest_id,
             manifest_chunks.c.chunk_id.in_(list(chunk_ids)),
         )
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
-        return {ChunkId(row.chunk_id): _stored(manifest_id, row) for row in rows}
+        return {ChunkId(row.chunk_id): stored_chunk(manifest_id, row) for row in rows}
 
     async def get_across(
         self, wanted: Mapping[str, Collection[ChunkId]]
@@ -509,14 +525,14 @@ class SqliteChunkRepository:
         # dropped below.
         every_id = list({i for ids in wanted.values() for i in ids})
         query = (
-            _stored_chunks()
+            stored_chunks()
             .where(manifest_chunks.c.manifest_id.in_(list(wanted)))
             .where(manifest_chunks.c.chunk_id.in_(every_id))
         )
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
         return {
-            (row.manifest_id, ChunkId(row.chunk_id)): _stored(row.manifest_id, row)
+            (row.manifest_id, ChunkId(row.chunk_id)): stored_chunk(row.manifest_id, row)
             for row in rows
             if row.chunk_id in wanted[row.manifest_id]
         }
@@ -532,7 +548,7 @@ class SqliteChunkRepository:
             The article's sections, in reading order.
         """
         query = (
-            _stored_chunks()
+            stored_chunks()
             .with_only_columns(
                 manifest_chunks.c.chunk_id,
                 manifest_chunks.c.position,
@@ -560,7 +576,7 @@ class SqliteChunkRepository:
                 part=r.part,
                 content_hash=r.content_hash,
                 anchor=r.anchor,
-                headings=_headings(r.headings),
+                headings=stored_headings(r.headings),
             )
             for r in rows
         ]
@@ -621,7 +637,7 @@ class SqliteChunkRepository:
         )
         async with self.engine.connect() as connection:
             found = (await connection.execute(query)).all()
-        return tuple(_manifest(r) for r in found)
+        return tuple(indexed_manifest(r) for r in found)
 
     async def find_manifests(
         self, *, manifest_id: str | None, library: str | None, indexed_before: datetime | None
@@ -642,10 +658,10 @@ class SqliteChunkRepository:
         if library is not None:
             query = query.where(indexed_manifests.c.library == library)
         if indexed_before is not None:
-            query = query.where(indexed_manifests.c.indexed_at < _iso(indexed_before))
+            query = query.where(indexed_manifests.c.indexed_at < iso(indexed_before))
         async with self.engine.connect() as connection:
             found = (await connection.execute(query)).all()
-        return tuple(_manifest(r) for r in found)
+        return tuple(indexed_manifest(r) for r in found)
 
     async def remove(self, manifest_ids: Collection[str]) -> Removed:
         """Delete these manifests' rows, then every chunk set no row points at.
@@ -658,7 +674,7 @@ class SqliteChunkRepository:
         """
         async with self._write() as connection:
             gone = 0
-            for batch in _batches(list(manifest_ids)):
+            for batch in batches(list(manifest_ids)):
                 gone += (
                     await connection.execute(
                         delete(indexed_manifests).where(indexed_manifests.c.manifest_id.in_(batch))
@@ -720,13 +736,13 @@ class SqliteChunkRepository:
         Returns:
             At most ``limit`` chunks, ordered by chunk ID.
         """
-        query = _stored_chunks().where(manifest_chunks.c.manifest_id == manifest_id)
+        query = stored_chunks().where(manifest_chunks.c.manifest_id == manifest_id)
         if after is not None:
             query = query.where(manifest_chunks.c.chunk_id > after)
         query = query.order_by(manifest_chunks.c.chunk_id).limit(limit)
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
-        return [_stored(manifest_id, row) for row in rows]
+        return [stored_chunk(manifest_id, row) for row in rows]
 
     async def holding(self, keys: Collection[ChunkKey]) -> Sequence[StoredChunk]:
         """Return every manifest's row of these stored chunks, by the chunk set index.
@@ -744,8 +760,8 @@ class SqliteChunkRepository:
         async with self.engine.connect() as connection:
             # three bound variables per key
             for batch in batched(sorted(set(keys)), VECTOR_BATCH, strict=False):
-                rows = await connection.execute(_stored_chunks().where(columns.in_(batch)))
-                found += [_stored(row.manifest_id, row) for row in rows]
+                rows = await connection.execute(stored_chunks().where(columns.in_(batch)))
+                found += [stored_chunk(row.manifest_id, row) for row in rows]
         return found
 
     async def embedding_sources(
@@ -799,7 +815,7 @@ class SqliteChunkRepository:
         return found
 
 
-def _stored_chunks() -> Select[Any]:
+def stored_chunks() -> Select[Any]:
     """Manifest rows joined with their chunk and version, ready for a WHERE.
 
     Returns:
@@ -817,8 +833,8 @@ def _stored_chunks() -> Select[Any]:
     )
 
 
-def _stored(manifest_id: str, row: Row[Any]) -> StoredChunk:
-    """Map a row of ``_stored_chunks`` to a stored chunk.
+def stored_chunk(manifest_id: str, row: Row[Any]) -> StoredChunk:
+    """Map a row of ``stored_chunks`` to a stored chunk.
 
     Args:
         manifest_id: The manifest the row was read for.
@@ -848,12 +864,12 @@ def _stored(manifest_id: str, row: Row[Any]) -> StoredChunk:
             content_hash=row.content_hash,
             anchor=row.anchor,
             code_languages=tuple(json.loads(row.code_languages)),
-            headings=_headings(row.headings),
+            headings=stored_headings(row.headings),
         ),
     )
 
 
-def _headings_json(headings: tuple[ChunkHeading, ...] | None) -> str | None:
+def headings_json(headings: tuple[ChunkHeading, ...] | None) -> str | None:
     """Encode a chunk's heading records for the ``headings`` column.
 
     Args:
@@ -867,7 +883,7 @@ def _headings_json(headings: tuple[ChunkHeading, ...] | None) -> str | None:
     return json.dumps([[h.heading_path, h.anchor, h.starts_chunk] for h in headings])
 
 
-def _headings(stored: str | None) -> tuple[ChunkHeading, ...] | None:
+def stored_headings(stored: str | None) -> tuple[ChunkHeading, ...] | None:
     """Decode the ``headings`` column.
 
     Args:
@@ -884,7 +900,7 @@ def _headings(stored: str | None) -> tuple[ChunkHeading, ...] | None:
     )
 
 
-def _manifest(row: Row[Any]) -> IndexedManifest:
+def indexed_manifest(row: Row[Any]) -> IndexedManifest:
     """Map a ``retrieval_indexed_manifests`` row.
 
     Args:
@@ -901,7 +917,7 @@ def _manifest(row: Row[Any]) -> IndexedManifest:
     )
 
 
-def _batches(items: list[str], size: int = 500) -> list[list[str]]:
+def batches(items: list[str], size: int = 500) -> list[list[str]]:
     """Slices small enough for SQLite's bound-variable limit.
 
     Args:
@@ -963,15 +979,15 @@ class SqliteLibraryModes:
             return LibraryAi()
         return LibraryAi(
             enabled=bool(row.ai_enabled),
-            llm=_stored_ref(row.llm),
-            judge=_stored_ref(row.judge),
-            reranker=_stored_ref(row.reranker),
-            llm_thinking=_stored_thinking(row.llm_thinking),
-            judge_thinking=_stored_thinking(row.judge_thinking),
+            llm=stored_ref(row.llm),
+            judge=stored_ref(row.judge),
+            reranker=stored_ref(row.reranker),
+            llm_thinking=stored_thinking(row.llm_thinking),
+            judge_thinking=stored_thinking(row.judge_thinking),
             rerank_top_n=row.rerank_top_n,
-            rerank_with=_stored_rerank_with(row.rerank_with),
-            budgets=_stored_budgets(row),
-            repo_guidance=_stored_guidance(row.repo_guidance),
+            rerank_with=stored_rerank_with(row.rerank_with),
+            budgets=stored_budgets(row),
+            repo_guidance=stored_guidance(row.repo_guidance),
         )
 
     async def budgets(self) -> dict[str, tuple[BudgetLimit, ...]]:
@@ -991,7 +1007,7 @@ class SqliteLibraryModes:
         )
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
-        return {row.library: _stored_budgets(row) for row in rows}
+        return {row.library: stored_budgets(row) for row in rows}
 
     async def ai_disabled(self) -> frozenset[str]:
         """Read which libraries have AI turned off, in one query.
@@ -1033,15 +1049,15 @@ class SqliteLibraryModes:
                         library=key,
                         mode=None if mode is None else mode.value,
                         ai_enabled=int(ai.enabled),
-                        llm=_ref_text(ai.llm),
-                        judge=_ref_text(ai.judge),
-                        reranker=_ref_text(ai.reranker),
-                        llm_thinking=_thinking_text(ai.llm_thinking),
-                        judge_thinking=_thinking_text(ai.judge_thinking),
+                        llm=ref_text(ai.llm),
+                        judge=ref_text(ai.judge),
+                        reranker=ref_text(ai.reranker),
+                        llm_thinking=thinking_text(ai.llm_thinking),
+                        judge_thinking=thinking_text(ai.judge_thinking),
                         rerank_top_n=ai.rerank_top_n,
                         rerank_with=None if ai.rerank_with is None else ai.rerank_with.value,
                         repo_guidance=ai.repo_guidance.value,
-                        **_budget_columns(ai),
+                        **budget_columns(ai),
                     )
                 )
 
@@ -1056,7 +1072,7 @@ class SqliteLibraryModes:
         )
         async with self.engine.connect() as connection:
             texts = (await connection.execute(statement)).scalars().all()
-        return frozenset(str(ref) for text in texts if (ref := _stored_ref(text)) is not None)
+        return frozenset(str(ref) for text in texts if (ref := stored_ref(text)) is not None)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1077,7 +1093,7 @@ class SqliteRoleThinkingLevels:
         return {
             ModelRole(row.role): level
             for row in rows
-            if row.role in ModelRole and (level := _stored_thinking(row.thinking)) is not None
+            if row.role in ModelRole and (level := stored_thinking(row.thinking)) is not None
         }
 
     async def save(self, role: ModelRole, level: ThinkingLevel | None) -> None:
@@ -1116,7 +1132,7 @@ class SqliteModeSettings:
         found = [
             ModeRule(kind=ModeRuleKind(row.kind), subject=row.subject, modes=modes)
             for row in rows
-            if row.kind in ModeRuleKind and (modes := _stored_modes(row.modes))
+            if row.kind in ModeRuleKind and (modes := stored_modes(row.modes))
         ]
         return sorted(found, key=lambda rule: (rule.kind is ModeRuleKind.GROUP, rule.subject))
 
@@ -1127,7 +1143,7 @@ class SqliteModeSettings:
             rule: The rule.
         """
         async with self.engine.execution_options(begin_immediate=True).begin() as connection:
-            await connection.execute(_rule_of(rule.kind, rule.subject))
+            await connection.execute(rule_of(rule.kind, rule.subject))
             await connection.execute(
                 insert(mode_rules).values(
                     kind=rule.kind.value,
@@ -1147,7 +1163,7 @@ class SqliteModeSettings:
             Whether there was one.
         """
         async with self.engine.execution_options(begin_immediate=True).begin() as connection:
-            return (await connection.execute(_rule_of(kind, subject))).rowcount > 0
+            return (await connection.execute(rule_of(kind, subject))).rowcount > 0
 
     async def account_mode(self, account: str) -> RetrievalMode | None:
         """Read an account's own default mode; one this build does not know counts as unset.
@@ -1180,7 +1196,7 @@ class SqliteModeSettings:
                 )
 
 
-def _stored_modes(text: str) -> frozenset[RetrievalMode]:
+def stored_modes(text: str) -> frozenset[RetrievalMode]:
     """Read a rule's stored modes; one this build does not know is left out.
 
     Args:
@@ -1192,7 +1208,7 @@ def _stored_modes(text: str) -> frozenset[RetrievalMode]:
     return frozenset(RetrievalMode(mode) for mode in json.loads(text) if mode in RetrievalMode)
 
 
-def _rule_of(kind: ModeRuleKind, subject: str) -> Delete:
+def rule_of(kind: ModeRuleKind, subject: str) -> Delete:
     """Build the statement that deletes one role's or group's rule.
 
     Args:
@@ -1207,7 +1223,7 @@ def _rule_of(kind: ModeRuleKind, subject: str) -> Delete:
     )
 
 
-def _stored_thinking(text: str | None) -> ThinkingLevel | None:
+def stored_thinking(text: str | None) -> ThinkingLevel | None:
     """Read a stored thinking level; one this build does not know counts as unset.
 
     Args:
@@ -1219,7 +1235,7 @@ def _stored_thinking(text: str | None) -> ThinkingLevel | None:
     return ThinkingLevel(text) if text in ThinkingLevel else None
 
 
-def _thinking_text(level: ThinkingLevel | None) -> str | None:
+def thinking_text(level: ThinkingLevel | None) -> str | None:
     """Write a thinking level as stored.
 
     Args:
@@ -1231,7 +1247,7 @@ def _thinking_text(level: ThinkingLevel | None) -> str | None:
     return None if level is None else level.value
 
 
-def _stored_guidance(text: str | None) -> RepoGuidance:
+def stored_guidance(text: str | None) -> RepoGuidance:
     """Read a library's repo guidance; a value this build does not know counts as off.
 
     Args:
@@ -1243,7 +1259,7 @@ def _stored_guidance(text: str | None) -> RepoGuidance:
     return RepoGuidance(text) if text in RepoGuidance else RepoGuidance.OFF
 
 
-def _stored_budgets(row: Row[Any]) -> tuple[BudgetLimit, ...]:
+def stored_budgets(row: Row[Any]) -> tuple[BudgetLimit, ...]:
     """Read a library's own budgets from its row.
 
     Args:
@@ -1265,7 +1281,7 @@ def _stored_budgets(row: Row[Any]) -> tuple[BudgetLimit, ...]:
     return tuple(found)
 
 
-def _budget_columns(ai: LibraryAi) -> dict[str, int | None]:
+def budget_columns(ai: LibraryAi) -> dict[str, int | None]:
     """Write a library's own budgets as its row's columns.
 
     Args:
@@ -1284,7 +1300,7 @@ def _budget_columns(ai: LibraryAi) -> dict[str, int | None]:
     return columns
 
 
-def _stored_rerank_with(text: str | None) -> RerankWith | None:
+def stored_rerank_with(text: str | None) -> RerankWith | None:
     """Read a stored reranker choice; one this build does not know counts as unset.
 
     Args:
@@ -1299,7 +1315,7 @@ def _stored_rerank_with(text: str | None) -> RerankWith | None:
         return None
 
 
-def _stored_ref(text: str | None) -> ModelRef | None:
+def stored_ref(text: str | None) -> ModelRef | None:
     """Read a stored ``<profile>:<model>``; one that no longer parses is dropped.
 
     Args:
@@ -1316,7 +1332,7 @@ def _stored_ref(text: str | None) -> ModelRef | None:
         return None
 
 
-def _ref_text(ref: ModelRef | None) -> str | None:
+def ref_text(ref: ModelRef | None) -> str | None:
     """Write a reference as stored.
 
     Args:
@@ -1349,7 +1365,7 @@ class SqliteProviderProfiles:
             rows = (
                 await connection.execute(select(ai_providers).order_by(ai_providers.c.name))
             ).all()
-        return [p for row in rows if (p := _profile(row)) is not None]
+        return [p for row in rows if (p := stored_profile(row)) is not None]
 
     async def get(self, name: str) -> ProviderProfile | None:
         """Read one profile.
@@ -1364,7 +1380,7 @@ class SqliteProviderProfiles:
             row = (
                 await connection.execute(select(ai_providers).where(ai_providers.c.name == name))
             ).first()
-        return None if row is None else _profile(row)
+        return None if row is None else stored_profile(row)
 
     async def save(self, profile: ProviderProfile) -> None:
         """Create or replace a profile.
@@ -1405,7 +1421,7 @@ class SqliteProviderProfiles:
         return result.rowcount > 0
 
 
-def _profile(row: Row[Any]) -> ProviderProfile | None:
+def stored_profile(row: Row[Any]) -> ProviderProfile | None:
     """Rebuild a stored profile.
 
     Args:
@@ -1494,7 +1510,7 @@ class SqliteSpendLedger:
             for entry in entries:
                 if entry.token is not None:
                     claimed = await connection.execute(
-                        claim, {"token": entry.token, **_spend_key(entry.key)}
+                        claim, {"token": entry.token, **spend_key(entry.key)}
                     )
                     if claimed.first() is None:
                         continue
@@ -1502,13 +1518,13 @@ class SqliteSpendLedger:
             if (
                 latest := max((e.window_start for e in entries if e.token), default=None)
             ) is not None:
-                await connection.execute(_old_replays(latest))
+                await connection.execute(old_replays(latest))
             if applied:
                 await connection.execute(
                     upsert,
                     [
                         {
-                            **_spend_key(e.key),
+                            **spend_key(e.key),
                             **{name: getattr(e, name) for name in SPEND_COUNTERS},
                         }
                         for e in applied
@@ -1526,7 +1542,7 @@ class SqliteSpendLedger:
         """
         if not keys:
             return {}
-        wanted = [tuple(_spend_key(key).values()) for key in keys]
+        wanted = [tuple(spend_key(key).values()) for key in keys]
         found: dict[SpendKey, SpendEntry] = {}
         async with self.engine.connect() as connection:
             for part in batched(wanted, VECTOR_BATCH, strict=False):
@@ -1541,7 +1557,7 @@ class SqliteSpendLedger:
                     )
                 )
                 for row in rows:
-                    entry = _spend_row(row)
+                    entry = spend_row(row)
                     found[entry.key] = entry
         return found
 
@@ -1565,10 +1581,10 @@ class SqliteSpendLedger:
                     ai_spend.c.window_start,
                 )
             )
-            return [_spend_row(row) for row in rows]
+            return [spend_row(row) for row in rows]
 
 
-def _spend_key(key: SpendKey) -> dict[str, str]:
+def spend_key(key: SpendKey) -> dict[str, str]:
     """Write a ledger key as the columns of its row.
 
     Args:
@@ -1585,7 +1601,7 @@ def _spend_key(key: SpendKey) -> dict[str, str]:
     }
 
 
-def _spend_row(row: Row[Any]) -> SpendEntry:
+def spend_row(row: Row[Any]) -> SpendEntry:
     """Read a ledger row.
 
     Args:
@@ -1608,7 +1624,7 @@ def _spend_row(row: Row[Any]) -> SpendEntry:
     )
 
 
-def _old_replays(latest: date) -> Delete:
+def old_replays(latest: date) -> Delete:
     """Build the deletion of replay tokens whose window is over (``SpendWindow.kept_since``).
 
     Args:
@@ -1727,7 +1743,7 @@ class SqliteHypothesisCache:
             return (await connection.execute(delete(hyde_answers).where(stale))).rowcount
 
 
-def _packed(vector: Sequence[float] | None) -> bytes | None:
+def packed(vector: Sequence[float] | None) -> bytes | None:
     """Store a question's embedding as float32, little-endian.
 
     Args:
@@ -1743,7 +1759,7 @@ def _unpacked(blob: bytes | None) -> tuple[float, ...] | None:
     """Read a question's embedding back.
 
     Args:
-        blob: What ``_packed`` stored.
+        blob: What ``packed`` stored.
 
     Returns:
         The embedding, or ``None``.
@@ -1751,7 +1767,7 @@ def _unpacked(blob: bytes | None) -> tuple[float, ...] | None:
     return None if blob is None else struct.unpack(f"<{len(blob) // 4}f", blob)
 
 
-def _cached_answer(row: Row[Any]) -> CachedAgentAnswer:
+def cached_answer(row: Row[Any]) -> CachedAgentAnswer:
     """Read a cached agentic answer from its row.
 
     Args:
@@ -1792,7 +1808,7 @@ def _cached_answer(row: Row[Any]) -> CachedAgentAnswer:
     )
 
 
-def _in_scope(scope: AgentCacheScope) -> ColumnElement[bool]:
+def in_scope(scope: AgentCacheScope) -> ColumnElement[bool]:
     """Select a scope's rows.
 
     Args:
@@ -1808,7 +1824,7 @@ def _in_scope(scope: AgentCacheScope) -> ColumnElement[bool]:
     )
 
 
-_newest_first = (agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
+newest_first = (agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
 """SQL equivalent of descending ``CachedAgentAnswer.retention_key``."""
 
 
@@ -1835,13 +1851,13 @@ class SqliteAgentAnswerCache:
         """
         statement = (
             select(agentic_answers)
-            .where(_in_scope(scope))
-            .order_by(*_newest_first)
+            .where(in_scope(scope))
+            .order_by(*newest_first)
             .limit(self.per_scope)
         )
         async with self.engine.connect() as connection:
             rows = (await connection.execute(statement)).all()
-        return [_cached_answer(row) for row in rows]
+        return [cached_answer(row) for row in rows]
 
     async def put(self, answer: CachedAgentAnswer) -> None:
         """Keep the newer answer for a question, replace exact ties and trim the scope.
@@ -1859,7 +1875,7 @@ class SqliteAgentAnswerCache:
             "similarity": scope.similarity,
             "terms": json.dumps(list(answer.question.terms)),
             "guards": json.dumps(list(answer.question.guards)),
-            "vector": _packed(answer.question.vector),
+            "vector": packed(answer.question.vector),
             "picks": json.dumps(
                 [
                     {
@@ -1888,12 +1904,12 @@ class SqliteAgentAnswerCache:
         )
         newest = (
             select(agentic_answers.c.question_hash)
-            .where(_in_scope(scope))
-            .order_by(*_newest_first)
+            .where(in_scope(scope))
+            .order_by(*newest_first)
             .limit(self.per_scope)
         )
         trim = delete(agentic_answers).where(
-            _in_scope(scope), agentic_answers.c.question_hash.not_in(newest.scalar_subquery())
+            in_scope(scope), agentic_answers.c.question_hash.not_in(newest.scalar_subquery())
         )
         # Concurrent writers would otherwise trim the same row and leave an extra one.
         async with self.engine.execution_options(begin_immediate=True).begin() as connection:
