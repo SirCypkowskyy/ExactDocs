@@ -5,13 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/shared/lib/http";
 import { TestRouter } from "@/shared/lib/test-router";
 import { AddLibraryPage, SelectionPreview } from "./index";
-import {
-  buildFileTree,
-  explainAddError,
-  explainPreviewError,
-  previewCountText,
-  previewKey,
-} from "./model/add-library";
+import { explainAddError, explainPreviewError } from "./model/add-library";
+import { buildFileTree, previewCountText, previewKey } from "./model/preview";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const URL_ = "https://github.com/acme/payments";

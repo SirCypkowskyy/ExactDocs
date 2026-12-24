@@ -1,223 +1,19 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, CircleAlert, Plus } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useRef } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { BROWSE_KEY } from "@/shared/config/query-keys";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { FormAlert } from "@/shared/ui/form-alert";
-import { LibraryMark } from "@/shared/ui/library-mark";
-import { librariesKeys } from "../api/libraries-query";
 import { useImportJob } from "../hooks/use-import-job";
-import { type JobKindKey, progressMessages } from "../messages/progress";
-import {
-  type AddedLibrary,
-  type ProblemSummary,
-  skippedLabel,
-  summarizeProblems,
-} from "../model/add-library";
+import { useRefreshListsWhen } from "../hooks/use-refresh-lists";
+import { progressMessages } from "../messages/progress";
+import type { AddedLibrary } from "../model/add-library";
 import { type Job, shortSha } from "../model/library";
-import { CancelJob } from "./cancel-job";
-import { SkippedList } from "./skipped-list";
-
-/** What a job counts and what it is called: an import counts files; re-processing a library counts versions. */
-type JobWords = (typeof progressMessages)["en"]["kinds"][JobKindKey];
-
-/** A `reprocess`, `rechunk` or `retag` job (a library's settings were edited) counts versions. */
-function kindOf(kind: string | undefined): JobKindKey {
-  return kind === "reprocess" || kind === "rechunk" || kind === "retag" ? kind : "import";
-}
-
-/** One sentence per phase, so a screen reader hears the import start and end, never every file. */
-function phaseText(
-  w: JobWords,
-  state: string | undefined,
-  done: number,
-  skipped: string,
-  error: string | null,
-) {
-  switch (state) {
-    case "queued":
-      return w.queued;
-    case "running":
-      return w.running;
-    case "succeeded":
-      return w.finished(done, skipped);
-    case "failed":
-      return w.failed(error);
-    case "cancelled":
-      return w.cancelled;
-    default:
-      return "";
-  }
-}
-
-/** `/acme/payments`, breaking after each slash on a narrow screen instead of mid-word. */
-function LibraryId({ id }: { id: string }) {
-  return id
-    .split("/")
-    .slice(1)
-    .map((part) => (
-      <Fragment key={part}>
-        /<wbr />
-        {part}
-      </Fragment>
-    ));
-}
-
-interface StatusProps {
-  job: Job | undefined;
-  state: string;
-  known: boolean;
-  skipped: string;
-  kind?: JobKindKey;
-}
-
-function Status({ job, state, known, skipped, kind = "import" }: StatusProps) {
-  const t = useMessages(progressMessages);
-  const w = t.kinds[kind];
-  const done = job?.done ?? 0;
-  const total = job?.total ?? 0;
-  if (state === "queued") return <p>{t.waitingForWorker}</p>;
-  if (state === "running") {
-    return <p className="tabular-nums">{known ? w.progress(done, total) : w.starting}</p>;
-  }
-  if (state === "succeeded") {
-    return (
-      <p className="inline-flex items-center gap-1.5 text-body font-medium">
-        <Check aria-hidden="true" data-icon-motion="draw" className="size-4 text-route" />
-        {w.doneCount(done, skipped)}
-      </p>
-    );
-  }
-  return (
-    <Ended
-      job={job}
-      done={done}
-      total={total}
-      known={known}
-      w={w}
-      countsVersions={kind !== "import"}
-    />
-  );
-}
-
-/** A job that stopped before its end: someone cancelled it, or it failed. */
-function Ended(props: {
-  job: Job | undefined;
-  done: number;
-  total: number;
-  known: boolean;
-  w: JobWords;
-  countsVersions: boolean;
-}) {
-  const { job, done, total, known, w, countsVersions } = props;
-  if (job?.state !== "cancelled") {
-    return <Failed done={done} total={total} known={known} w={w} countsVersions={countsVersions} />;
-  }
-  return (
-    <p className="text-section font-medium">
-      {w.cancelledAfter(job.cancelled_by ?? null, done, known ? total : null)}
-    </p>
-  );
-}
-
-/** How a failed job ended. A version-counted job goes on past a failed version: at its end, it did not stop. */
-function Failed({
-  done,
-  total,
-  known,
-  w,
-  countsVersions,
-}: {
-  done: number;
-  total: number;
-  known: boolean;
-  w: JobWords;
-  countsVersions: boolean;
-}) {
-  const triedAll = countsVersions && known && done >= total;
-  return (
-    <p className="inline-flex items-center gap-1.5 text-body font-medium text-destructive">
-      <CircleAlert aria-hidden="true" data-icon-motion="alert" className="size-4" />
-      {triedAll ? w.triedAll(total) : w.stoppedAfter(done, known ? total : null)}
-    </p>
-  );
-}
-
-interface MeterProps {
-  id: string;
-  /** Import, re-processing…: names the bar. */
-  kind?: JobKindKey;
-  job: Job | undefined;
-  state: string;
-  known: boolean;
-}
-
-/** The bar is for waiting; once the import is over the status line says everything. */
-function Meter({ id, job, state, known, kind = "import" }: MeterProps) {
-  const t = useMessages(progressMessages);
-  const pct = known && job ? Math.min(1, job.done / job.total) : 0;
-  return (
-    <div
-      role="progressbar"
-      aria-label={t.kinds[kind].meter(id)}
-      aria-valuemin={0}
-      aria-valuemax={known ? job?.total : undefined}
-      aria-valuenow={known ? job?.done : undefined}
-      aria-valuetext={known && job ? t.valueText(job.done, job.total) : undefined}
-      className="mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary"
-    >
-      <div
-        className={cn(
-          "h-full rounded-full bg-route",
-          known
-            ? "origin-left transition-transform duration-(--dur-slow) ease-(--ease-out) motion-reduce:transition-none"
-            : state === "queued" || state === "running"
-              ? "sweep w-1/3"
-              : "",
-        )}
-        style={known ? { transform: `scaleX(${pct})`, width: "100%" } : undefined}
-      />
-    </div>
-  );
-}
-
-function Failure({
-  job,
-  variant,
-  id,
-}: {
-  job: Job | undefined;
-  variant: "library" | "version";
-  id: string;
-}) {
-  const t = useMessages(progressMessages);
-  const [, owner = "", repo = ""] = id.split("/");
-  return (
-    <div className="mt-5">
-      <p>
-        {variant === "library"
-          ? t.libraryFailed((text) => (
-              <Link
-                to="/libraries/$owner/$repo/settings"
-                params={{ owner, repo }}
-                className="rounded underline decoration-route/40 underline-offset-4 outline-none hover:decoration-route focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {text}
-              </Link>
-            ))
-          : t.versionFailed}
-      </p>
-      <p className="mt-4 text-body font-medium">{t.serverDetails}</p>
-      <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-md bg-secondary px-3 py-3 font-mono text-mono [overflow-wrap:anywhere]">
-        {job?.error ?? t.noReason}
-      </pre>
-    </div>
-  );
-}
+import { skippedLabel, summarizeProblems } from "../model/skipped";
+import { Heading } from "./progress/heading";
+import { Outcome } from "./progress/outcome";
+import { phaseText } from "./progress/phase";
 
 const backLink = (primary: boolean) => cn(buttonVariants(primary ? {} : { variant: "ghost" }));
 
@@ -230,17 +26,6 @@ interface Props {
   finish?: ReactNode;
   /** More to watch under this import (older versions queued with it), above the buttons. */
   children?: ReactNode;
-}
-
-/** The list and its sync badges must not show the old state once the import is over. */
-function useRefreshListsWhen(finished: boolean) {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!finished) return;
-    void queryClient.invalidateQueries({ queryKey: librariesKeys.list() });
-    void queryClient.invalidateQueries({ queryKey: librariesKeys.latestJobs() });
-    void queryClient.invalidateQueries({ queryKey: BROWSE_KEY });
-  }, [finished, queryClient]);
 }
 
 /** The result of an import is said once as a toast too: the person may have left the page. */
@@ -312,44 +97,6 @@ function Actions({
   );
 }
 
-/** A new library names the library; a version added to one names the version (we are on the library already). */
-function Heading({
-  ref,
-  version,
-  verb,
-  refName,
-  libraryId,
-}: {
-  ref: React.Ref<HTMLHeadingElement>;
-  version: boolean;
-  verb: string;
-  refName: string;
-  libraryId: string;
-}) {
-  const Tag = version ? "h3" : "h2";
-  return (
-    <Tag
-      id="progress-title"
-      ref={ref}
-      tabIndex={-1}
-      className={cn(
-        "font-semibold outline-none",
-        version ? "text-section" : "flex items-start gap-3 text-title tracking-[-0.01em]",
-      )}
-    >
-      {/* A new library is named with its mark (DESIGN.md): the generic one, as its import is what
-          looks for a logo (the add answer has none to show). */}
-      {!version && <LibraryMark id={libraryId} size="lg" className="mt-0.5" />}
-      <span className="min-w-0">
-        {verb}{" "}
-        <span className="font-mono font-normal [overflow-wrap:anywhere]">
-          {version ? refName : <LibraryId id={libraryId} />}
-        </span>
-      </span>
-    </Tag>
-  );
-}
-
 /** Under the heading: the ref and commit; for a version, the library it belongs to instead of its ref. */
 function Subline({ added, library }: { added: Props["added"]; library: boolean }) {
   const t = useMessages(progressMessages);
@@ -362,45 +109,6 @@ function Subline({ added, library }: { added: Props["added"]; library: boolean }
       <span className="font-mono text-mono">{shortSha(added.commit_sha)}</span>
       <span className="sr-only">{t.commit}</span>
     </p>
-  );
-}
-
-interface OutcomeProps {
-  id: string;
-  watch: ReturnType<typeof useImportJob>;
-  skipped: string;
-  summary: ProblemSummary;
-  variant: "library" | "version";
-}
-
-/** What the job has to say right now: progress, the failure, or the files it skipped. */
-function Outcome({ id, watch, skipped, summary, variant }: OutcomeProps) {
-  const t = useMessages(progressMessages);
-  const { job, state, finished, known, stopped, lostContact } = watch;
-  return (
-    <>
-      {stopped ? (
-        <div className="mt-6">
-          <FormAlert id="progress-alert" {...stopped} message={stopped.message ?? t.gone} />
-        </div>
-      ) : (
-        <div className="mt-6">
-          <div className="flex items-baseline justify-between gap-4 text-body">
-            <Status job={job} state={state} known={known} skipped={skipped} />
-            {lostContact && <p className="text-muted-foreground">{t.lostContact}</p>}
-            {state === "running" && known && job && (
-              <p className="text-muted-foreground tabular-nums">
-                {Math.round((job.done / job.total) * 100)}%
-              </p>
-            )}
-          </div>
-          {!finished && <Meter id={id} job={job} state={state} known={known} />}
-          {job && <CancelJob job={job} label={t.cancelLabel(id)} />}
-        </div>
-      )}
-      {state === "failed" && <Failure job={job} variant={variant} id={id} />}
-      {finished && <SkippedList summary={summary} />}
-    </>
   );
 }
 
@@ -460,36 +168,5 @@ export function ImportProgress({ added, onAddAnother, finish, children }: Props)
         finish={finish}
       />
     </section>
-  );
-}
-
-/** One job (an import, or a library re-processed) as a single quiet line with its bar, for a list of jobs (a re-sync queues one per branch). */
-export function JobLine({ jobId, label }: { jobId: string; label: string }) {
-  const t = useMessages(progressMessages);
-  const { job, state, finished, known, stopped, lostContact } = useImportJob(jobId);
-  const skipped = skippedLabel(summarizeProblems(job?.problems ?? []));
-  const kind = kindOf(job?.kind);
-  useRefreshListsWhen(finished);
-  if (stopped) {
-    const { message = t.lineGone(label), link } = stopped;
-    return <FormAlert id={`job-${jobId}`} tone="info" message={message} link={link} />;
-  }
-  return (
-    <div className="text-body">
-      {/* Heard once per phase, never per file. */}
-      <p role="status" className="sr-only">
-        {finished &&
-          `${label}: ${phaseText(t.kinds[kind], state, job?.done ?? 0, skipped, job?.error ?? null)}`}
-      </p>
-      <Status job={job} state={state} known={known} skipped={skipped} kind={kind} />
-      {lostContact && <p className="text-muted-foreground">{t.lostContact}</p>}
-      {!finished && <Meter id={label} job={job} state={state} known={known} kind={kind} />}
-      {job && <CancelJob job={job} label={label} />}
-      {state === "failed" && job?.error && (
-        <p className="mt-1 text-small text-muted-foreground [overflow-wrap:anywhere]">
-          {job.error}
-        </p>
-      )}
-    </div>
   );
 }
