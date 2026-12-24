@@ -58,5 +58,4 @@ web/src/shared/ui/data-table/cells.tsx	module-size	lines	39
 web/src/shared/ui/data-table/data-table.tsx	module-size	lines	13
 web/src/shared/ui/data-table/use-data-table.ts	module-size	lines	187
 web/src/shared/ui/interface-controls.tsx	module-size	lines	31
-web/src/shared/ui/library-combobox.tsx	module-size	lines	517
 web/src/shared/ui/messages.tsx	module-size	lines	91
