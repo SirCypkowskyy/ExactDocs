@@ -14,13 +14,9 @@ from exactdocs.retrieval.adapters.driven.elastic_index._requests import (
     mappings,
     settings,
 )
-from exactdocs.retrieval.constants._search_servers import (
-    ELASTIC_MIN_MAJOR,
-    ELASTIC_PAGE,
-    OPENSEARCH_BACKEND,
-    ElasticFlavour,
-)
+from exactdocs.retrieval.constants._search_servers import ELASTIC_PAGE
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
+from exactdocs.retrieval.kinds import ELASTIC_MIN_MAJOR, ElasticFlavour
 from exactdocs.retrieval.models import (
     BackendHit,
     ChunkId,
@@ -69,7 +65,7 @@ class Cluster:
         about = (await engine.request(HTTPMethod.GET, "/")).body
         version = about.get("version", {}) if isinstance(about.get("version"), dict) else {}
         is_opensearch = version.get("distribution") == "opensearch"
-        if is_opensearch != (self.flavour == OPENSEARCH_BACKEND):
+        if is_opensearch != (self.flavour == ElasticFlavour.OPENSEARCH):
             found = "OpenSearch" if is_opensearch else "Elasticsearch"
             reason = f"the cluster at the configured url is {found}, not {self.flavour}"
             raise IndexBackendUnavailableError(self.name, reason)

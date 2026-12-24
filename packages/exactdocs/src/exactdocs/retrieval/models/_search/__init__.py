@@ -14,7 +14,6 @@ from exactdocs.retrieval.models._search._agent import (
 )
 from exactdocs.retrieval.models._search._answers import AnswerCitation, AnswerDraft, AnswerUsage
 from exactdocs.retrieval.models._search._cache import (
-    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     CachedAgentAnswer,
@@ -47,7 +46,6 @@ from exactdocs.retrieval.models._search._outlines import (
 )
 from exactdocs.retrieval.models._search._overrides import LibraryAi, RepoGuidance
 from exactdocs.retrieval.models._search._packing import (
-    Detail,
     Packed,
     ResultGrouping,
     default_token_budget,
@@ -76,7 +74,6 @@ from exactdocs.retrieval.models._search._versions import (
 
 __all__ = [
     "AgentBounds",
-    "AgentCacheAudience",
     "AgentCacheLookup",
     "AgentCacheScope",
     "AgentPick",
@@ -92,7 +89,6 @@ __all__ = [
     "CachedQuestion",
     "Candidate",
     "CatalogLibrary",
-    "Detail",
     "DocTarget",
     "FallbackReason",
     "GuidanceFiles",

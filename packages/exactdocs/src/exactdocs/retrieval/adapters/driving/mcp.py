@@ -65,8 +65,8 @@ from exactdocs.retrieval.dtos import (
     SearchResultOut,
     Tag,
 )
+from exactdocs.retrieval.kinds import Detail
 from exactdocs.retrieval.models import (
-    Detail,
     Packed,
     RetrievalMode,
     TagMatch,
@@ -478,7 +478,7 @@ def register_tools(
                     f"{WHOLE_FIRST_CHUNK_TOKEN_CAP:,}"
                 )
             ),
-        ] = "concise",
+        ] = Detail.CONCISE,
     ) -> ToolResult:
         """Search one library version. Returns the best sections whole, verbatim, best first.
 

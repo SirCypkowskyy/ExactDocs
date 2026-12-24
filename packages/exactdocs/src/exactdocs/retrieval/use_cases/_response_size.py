@@ -6,7 +6,8 @@ from exactdocs.retrieval.constants._queries import (
     WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import DocSectionOut
-from exactdocs.retrieval.models import Detail, default_token_budget
+from exactdocs.retrieval.kinds import Detail
+from exactdocs.retrieval.models import default_token_budget
 
 
 def section_cost(section: DocSectionOut) -> int:
@@ -41,6 +42,6 @@ def text_budget(detail: Detail, *, reranked: bool) -> int:
     """
     return (
         WHOLE_FIRST_CHUNK_TOKEN_CAP
-        if detail == "detailed"
+        if detail == Detail.DETAILED
         else default_token_budget(reranked=reranked)
     )

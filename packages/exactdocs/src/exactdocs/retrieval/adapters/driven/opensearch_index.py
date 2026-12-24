@@ -32,10 +32,10 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
 )
 from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_MAX_RETRIES,
-    OPENSEARCH_BACKEND,
     OPENSEARCH_SECRETS,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
+from exactdocs.retrieval.kinds import ElasticFlavour
 from exactdocs_kernel import OutboundNetwork
 
 
@@ -92,7 +92,7 @@ class _Client:
                 reason = error_reason(status, error.info)
             else:  # a connection error: no status
                 reason = f"{type(error).__name__}: {error.error}"
-            raise IndexBackendUnavailableError(OPENSEARCH_BACKEND, reason) from error
+            raise IndexBackendUnavailableError(ElasticFlavour.OPENSEARCH, reason) from error
         if data is False:  # a HEAD answered 404
             return Answer(status=404, body={})
         return Answer(status=200, body=_json(data))
@@ -161,7 +161,7 @@ def _options(options: Mapping[str, object]) -> ElasticOptions:
     Raises:
         ValueError: An option is invalid, or more than one way to sign in is given.
     """
-    checked = parse_options(OPENSEARCH_BACKEND, options, OPENSEARCH_SECRETS)
+    checked = parse_options(ElasticFlavour.OPENSEARCH, options, OPENSEARCH_SECRETS)
     if checked.token is not None and checked.username is not None:
         message = "sign in one way: `token` or `username` with `password`"
         raise ValueError(message)
@@ -182,7 +182,9 @@ def search_backend(
         The backend; it connects when opened.
     """
     checked = replace(_options(options), network=network or OutboundNetwork())
-    return make_search_backend(OPENSEARCH_BACKEND, OPENSEARCH_BACKEND, checked, _connect)
+    return make_search_backend(
+        ElasticFlavour.OPENSEARCH, ElasticFlavour.OPENSEARCH, checked, _connect
+    )
 
 
 def vector_backend(
@@ -199,4 +201,6 @@ def vector_backend(
         The backend; it connects when opened.
     """
     checked = replace(_options(options), network=network or OutboundNetwork())
-    return make_vector_backend(OPENSEARCH_BACKEND, OPENSEARCH_BACKEND, checked, _connect)
+    return make_vector_backend(
+        ElasticFlavour.OPENSEARCH, ElasticFlavour.OPENSEARCH, checked, _connect
+    )

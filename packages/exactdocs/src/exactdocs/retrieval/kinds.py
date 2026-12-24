@@ -1,11 +1,14 @@
 """The retrieval domain's closed value sets: the account roles that mode rules know.
 
 Also whom a mode rule is for, the algorithms the Redis backend can index a space's vectors
-with, the kinds of scope the spend ledger counts to, what each vector store needs to search, and
-the model roles an operator configures (and the ones that think).
+with, the engines of the Elastic backends, how much text a search returns, who shares cached
+agentic answers, the kinds of scope the spend ledger counts to, what each vector store needs to
+search, and the model roles an operator configures (and the ones that think).
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Final
 
 
@@ -28,6 +31,40 @@ class RedisVectorAlgorithm(StrEnum):
     """Approximate nearest neighbours over an HNSW graph, the default."""
     FLAT = "flat"
     """Exact search: every vector is compared with the query."""
+
+
+class ElasticFlavour(StrEnum):
+    """The engine of an Elastic backend, and the name the backend is registered under (#354)."""
+
+    ELASTICSEARCH = "elasticsearch"
+    """Elasticsearch."""
+    OPENSEARCH = "opensearch"
+    """OpenSearch: another vector field type, and a hybrid query of its own."""
+
+
+ELASTIC_MIN_MAJOR: Final[Mapping[ElasticFlavour, int]] = MappingProxyType(
+    {ElasticFlavour.ELASTICSEARCH: 8, ElasticFlavour.OPENSEARCH: 2}
+)
+"""The oldest major version of each engine the adapter works with (dense vectors with cosine
+similarity and filtered kNN)."""
+
+
+class Detail(StrEnum):
+    """How much text a ``search_docs`` call asks for."""
+
+    CONCISE = "concise"
+    """The default budget (``default_token_budget``)."""
+    DETAILED = "detailed"
+    """Up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``."""
+
+
+class AgentCacheAudience(StrEnum):
+    """Who shares cached agentic answers (``[ai.agentic_cache] scope``)."""
+
+    LIBRARY = "library"
+    """Every caller of a library's version."""
+    CALLER = "caller"
+    """Each caller only their own."""
 
 
 class ModeRuleKind(StrEnum):

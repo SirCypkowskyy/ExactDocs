@@ -7,7 +7,7 @@ from exactdocs.retrieval.adapters.driven.elastic_index._engine import Engine
 from exactdocs.retrieval.adapters.driven.elastic_index._options import ElasticOptions
 from exactdocs.retrieval.adapters.driven.elastic_index._search import ElasticSearchBackend
 from exactdocs.retrieval.adapters.driven.elastic_index._vectors import ElasticVectorBackend
-from exactdocs.retrieval.constants._search_servers import ElasticFlavour
+from exactdocs.retrieval.kinds import ElasticFlavour
 
 
 def make_search_backend(

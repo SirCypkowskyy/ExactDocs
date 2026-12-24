@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 from enum import StrEnum
-from typing import Literal
 
 from exactdocs.retrieval.constants._queries import (
     CHARS_PER_TOKEN,
@@ -20,11 +19,6 @@ class ResultGrouping(StrEnum):
     best first: the article that answers best comes first with everything of it that matched."""
     CHUNK = "chunk"
     """Each result on its own, best first."""
-
-
-type Detail = Literal["concise", "detailed"]
-"""How much text a ``search_docs`` call asks for: ``concise`` (the default budget) or ``detailed``
-(up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``)."""
 
 
 def default_token_budget(*, reranked: bool) -> int:

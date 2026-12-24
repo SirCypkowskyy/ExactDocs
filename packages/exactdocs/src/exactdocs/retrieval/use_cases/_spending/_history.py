@@ -3,8 +3,9 @@
 from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import SpendHistoryEntryOut, SpendHistoryOut, SpendHistoryQuery
-from exactdocs.retrieval.models import SpendEntry, SpendHistorySpan, SpendWindow
+from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from exactdocs.retrieval.use_cases._spending._ai_spend import AiSpend
+from exactdocs.retrieval.use_cases._spending._span import SpendHistorySpan
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

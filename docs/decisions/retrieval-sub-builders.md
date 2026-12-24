@@ -71,10 +71,9 @@ exported from `exactdocs.retrieval`:
 
 Every old argument is a field of exactly one record, under the same name and with the same
 default. `agent_cache_scope` keeps its default, `"library"`, but its type and description
-changed. Its type is now `AgentCacheAudience`, a `Literal["library", "caller"]` alias in
-`retrieval.models` that the settings (`[ai.agentic_cache] scope`) and
-`AgentAnswerCaching.audience` share. Its description was reworded to fit the field. `clock` and
-`tracer` stay loose: most tests pass one of them and nothing else.
+changed. Its type is now `AgentCacheAudience`, a `StrEnum` in `retrieval.kinds` that the settings
+(`[ai.agentic_cache] scope`) and `AgentAnswerCaching.audience` share. Its description was reworded
+to fit the field. `clock` and `tracer` stay loose: most tests pass one of them and nothing else.
 
 A record groups the adapters one caller supplies together. Grouping them was the only way to
 keep the build's signature from naming every port: the origins rule counts annotations. A

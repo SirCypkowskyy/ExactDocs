@@ -9,8 +9,7 @@ from exactdocs.retrieval.constants._spending import (
 )
 from exactdocs.retrieval.errors import InvalidSpendHistoryError, UnknownSpendKeyError
 from exactdocs.retrieval.kinds import SPEND_INSTANCE_WIDE_KINDS, SpendScope
-from exactdocs.retrieval.models._spend._ledger import SpendKey
-from exactdocs.retrieval.models._spend._windows import SpendWindow
+from exactdocs.retrieval.models import SpendKey, SpendWindow
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

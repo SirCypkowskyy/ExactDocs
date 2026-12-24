@@ -9,6 +9,7 @@ from exactdocs.retrieval.use_cases._spending._entries import (
 from exactdocs.retrieval.use_cases._spending._history import GetSpendHistoryUseCase
 from exactdocs.retrieval.use_cases._spending._no_ledger import NoSpendLedger
 from exactdocs.retrieval.use_cases._spending._prices import PriceBook
+from exactdocs.retrieval.use_cases._spending._span import SpendHistorySpan
 from exactdocs.retrieval.use_cases._spending._usage import GetAiUsageUseCase
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "GetSpendHistoryUseCase",
     "NoSpendLedger",
     "PriceBook",
+    "SpendHistorySpan",
     "embedding_spend",
     "estimated_usd",
     "spend_entries",

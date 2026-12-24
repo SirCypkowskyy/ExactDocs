@@ -35,7 +35,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
     SearchDocsTextResult,
 )
-from exactdocs.retrieval.models import Detail
+from exactdocs.retrieval.kinds import Detail
 from exactdocs.retrieval.ports.driven import AnswerProgress
 from exactdocs.retrieval.ports.driving import (
     AnswerQuestion,
@@ -162,7 +162,7 @@ class MeteredSearchDocsText:
     """Counts the search."""
 
     async def __call__(
-        self, query: SearchDocsQuery, *, detail: Detail = "concise", caller: str | None = None
+        self, query: SearchDocsQuery, *, detail: Detail = Detail.CONCISE, caller: str | None = None
     ) -> SearchDocsTextResult:
         """Search, then count it.
 

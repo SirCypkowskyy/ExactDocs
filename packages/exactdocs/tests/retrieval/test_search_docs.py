@@ -17,6 +17,7 @@ from exactdocs.retrieval.errors import (
     UnavailableModeError,
     VersionNotIndexedError,
 )
+from exactdocs.retrieval.kinds import Detail
 from exactdocs.retrieval.models import (
     DocTarget,
     ManifestStatus,
@@ -217,7 +218,7 @@ async def test_the_text_s_search_has_the_chunks_in_the_search_s_rank_whatever_th
     }
     assert "Set `retry_policy` to choose." in [r.content for r in searched.ranked]
     assert (searched.token_budget, searched.whole_first) == (3_000, True)
-    detailed = await retrieval.search_docs_text(query, detail="detailed")
+    detailed = await retrieval.search_docs_text(query, detail=Detail.DETAILED)
     assert detailed.token_budget == 10_000
 
 
@@ -225,7 +226,7 @@ async def test_an_operator_s_budget_sizes_the_text_s_search_whatever_the_detail(
     retrieval = await built(token_budget=500)
     query = SearchDocsQuery(library=LIB, query="token")
 
-    for detail in ("concise", "detailed"):
+    for detail in Detail:
         searched = await retrieval.search_docs_text(query, detail=detail)
         assert (searched.token_budget, searched.whole_first) == (500, False)
 

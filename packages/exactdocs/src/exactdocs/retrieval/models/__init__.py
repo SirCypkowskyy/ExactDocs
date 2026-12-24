@@ -73,7 +73,6 @@ from exactdocs.retrieval.models._providers import (
 )
 from exactdocs.retrieval.models._search import (
     AgentBounds,
-    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     AgentPick,
@@ -89,7 +88,6 @@ from exactdocs.retrieval.models._search import (
     CachedQuestion,
     Candidate,
     CatalogLibrary,
-    Detail,
     DocTarget,
     FallbackReason,
     GuidanceFiles,
@@ -144,7 +142,6 @@ from exactdocs.retrieval.models._spend import (
     ModelPrice,
     ReachedBudget,
     SpendEntry,
-    SpendHistorySpan,
     SpendKey,
     SpendWindow,
     model_key,
@@ -153,7 +150,6 @@ from exactdocs.retrieval.models._spend import (
 __all__ = [
     "Access",
     "AgentBounds",
-    "AgentCacheAudience",
     "AgentCacheLookup",
     "AgentCacheScope",
     "AgentPick",
@@ -183,7 +179,6 @@ __all__ = [
     "ChunkKey",
     "ChunkSet",
     "ChunkSetKey",
-    "Detail",
     "DocTarget",
     "DriftKind",
     "EmbeddedTexts",
@@ -257,7 +252,6 @@ __all__ = [
     "SourceHost",
     "SpaceState",
     "SpendEntry",
-    "SpendHistorySpan",
     "SpendKey",
     "SpendWindow",
     "StoredChunk",
