@@ -1,50 +1,35 @@
-"""External sign-in wiring: identity providers from the settings, and the revalidation loop.
+"""The identity providers, their policies and their HTTP client, built from the settings."""
 
-Each ``[auth.providers.<name>]`` becomes the identity domain's ``SignInPolicy`` (who is admitted,
-with which role and groups, for how long) and its OIDC, OAuth2 or GitHub protocol adapter.
-The redirect URI comes from ``EXACTDOCS_PUBLIC_URL``. Secrets are read at every use,
-so a rotated ``client_secret_file`` needs no restart.
-"""
-
-import asyncio
-import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
 from types import MappingProxyType
 
 import httpx2
 
-from exactdocs.bootstrap.access.constants import GOOGLE_AUTHORIZATION_PARAMS, SIGN_IN_STOP_SECONDS
-from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.access.constants import GOOGLE_AUTHORIZATION_PARAMS
+from exactdocs.bootstrap.access.sign_in._settings import (
+    client_secret_reader,
+    configured_rules,
+    provider_icon,
+)
 from exactdocs.bootstrap.network.outbound import routed_transport
 from exactdocs.bootstrap.serving.constants import V1_PREFIX
-from exactdocs.bootstrap.settings import Settings, SignInProviderSettings
+from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.adapters.driven.cloudflare_access import CloudflareAccessVerifier
 from exactdocs.identity.adapters.driven.github import GithubProvider, github_api_url
-from exactdocs.identity.adapters.driven.icons import read_icon
 from exactdocs.identity.adapters.driven.oauth2 import OAuth2ClaimNames, OAuth2Provider
 from exactdocs.identity.adapters.driven.oidc import OidcClaimNames, OidcProvider
 from exactdocs.identity.constants import OIDC_TIMEOUT
-from exactdocs.identity.errors import InvalidRoleRuleError
 from exactdocs.identity.models import (
     AccessPolicy,
     BuiltInIcon,
-    ProviderIcon,
-    RoleRule,
-    RuleGrant,
-    RuleSource,
     SignInPolicy,
     Username,
     github_rule_targets,
 )
 from exactdocs.identity.ports.driven import RoleRuleRepository, SignInProvider
-from exactdocs.identity.ports.driving import RevalidateExternalAccounts
 from exactdocs_kernel import Clock, OutboundNetwork
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -58,8 +43,7 @@ class SignInStandIns:
 
 
 def sign_in_client(
-    transport: httpx2.AsyncBaseTransport | None = None,
-    network: OutboundNetwork | None = None,
+    transport: httpx2.AsyncBaseTransport | None = None, network: OutboundNetwork | None = None
 ) -> httpx2.AsyncClient:
     """Return the HTTP client every identity provider is called through.
 
@@ -115,10 +99,10 @@ def sign_in_providers(
             grace=timedelta(minutes=config.revalidate_grace_minutes),
             auto_create_users=config.creates_accounts,
             icon=None if icon is None else BuiltInIcon(icon),
-            icon_file=None if config.icon_file is None else _icon(name, config.icon_file),
+            icon_file=None if config.icon_file is None else provider_icon(name, config.icon_file),
             github=config.kind == "github",
             reads_roles=config.role_claim is not None,
-            rules=_configured_rules(name, config),
+            rules=configured_rules(name, config),
             configured_rules_only=config.configured_rules_only,
         )
         if config.protocol == "github":
@@ -175,42 +159,6 @@ def sign_in_providers(
     return providers, policies
 
 
-def _configured_rules(name: str, config: SignInProviderSettings) -> tuple[RoleRule, ...]:
-    """Turn a provider's ``[[rules]]`` into the domain's read-only role rules.
-
-    Args:
-        name: The provider's name.
-        config: Its settings.
-
-    Returns:
-        The rules, in the file's order.
-
-    Raises:
-        StartupError: A rule cannot match anyone (a malformed name or library ID).
-    """
-    found: list[RoleRule] = []
-    for number, rule in enumerate(config.rules, start=1):
-        kind, value = rule.source
-        try:
-            found.append(
-                RoleRule(
-                    id=f"config:{name}:{number}",
-                    provider=name,
-                    source=RuleSource(kind),
-                    value=value,
-                    grant=RuleGrant(rule.grant),
-                    libraries=None
-                    if rule.libraries is None
-                    else frozenset(library.casefold() for library in rule.libraries),
-                    configured=True,
-                )
-            )
-        except InvalidRoleRuleError as error:
-            message = f"sign-in provider {name!r}, rule {number}: {error}"
-            raise StartupError(message) from None
-    return tuple(found)
-
-
 def _github_watch(
     policy: SignInPolicy, rules: RoleRuleRepository | None
 ) -> Callable[[], Awaitable[tuple[frozenset[str], frozenset[str]]]]:
@@ -234,26 +182,6 @@ def _github_watch(
         return github_rule_targets([*policy.rules, *stored], policy.name)
 
     return watched
-
-
-def _icon(name: str, path: Path) -> ProviderIcon:
-    """Read and check a provider's own icon file.
-
-    Args:
-        name: The provider's name, for the message.
-        path: The ``icon_file`` setting.
-
-    Returns:
-        The icon, an SVG sanitised.
-
-    Raises:
-        StartupError: The file cannot be read, or it is not an acceptable icon.
-    """
-    try:
-        return read_icon(path)
-    except ValueError as error:
-        message = f"sign-in provider {name!r}: icon_file {str(path)!r}: {error}"
-        raise StartupError(message) from None
 
 
 def cloudflare_access(
@@ -287,80 +215,3 @@ def cloudflare_access(
         clock=clock,
     )
     return verifier, policy
-
-
-def client_secret_reader(name: str, config: SignInProviderSettings) -> Callable[[], str | None]:
-    """Return what reads a provider's client secret at each use.
-
-    Args:
-        name: The provider's name, for the log.
-        config: The provider's settings.
-
-    Returns:
-        A function giving the secret, or ``None`` for a public client (or an unreadable file,
-        which the provider then refuses as an unknown client).
-    """
-    secret, path = config.client_secret, config.client_secret_file
-    if secret is not None:
-        return secret.get_secret_value
-    if path is None:
-        return lambda: None
-
-    def read() -> str | None:
-        """Read the secret file.
-
-        Returns:
-            Its content without surrounding whitespace, or ``None`` when it cannot be read.
-        """
-        try:
-            return path.read_text("utf-8").strip() or None
-        except OSError as error:
-            logger.warning("sign-in provider %s: client_secret_file unreadable (%s)", name, error)
-            return None
-
-    return read
-
-
-@asynccontextmanager
-async def revalidating(
-    revalidate: RevalidateExternalAccounts, *, every: float
-) -> AsyncGenerator[None]:
-    """Check due external identities in the background, every ``every`` seconds, while serving.
-
-    A failing pass is logged and the next one runs on time. Access fails closed without this
-    loop too (sessions and tokens check ``access_until``); it is what moves access forward.
-
-    Args:
-        revalidate: The identity domain's revalidation.
-        every: Seconds between passes.
-
-    Yields:
-        Nothing: the block runs while the passes go on.
-    """
-
-    async def loop() -> None:
-        """Run a pass, then wait, until cancelled."""
-        while True:
-            try:
-                report = await revalidate()
-            except Exception:
-                logger.exception("revalidating external sign-ins failed; retried on the next pass")
-            else:
-                if report.revoked or report.unreachable:
-                    logger.info(
-                        "external sign-ins revalidated: %d extended, %d revoked, %d unreachable",
-                        report.extended,
-                        report.revoked,
-                        report.unreachable,
-                    )
-            await asyncio.sleep(every)
-
-    task = asyncio.create_task(loop())
-    try:
-        yield
-    finally:
-        task.cancel()
-        # Bounded, and never raising: a pass that does not stop must not hold the server's stop.
-        done, _ = await asyncio.wait({task}, timeout=SIGN_IN_STOP_SECONDS)
-        if not done:
-            logger.warning("a revalidation pass did not stop in time; the server stops without it")

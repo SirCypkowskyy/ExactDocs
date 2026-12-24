@@ -11,24 +11,17 @@ packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	bind
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	current_person	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	reset_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/mcp_oauth.py	single-importer	build_mcp_auth	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-origins	sign_in_providers	2
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	_github_watch.watched	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	cloudflare_access	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	_configured_rules	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	_github_watch	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	_icon	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	client_secret_reader	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	cloudflare_access	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	revalidating	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	sign_in_client	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	module-size	lines	66
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	client_secret_reader	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	cloudflare_access	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	revalidating	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_client	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_providers	1
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	builder-tuple	_github_watch.watched	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	builder-tuple	cloudflare_access	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	builder-tuple	sign_in_providers	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	class-helper	_github_watch	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	class-helper	cloudflare_access	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	class-helper	sign_in_client	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	class-helper	sign_in_providers	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	single-importer	cloudflare_access	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	single-importer	sign_in_client	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_providers.py	single-importer	sign_in_providers	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in/_revalidation.py	single-importer	revalidating	1	packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	as_os_error	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	hub_client_factory	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	use_outbound	1
@@ -160,29 +153,11 @@ packages/exactdocs/src/exactdocs/bootstrap/secrets/box.py	class-helper	_derive	1
 packages/exactdocs/src/exactdocs/bootstrap/secrets/box.py	class-helper	derived_key	1
 packages/exactdocs/src/exactdocs/bootstrap/secrets/box.py	class-helper	read_key_file	1
 packages/exactdocs/src/exactdocs/bootstrap/secrets/box.py	single-importer	derived_key	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	class-helper	_database_details	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	class-helper	_discard	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	class-helper	_mark_trusted	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	class-helper	_not_ready_because	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	class-helper	_unknown	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	class-helper	build_probes	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	extra-class	Health	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	extra-class	ProbeAwareHostCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	extra-class	Probes	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	extra-class	Readiness	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	extra-class	_OneCheckAtATime	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	module-size	lines	136
-packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	single-importer	build_probes	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	class-helper	build_release_router	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	class-helper	checking	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	class-helper	newer	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	extra-class	ReleaseCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	extra-class	ReleaseCheckIn	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	extra-class	ReleaseCheckOut	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	extra-class	_State	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	module-size	lines	33
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	single-importer	build_release_router	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	single-importer	checking	1
+packages/exactdocs/src/exactdocs/bootstrap/serving/probes/_app.py	class-helper	build_probes	1	packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/probes/_app.py	single-importer	build_probes	1	packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/release_check/_check.py	class-helper	checking	1	packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/release_check/_check.py	single-importer	checking	1	packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/release_check/_routes.py	single-importer	build_release_router	1	packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	_domain_error	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	_http_error	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	_is_api	1
@@ -199,18 +174,12 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	v1_op
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_middleware.py	builder-tuple	LenientArguments.normalized	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	_range	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	clamped	5	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	counted	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	flushing	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	CountedPorts	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredAnswer	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredGetArticle	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredQueryDocs	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredReadChunk	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredSearchAll	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredSearchDocs	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredSearchDocsText	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	module-size	lines	63
-packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	single-importer	flushing	1
+packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter/_counted.py	class-helper	counted	1	packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter/_flushing.py	single-importer	flushing	1	packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter/_reads.py	extra-class	MeteredReadChunk	1	packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter/_searches.py	extra-class	MeteredQueryDocs	1	packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter/_searches.py	extra-class	MeteredSearchAll	1	packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter/_searches.py	extra-class	MeteredSearchDocsText	1	packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py
 packages/exactdocs/src/exactdocs/bootstrap/settings/_auth/_role_rules.py	builder-tuple	RoleRuleSettings.source	4	packages/exactdocs/src/exactdocs/bootstrap/settings.py
 packages/exactdocs/src/exactdocs/bootstrap/storage/database/_engines/_spend_ledger.py	single-importer	open_spend_ledger_database	1	packages/exactdocs/src/exactdocs/bootstrap/storage/database.py
 packages/exactdocs/src/exactdocs/bootstrap/storage/database/_location.py	single-importer	database_file_missing	1	packages/exactdocs/src/exactdocs/bootstrap/storage/database.py
@@ -227,31 +196,10 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/workdirs.py	single-importer	h
 packages/exactdocs/src/exactdocs/bootstrap/storage/workdirs.py	single-importer	new_work_root	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/workdirs.py	single-importer	sweep_abandoned_work	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/write_turns.py	extra-class	WriteTurns	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	builder-tuple	exposition	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	_reach	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	_resource	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	configure_sdk	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	exports	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	exposition	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	is_prompt	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	redact_query	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	scrub	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	without_prompts	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	module-size	lines	27
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_as_given	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_observed	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_traced	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	agent_reads	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	build_metrics_router	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	is_untraced	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	search_tracer	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	start_telemetry	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	traced_job	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	traced_jobs	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	module-size	lines	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	single-importer	agent_reads	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	single-importer	build_metrics_router	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	single-importer	is_untraced	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	single-importer	search_tracer	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	single-importer	traced_job	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	single-importer	traced_jobs	1
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel/_exposition.py	builder-tuple	exposition	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup/_app.py	single-importer	build_metrics_router	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup/_app.py	single-importer	is_untraced	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup/_jobs.py	single-importer	traced_job	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup/_jobs.py	single-importer	traced_jobs	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup/_searches.py	single-importer	agent_reads	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup/_searches.py	single-importer	search_tracer	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py

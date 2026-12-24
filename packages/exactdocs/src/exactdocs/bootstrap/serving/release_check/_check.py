@@ -1,18 +1,4 @@
-"""The release check (#736): tell operators when a newer stable ExactDocs release exists.
-
-Off by default: with it off, nothing is asked of anyone. ``update_check`` in the settings
-(``EXACTDOCS_UPDATE_CHECK``, ``update_check`` in ``exactdocs.toml``) switches it on or off for
-good; unset, an operator switches it in the web UI, and the choice is kept in the database so
-every process of the instance follows it.
-
-When on, a server asks PyPI's JSON API for the package's latest version at most once a day (the
-time of the last request is kept in the database, so restarts and other processes do not ask
-again), through the instance's outbound proxy and CA bundle (``routed_transport``, as every other
-outbound client), with a 5-second timeout and no header but ``User-Agent: ExactDocs/<version>``.
-A failure is logged at ``INFO`` and changes nothing. Versions are compared as PEP 440 versions:
-a development or local build, and a build newer than the latest release, show nothing, and a
-pre-release is never offered.
-"""
+"""The release check, and running it in the background."""
 
 import asyncio
 import logging
@@ -23,10 +9,8 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 import httpx2
-from fastapi import APIRouter
-from packaging.version import InvalidVersion, Version
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Boolean, Column, Integer, MetaData, Table, Text, select
+from packaging.version import Version
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs import __version__
@@ -39,95 +23,13 @@ from exactdocs.bootstrap.serving.constants import (
     RELEASE_NOTES,
     RELEASE_SOURCE,
 )
-from exactdocs_kernel import ConflictError
+from exactdocs.bootstrap.serving.release_check._errors import ReleaseCheckConfiguredError
+from exactdocs.bootstrap.serving.release_check._report import ReleaseCheckOut
+from exactdocs.bootstrap.serving.release_check._state import State
+from exactdocs.bootstrap.serving.release_check._table import release_check_table
+from exactdocs.bootstrap.serving.release_check._versions import newer
 
 logger = logging.getLogger(__name__)
-
-release_check_table = Table(
-    "bootstrap_release_check",
-    MetaData(),
-    Column("id", Integer, primary_key=True),  # always 1: one row for the instance
-    Column("enabled", Boolean),  # the web UI's switch; NULL: never switched
-    Column("latest", Text),  # the latest stable release PyPI named
-    Column("checked_at", Text),  # ISO 8601 with offset: the last request, answered or not
-)
-
-
-class ReleaseCheckConfiguredError(ConflictError):
-    """``update_check`` is set in the configuration: the web UI cannot switch it."""
-
-    code = "release_check_configured"
-
-    def __init__(self) -> None:
-        """Say where the switch is."""
-        super().__init__(
-            "the release check is switched by update_check in the configuration "
-            "(EXACTDOCS_UPDATE_CHECK or exactdocs.toml); change it there"
-        )
-
-
-class ReleaseCheckIn(BaseModel):
-    """Switch the release check on or off."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True, extra="forbid")
-
-    enabled: bool
-    """On: the server asks PyPI for the latest release, at most once a day."""
-
-
-class ReleaseCheckOut(BaseModel):
-    """The release check: whether it is on, and the release it knows of."""
-
-    model_config = ConfigDict(use_attribute_docstrings=True)
-
-    enabled: bool
-    """Whether the server asks PyPI for the latest release (at most once a day)."""
-    configured: bool
-    """`update_check` is set in the configuration, which the web UI cannot change."""
-    running: str
-    """The ExactDocs version serving."""
-    latest: str | None
-    """The latest stable release the check found; null while it is off or has not found one."""
-    update_available: bool
-    """`latest` is newer than the running version (never for a development build)."""
-    release_notes: str | None
-    """The release notes of `latest`, when it is newer."""
-    checked_at: datetime | None
-    """When the check last asked, answered or not."""
-
-
-def newer(running: str, latest: str | None) -> bool:
-    """Whether a release is worth offering to a server that runs ``running``.
-
-    Args:
-        running: The version serving.
-        latest: The latest release known, if any.
-
-    Returns:
-        True when ``latest`` is a stable release newer than ``running``, and ``running`` is no
-        development or local build.
-    """
-    if latest is None:
-        return False
-    try:
-        here, there = Version(running), Version(latest)
-    except InvalidVersion:
-        return False
-    if here.is_devrelease or here.local is not None or there.is_prerelease:
-        return False
-    return there > here
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _State:
-    """The stored row."""
-
-    enabled: bool | None = None
-    """The web UI's switch."""
-    latest: str | None = None
-    """The latest stable release found."""
-    checked_at: datetime | None = None
-    """The last request."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -147,7 +49,7 @@ class ReleaseCheck:
     now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     """The time."""
 
-    async def _read(self) -> _State:
+    async def _read(self) -> State:
         """Read the stored row.
 
         Returns:
@@ -156,9 +58,9 @@ class ReleaseCheck:
         async with self.engine.connect() as connection:
             row = (await connection.execute(select(release_check_table))).first()
         if row is None:
-            return _State()
+            return State()
         checked = None if row.checked_at is None else datetime.fromisoformat(row.checked_at)
-        return _State(enabled=row.enabled, latest=row.latest, checked_at=checked)
+        return State(enabled=row.enabled, latest=row.latest, checked_at=checked)
 
     async def _write(self, **values: bool | str | None) -> None:
         """Write columns of the row, making it first when there is none.
@@ -173,7 +75,7 @@ class ReleaseCheck:
             if updated.rowcount == 0:
                 await connection.execute(release_check_table.insert().values(id=1, **values))
 
-    def _on(self, state: _State) -> bool:
+    def _on(self, state: State) -> bool:
         """Whether the check is on.
 
         Args:
@@ -293,41 +195,3 @@ async def checking(check: ReleaseCheck) -> AsyncGenerator[None]:
         done, _ = await asyncio.wait({task}, timeout=RELEASE_CHECK_STOP_SECONDS)
         if not done:
             logger.warning("the release check did not stop in time; the server stops without it")
-
-
-def build_release_router(*, check: ReleaseCheck) -> APIRouter:
-    """The operators' routes of the release check (the caller adds the operator check).
-
-    Args:
-        check: The release check.
-
-    Returns:
-        ``GET`` and ``PUT /instance/release-check``.
-    """
-    router = APIRouter(prefix="/instance", tags=["instance"])
-
-    @router.get("/release-check", name="get_release_check")
-    async def get_release_check() -> ReleaseCheckOut:
-        """Say whether the release check is on, and the latest release it found. Operators only.
-
-        Returns:
-            The running version, the latest stable release, and whether it is newer.
-        """
-        return await check.report()
-
-    @router.put("/release-check", name="set_release_check")
-    async def set_release_check(command: ReleaseCheckIn) -> ReleaseCheckOut:
-        """Switch the release check on or off. Operators only.
-
-        Refused (409 `release_check_configured`) when `update_check` is set in the configuration.
-        Switching it on asks PyPI at once when the last request is a day old.
-
-        Args:
-            command: On or off.
-
-        Returns:
-            The release check after the switch.
-        """
-        return await check.switch(enabled=command.enabled)
-
-    return router

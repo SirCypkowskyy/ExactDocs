@@ -126,7 +126,7 @@ Both now take `retrieval: RetrievalStandIns | None`, a frozen record in
 were. `ReadSide.build` hands each field to the `_retrieval_inputs.py` function that took the
 parameter before, so every stand-in reaches the same place with the same meaning.
 
-- The record follows `SignInStandIns` (`bootstrap/access/sign_in.py`), which `Container.build`
+- The record follows `SignInStandIns` (`bootstrap/access/sign_in/`), which `Container.build`
   already took for the identity domain's stand-ins: the same shape, named for the domain it
   stands in for.
 - It lives in `bootstrap/ai/` because its five fields are retrieval's AI adapters. The packages

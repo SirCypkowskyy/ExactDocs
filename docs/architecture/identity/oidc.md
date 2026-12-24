@@ -15,7 +15,7 @@
 Identity providers are configured in settings only (`[auth.providers.<name>]`,
 `bootstrap/settings/_auth/_sign_in.py:SignInProviderSettings`); nothing about them is stored.
 
-`bootstrap/access/sign_in.py` turns each into:
+`bootstrap/access/sign_in/` turns each into:
 
 - the domain's `SignInPolicy` (`models.py`: who is admitted, `admin_groups`, `group_prefix`, the
   revalidation times);
