@@ -65,8 +65,6 @@ packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	Ex
 packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
 packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
 packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	59
-packages/exactdocs/src/exactdocs/identity/ports/driven.py	module-size	lines	772
-packages/exactdocs/src/exactdocs/identity/ports/driving.py	module-size	lines	533
 packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_passwords.py	class-helper	_remember	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_passwords.py	extra-class	ChangePasswordUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_preferences.py	extra-class	FindLeaderboardPeopleUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
