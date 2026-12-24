@@ -20,7 +20,7 @@ from pinecone import PineconeConnectionError
 from exactdocs.retrieval.adapters.driven.pinecone_index import (
     PineconeHybridVectorBackend,
     PineconeVectorBackend,
-    _vectors,
+    _connection,
     entry_terms,
     pinecone_options,
     vector_backend,
@@ -213,7 +213,7 @@ class FakeClient:
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeIndex:
     index = FakeIndex()
-    monkeypatch.setattr(_vectors, "AsyncPinecone", lambda **_: FakeClient(index))
+    monkeypatch.setattr(_connection, "AsyncPinecone", lambda **_: FakeClient(index))
     return index
 
 
@@ -364,7 +364,7 @@ async def test_the_client_gets_the_key_the_timeout_the_proxy_and_the_ca_bundle(
 ) -> None:
     given: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        _vectors, "AsyncPinecone", lambda **kw: given.append(kw) or FakeClient(FakeIndex())
+        _connection, "AsyncPinecone", lambda **kw: given.append(kw) or FakeClient(FakeIndex())
     )
     network = OutboundNetwork(
         https_proxy="http://proxy.corp.example:3128", no_proxy=no_proxy, ca_bundle="/ca.pem"
