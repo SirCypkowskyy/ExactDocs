@@ -211,7 +211,7 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
     - A server or Zilliz Cloud, or Milvus Lite on a local `.db` directory; the synchronous client, in
       worker threads ([Configuration](../configuration/index-backends/milvus.md)).
 
-??? info "`mongodb`: `mongodb_index.py`"
+??? info "`mongodb`: the `mongodb_index` package"
 
     - A document per chunk and version, in `<collection>` and one `<collection>.space<id>` per
       space.
