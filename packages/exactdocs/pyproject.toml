@@ -77,7 +77,7 @@ lancedb = ["lancedb==0.42.1"]
 # the adapter imports it, and Dependabot leaves it alone (.github/dependabot.yml).
 duckdb = ["duckdb>=2.0.0", "duckdb-extension-fts==2.0.0"]
 # Chroma as the vector backend (#361, EXACTDOCS_VECTOR_BACKEND=chroma): imported only by
-# `retrieval/adapters/driven/chroma_index.py`, and only once an operator names the backend. Not in
+# `retrieval/adapters/driven/chroma_index/`, and only once an operator names the backend. Not in
 # any image. `chroma` is the HTTP-only client (a Chroma server or Chroma Cloud: no onnxruntime, no
 # tokenizers, no model download); `chroma-local` is the full package, for the embedded persistent
 # client (`path = ...`), which also speaks HTTP. Both install the `chromadb` module, so they

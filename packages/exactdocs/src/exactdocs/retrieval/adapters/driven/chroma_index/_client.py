@@ -9,9 +9,7 @@ import chromadb
 from chromadb.api.client import Client
 from chromadb.config import Settings
 
-from exactdocs.retrieval.constants._vector_databases import (
-    CHROMA_TOKEN_HEADERS,
-)
+from exactdocs.retrieval.constants._vector_databases import CHROMA_TOKEN_HEADERS
 
 type Connect = Callable[[], Client]
 """Makes a new client (it answers, or raises); called by each ``open()``, in a worker thread."""

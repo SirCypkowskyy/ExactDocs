@@ -30,6 +30,8 @@ from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.chroma_index import (
     ChromaVectorBackend,
+    _collections,
+    _vectors,
     close_client,
     record_metadata,
     search_filter,
@@ -550,9 +552,8 @@ async def test_held_reads_every_page(
     fresh: tuple[ChromaVectorBackend, dict], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     backend, _ = fresh
-    monkeypatch.setattr(
-        "exactdocs.retrieval.adapters.driven.chroma_index._vectors.CHROMA_READ_PAGE", 2
-    )
+    for reader in (_collections, _vectors):
+        monkeypatch.setattr(reader, "CHROMA_READ_PAGE", 2)
     s, v1, v2 = space(), manifest("m1"), manifest("m2", ref="v2")
     await backend.put(s, v1, [entry(v1, c, (1.0, 0.0, 0.0)) for c in "abc"])
     await backend.put(s, v2, [entry(v2, c, (0.0, 1.0, 0.0)) for c in "ab"])

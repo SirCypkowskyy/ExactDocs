@@ -4,10 +4,7 @@ from collections.abc import Collection, Sequence
 from typing import Any
 
 from exactdocs.retrieval.adapters.driven.chroma_index._rows import tag_key
-from exactdocs.retrieval.models import (
-    TagFilter,
-    TagMatch,
-)
+from exactdocs.retrieval.models import TagFilter, TagMatch
 
 type Where = dict[str, Any]
 """A Chroma metadata filter."""

@@ -11,9 +11,7 @@ import duckdb
 from exactdocs.retrieval.adapters.driven.duckdb_index._errors import lock_holder
 from exactdocs.retrieval.adapters.driven.duckdb_index._extension import fts_extension
 from exactdocs.retrieval.adapters.driven.duckdb_index._queries import Connection, one_row
-from exactdocs.retrieval.constants._embedded._duckdb import (
-    DUCKDB_LOCK_HELD,
-)
+from exactdocs.retrieval.constants._embedded._duckdb import DUCKDB_LOCK_HELD
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 
 type Config = dict[str, str | bool | int | float | list[str]]

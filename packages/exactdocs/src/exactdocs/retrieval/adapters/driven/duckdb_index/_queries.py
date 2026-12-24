@@ -10,9 +10,7 @@ from exactdocs.retrieval.constants._embedded._duckdb import (
     _DUCKDB_MARK_FRESH,
     _DUCKDB_STATE_READ,
 )
-from exactdocs.retrieval.models import (
-    HeldVersion,
-)
+from exactdocs.retrieval.models import HeldVersion
 
 type Connection = duckdb.DuckDBPyConnection
 

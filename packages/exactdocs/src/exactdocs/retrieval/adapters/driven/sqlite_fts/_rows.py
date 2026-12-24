@@ -4,9 +4,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from exactdocs.retrieval.models import (
-    identifier_tokens,
-)
+from exactdocs.retrieval.models import identifier_tokens
 
 
 def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, object]:

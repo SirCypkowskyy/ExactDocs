@@ -3,10 +3,7 @@
 import unicodedata
 from itertools import groupby
 
-from exactdocs.retrieval.models import (
-    IndexEntry,
-    identifier_tokens,
-)
+from exactdocs.retrieval.models import IndexEntry, identifier_tokens
 
 
 def _is_word_char(char: str) -> bool:

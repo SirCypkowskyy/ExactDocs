@@ -1,75 +1,50 @@
-"""The vector index: the spaces, their vectors and the search."""
+"""The vector index: writing and reading vectors, and the search that needs sqlite-vec."""
 
 import json
 import struct
 from collections.abc import Callable, Collection, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
-from datetime import datetime
 from itertools import batched
 
-from sqlalchemy import bindparam, insert, select, text, update
+from sqlalchemy import bindparam, text
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection
 
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._coverage import SqliteVectorCoverage
 from exactdocs.retrieval.adapters.driven.sqlite_vectors._extension import (
     load_extension,
     sqlite_vec_path,
 )
 from exactdocs.retrieval.adapters.driven.sqlite_vectors._queries import for_space
 from exactdocs.retrieval.adapters.driven.sqlite_vectors._rows import pack
-from exactdocs.retrieval.adapters.driven.vector_tables import (
-    chunk_ids,
-    iso,
-    space_from_row,
-    spaces_table,
-)
+from exactdocs.retrieval.adapters.driven.vector_tables import chunk_ids
 from exactdocs.retrieval.constants._indexes._sqlite import TAG_CONDITIONS
 from exactdocs.retrieval.constants._indexes._vectors import (
     _DIMENSIONS,
     _LIBSQL_VECTOR_NEAREST,
     _LIBSQL_VECTOR_PROBE,
     _LOADED,
-    _VECTOR_ABSENT,
-    _VECTOR_COVERAGE,
-    _VECTOR_COVERAGE_MANY,
-    _VECTOR_CREATE,
     _VECTOR_DELETE,
-    _VECTOR_DROP,
-    _VECTOR_MISSING,
-    _VECTOR_MISSING_COUNT,
     _VECTOR_NEAREST,
-    _VECTOR_PENDING,
-    _VECTOR_PENDING_ARTICLES,
     _VECTOR_READ,
     _VECTOR_UPSERT,
     VECTOR_BATCH,
     VECTOR_MMAP_BYTES,
 )
-from exactdocs.retrieval.errors import (
-    RetiredEmbeddingSpaceError,
-    UnknownEmbeddingSpaceError,
-    VectorStoreUnavailableError,
-)
+from exactdocs.retrieval.errors import VectorStoreUnavailableError
 from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkId,
     ChunkKey,
-    EmbeddingSpace,
     EmbeddingSpaceId,
-    EmbeddingSpec,
-    PendingArticle,
-    PendingChunks,
-    SpaceState,
     TagFilter,
-    VectorCoverage,
     VectorHit,
     checked_vector,
 )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SqliteVectorIndex:
+class SqliteVectorIndex(SqliteVectorCoverage):
     """Implements ``ports.driven.VectorIndex`` with plain tables and sqlite-vec's distance.
 
     Search is exact: ``vec_distance_cosine`` over the BLOBs of one manifest's chunks, ordered in
@@ -82,8 +57,6 @@ class SqliteVectorIndex:
     ``vector_distance_cos`` reads the same BLOBs, so the tables and the search are the same.
     """
 
-    engine: AsyncEngine
-    """The application database."""
     extension: Callable[[], str] = sqlite_vec_path
     """Returns the path of sqlite-vec's loadable extension (raises when it is not installed)."""
     native: bool = False
@@ -114,89 +87,6 @@ class SqliteVectorIndex:
             else:
                 self._loads["loads"] = True
         return self._loads["loads"]
-
-    async def spaces(self) -> Sequence[EmbeddingSpace]:
-        """List every space, oldest first.
-
-        Returns:
-            The spaces.
-        """
-        async with self.engine.connect() as connection:
-            rows = await connection.execute(select(spaces_table).order_by(spaces_table.c.id))
-            return [space_from_row(r) for r in rows]
-
-    async def create_space(self, spec: EmbeddingSpec, at: datetime) -> EmbeddingSpace:
-        """Record the space and create its table, in one transaction.
-
-        Args:
-            spec: The model and format of its vectors.
-            at: When it is created.
-
-        Returns:
-            The new space.
-        """
-        async with self._write() as connection:
-            space_id = await connection.scalar(
-                insert(spaces_table)
-                .values(
-                    profile_kind=spec.profile_kind,
-                    model=spec.model,
-                    dimensions=spec.dimensions,
-                    metric=spec.metric.value,
-                    input_format=spec.input_format,
-                    state=SpaceState.BUILDING.value,
-                    created_at=iso(at),
-                )
-                .returning(spaces_table.c.id)
-            )
-            space_id = EmbeddingSpaceId(int(space_id or 0))
-            await connection.exec_driver_sql(
-                for_space(_VECTOR_CREATE, space_id, size=4 * spec.dimensions)
-            )
-            row = (
-                await connection.execute(select(spaces_table).where(spaces_table.c.id == space_id))
-            ).one()
-        return space_from_row(row)
-
-    async def activate_space(self, space_id: EmbeddingSpaceId, at: datetime) -> EmbeddingSpace:
-        """Mark the space active, keeping the time of its first activation.
-
-        Args:
-            space_id: The space.
-            at: When it became active.
-
-        Returns:
-            The space now.
-        """
-        async with self._write() as connection:
-            space = await self._live(connection, space_id)
-            await connection.execute(
-                update(spaces_table)
-                .where(spaces_table.c.id == space_id)
-                .values(
-                    state=SpaceState.ACTIVE.value,
-                    activated_at=iso(space.activated_at or at),
-                )
-            )
-            row = (
-                await connection.execute(select(spaces_table).where(spaces_table.c.id == space_id))
-            ).one()
-        return space_from_row(row)
-
-    async def retire_space(self, space_id: EmbeddingSpaceId) -> None:
-        """Mark the space retired and drop its table, in one transaction.
-
-        Args:
-            space_id: The space.
-        """
-        async with self._write() as connection:
-            await self._find(connection, space_id)
-            await connection.execute(
-                update(spaces_table)
-                .where(spaces_table.c.id == space_id)
-                .values(state=SpaceState.RETIRED.value)
-            )
-            await connection.exec_driver_sql(for_space(_VECTOR_DROP, space_id))
 
     async def upsert(
         self, space_id: EmbeddingSpaceId, vectors: Mapping[ChunkKey, Sequence[float]]
@@ -311,170 +201,6 @@ class SqliteVectorIndex:
                 await self._live(connection, space_id)
                 raise
         return [VectorHit(chunk_id=ChunkId(r.chunk_id), distance=r.distance) for r in rows]
-
-    async def coverage(self, space_id: EmbeddingSpaceId, manifest_id: str) -> VectorCoverage:
-        """Count the manifest's chunk rows and those with a vector, in one query.
-
-        Args:
-            space_id: The space.
-            manifest_id: The manifest.
-
-        Returns:
-            The counts.
-        """
-        statement = text(for_space(_VECTOR_COVERAGE, space_id))
-        async with self.engine.connect() as connection:
-            await self._live(connection, space_id)
-            row = (await connection.execute(statement, {"manifest": manifest_id})).one()
-        return VectorCoverage(chunks=row.chunks, embedded=row.embedded)
-
-    async def coverage_many(
-        self, space_id: EmbeddingSpaceId, manifest_ids: Collection[str]
-    ) -> Mapping[str, VectorCoverage]:
-        """Count the chunk rows of these manifests and those with a vector, in one query.
-
-        Args:
-            space_id: The space.
-            manifest_ids: The manifests.
-
-        Returns:
-            The counts per manifest that has chunks.
-        """
-        if not manifest_ids:
-            return {}
-        statement = text(for_space(_VECTOR_COVERAGE_MANY, space_id)).bindparams(
-            bindparam("manifests", expanding=True)
-        )
-        async with self.engine.connect() as connection:
-            await self._live(connection, space_id)
-            rows = await connection.execute(statement, {"manifests": list(manifest_ids)})
-            return {
-                r.manifest_id: VectorCoverage(chunks=r.chunks, embedded=r.embedded) for r in rows
-            }
-
-    async def missing(
-        self, space_id: EmbeddingSpaceId, manifest_id: str, limit: int
-    ) -> Sequence[ChunkKey]:
-        """Return keys of the manifest's chunks without a vector, sorted.
-
-        Args:
-            space_id: The space.
-            manifest_id: The manifest.
-            limit: How many at most.
-
-        Returns:
-            The keys.
-        """
-        statement = text(for_space(_VECTOR_MISSING, space_id))
-        async with self.engine.connect() as connection:
-            await self._live(connection, space_id)
-            rows = await connection.execute(statement, {"manifest": manifest_id, "limit": limit})
-            return [(r.blob_sha, r.config_hash, r.position) for r in rows]
-
-    async def count_missing(self, space_id: EmbeddingSpaceId, manifest_id: str) -> int:
-        """Count the manifest's chunks without a vector, each once, in one query.
-
-        Args:
-            space_id: The space.
-            manifest_id: The manifest.
-
-        Returns:
-            The count.
-        """
-        statement = text(for_space(_VECTOR_MISSING_COUNT, space_id))
-        async with self.engine.connect() as connection:
-            await self._live(connection, space_id)
-            return int(
-                (await connection.execute(statement, {"manifest": manifest_id})).scalar_one()
-            )
-
-    async def pending(
-        self, space_id: EmbeddingSpaceId | None, manifest_ids: Collection[str]
-    ) -> PendingChunks:
-        """Count the distinct chunks of these manifests without a vector in the space, in SQL.
-
-        Args:
-            space_id: The space; ``None`` counts every chunk.
-            manifest_ids: The manifests.
-
-        Returns:
-            The chunks and the characters of their text and heading paths.
-        """
-        if not manifest_ids:
-            return PendingChunks(chunks=0, characters=0)
-        missing = "" if space_id is None else for_space(_VECTOR_ABSENT, space_id)
-        statement = text(_VECTOR_PENDING.format(missing=missing)).bindparams(
-            bindparam("manifests", expanding=True)
-        )
-        by_article = text(_VECTOR_PENDING_ARTICLES.format(missing=missing)).bindparams(
-            bindparam("manifests", expanding=True)
-        )
-        params = {"manifests": sorted(set(manifest_ids))}
-        async with self.engine.connect() as connection:
-            if space_id is not None:
-                await self._live(connection, space_id)
-            row = (await connection.execute(statement, params)).one()
-            articles = (await connection.execute(by_article, params)).all()
-        return PendingChunks(
-            chunks=row.chunks,
-            characters=row.characters,
-            articles=tuple(
-                PendingArticle(
-                    manifest_id=a.manifest_id, article_path=a.article_path, chunks=a.chunks
-                )
-                for a in articles
-            ),
-        )
-
-    def _write(self) -> AbstractAsyncContextManager[AsyncConnection]:
-        """Open a write transaction (BEGIN IMMEDIATE, as the other repositories do).
-
-        Returns:
-            The transaction's connection, as a context manager.
-        """
-        return self.engine.execution_options(begin_immediate=True).begin()
-
-    async def _find(
-        self, connection: AsyncConnection, space_id: EmbeddingSpaceId
-    ) -> EmbeddingSpace:
-        """Read a space.
-
-        Args:
-            connection: The connection to read with.
-            space_id: The space.
-
-        Returns:
-            It, in any state.
-
-        Raises:
-            UnknownEmbeddingSpaceError: No space has this ID.
-        """
-        row = (
-            await connection.execute(select(spaces_table).where(spaces_table.c.id == space_id))
-        ).one_or_none()
-        if row is None:
-            raise UnknownEmbeddingSpaceError(space_id)
-        return space_from_row(row)
-
-    async def _live(
-        self, connection: AsyncConnection, space_id: EmbeddingSpaceId
-    ) -> EmbeddingSpace:
-        """Read a space that is not retired.
-
-        Args:
-            connection: The connection to read with.
-            space_id: The space.
-
-        Returns:
-            It.
-
-        Raises:
-            RetiredEmbeddingSpaceError: It was retired.
-        """
-        space = await self._find(connection, space_id)
-        if space.state is SpaceState.RETIRED:
-            raise RetiredEmbeddingSpaceError(space_id)
-        return space
 
     async def _load(self, connection: AsyncConnection) -> None:
         """Load sqlite-vec into this pooled connection, unless it already has it.

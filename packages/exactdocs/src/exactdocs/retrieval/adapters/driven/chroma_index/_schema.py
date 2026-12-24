@@ -1,11 +1,7 @@
 """What a space's collection is made with."""
 
-from exactdocs.retrieval.constants._vector_databases import (
-    CHROMA_COSINE,
-)
-from exactdocs.retrieval.models import (
-    VectorMetric,
-)
+from exactdocs.retrieval.constants._vector_databases import CHROMA_COSINE
+from exactdocs.retrieval.models import VectorMetric
 
 
 def space_name(metric: VectorMetric) -> str:

@@ -6,9 +6,7 @@ from exactdocs.retrieval.constants._vector_databases import (
     CHROMA_RECORD_NAMESPACE,
     CHROMA_TAG_PREFIX,
 )
-from exactdocs.retrieval.models import (
-    IndexEntry,
-)
+from exactdocs.retrieval.models import IndexEntry
 
 
 def record_id(manifest_id: str, chunk_id: str) -> str:

@@ -3,12 +3,7 @@
 from collections import Counter
 from collections.abc import Collection
 
-from exactdocs.retrieval.models import (
-    ChunkId,
-    HeldVersion,
-    IndexEntry,
-    identifier_tokens,
-)
+from exactdocs.retrieval.models import ChunkId, HeldVersion, IndexEntry, identifier_tokens
 
 type Entries = dict[str, dict[ChunkId, IndexEntry]]
 

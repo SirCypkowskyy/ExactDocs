@@ -3,9 +3,7 @@
 import importlib.resources
 from pathlib import Path
 
-from exactdocs.retrieval.constants._embedded._duckdb import (
-    DUCKDB_FTS_PACKAGE,
-)
+from exactdocs.retrieval.constants._embedded._duckdb import DUCKDB_FTS_PACKAGE
 
 
 def fts_extension(version: str) -> Path:

@@ -2,9 +2,7 @@
 
 from chromadb.errors import ChromaError
 
-from exactdocs.retrieval.constants._vector_databases import (
-    CHROMA_REASON_CHARS,
-)
+from exactdocs.retrieval.constants._vector_databases import CHROMA_REASON_CHARS
 
 
 def failure_reason(error: BaseException, secret: str | None) -> str:

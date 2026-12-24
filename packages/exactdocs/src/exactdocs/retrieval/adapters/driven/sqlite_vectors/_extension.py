@@ -5,12 +5,8 @@ import sqlite3
 
 import aiosqlite
 
-from exactdocs.retrieval.constants._indexes._vectors import (
-    SQLITE_VEC_MODULE,
-)
-from exactdocs.retrieval.errors import (
-    VectorStoreUnavailableError,
-)
+from exactdocs.retrieval.constants._indexes._vectors import SQLITE_VEC_MODULE
+from exactdocs.retrieval.errors import VectorStoreUnavailableError
 
 
 def sqlite_vec_path() -> str:

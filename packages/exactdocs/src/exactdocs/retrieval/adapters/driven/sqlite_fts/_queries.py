@@ -2,13 +2,8 @@
 
 from collections.abc import Iterable, Sequence
 
-from exactdocs.retrieval.constants._indexes._sqlite import (
-    PREFIX_MIN,
-)
-from exactdocs.retrieval.models import (
-    phrase_runs,
-    phrase_words,
-)
+from exactdocs.retrieval.constants._indexes._sqlite import PREFIX_MIN
+from exactdocs.retrieval.models import phrase_runs, phrase_words
 
 
 def fts_match(terms: Iterable[str]) -> str | None:

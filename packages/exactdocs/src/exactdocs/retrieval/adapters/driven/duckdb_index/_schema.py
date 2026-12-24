@@ -13,9 +13,7 @@ from exactdocs.retrieval.constants._embedded._duckdb import (
     DUCKDB_FTS_SCHEMA,
     DUCKDB_VECTOR_TABLE_PREFIX,
 )
-from exactdocs.retrieval.models import (
-    EmbeddingSpaceId,
-)
+from exactdocs.retrieval.models import EmbeddingSpaceId
 
 _space_table = re.compile(rf"{DUCKDB_VECTOR_TABLE_PREFIX}\d+")
 
