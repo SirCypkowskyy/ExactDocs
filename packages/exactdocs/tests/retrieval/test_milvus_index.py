@@ -7,11 +7,14 @@ behaviour cases run on Milvus Lite everywhere and, as integration tests (#507), 
 ``EXACTDOCS_TEST_MILVUS_URL`` names (``tests/fixtures/milvus_server.py``).
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
+from pymilvus import MilvusClient, MilvusException
 
 import integration
 import milvus_server
@@ -21,7 +24,7 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.milvus_index import (
     MilvusHybridVectorBackend,
     MilvusVectorBackend,
-    _words,
+    bm25_text,
     vector_backend,
 )
 from exactdocs.retrieval.constants import MILVUS_TEXT_LENGTH
@@ -197,10 +200,105 @@ async def test_an_unreachable_server_is_unavailable_naming_the_backend() -> None
 def test_the_bm25_text_is_cut_at_a_word_to_fit_the_field() -> None:
     long = entry(manifest("m1"), "a", "retry " * 20_000, (1.0, 0.0, 0.0))
 
-    words = _words(long)
+    words = bm25_text(long)
 
     assert len(words.encode()) <= MILVUS_TEXT_LENGTH
     assert set(words.split()) == {"docs", "retry"}
+
+
+# ---------------------------------------------------------------- when Milvus fails
+
+
+NEAR = (1.0, 0.0, 0.0)
+
+
+def counting(monkeypatch: pytest.MonkeyPatch, method: str) -> list[str]:
+    """Count the client's calls of a method; they still run."""
+    real, calls = getattr(MilvusClient, method), []
+
+    def counted(client: MilvusClient, *args: Any, **more: Any) -> object:
+        calls.append(method)
+        return real(client, *args, **more)
+
+    monkeypatch.setattr(MilvusClient, method, counted)
+    return calls
+
+
+async def test_nothing_to_do_asks_milvus_nothing() -> None:
+    backend = vector_backend({"uri": "http://127.0.0.1:1"})  # not open: a call would raise
+    assert isinstance(backend, MilvusHybridVectorBackend)
+
+    await backend.put(SPACE, manifest("m1"), [])
+    await backend.remove(SPACE.id, "m1", [])
+    await backend.delete([])
+
+    for ids, limit in (([], 5), (["m1"], 0)):
+        assert await backend.nearest(SPACE, ids, NEAR, TagFilter(), limit) == []
+        assert await backend.hybrid(SPACE, ids, query("x"), NEAR, TagFilter(), limit) == []
+
+
+async def test_a_client_whose_server_does_not_answer_is_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def silent(*_: object, **__: object) -> str:
+        raise TimeoutError
+
+    monkeypatch.setattr(MilvusClient, "get_server_version", silent)
+    closed = counting(monkeypatch, "close")
+    async with milvus_server.place("lite") as options:
+        backend = vector_backend(options)
+
+        with pytest.raises(IndexBackendUnavailableError, match="TimeoutError"):
+            await backend.open()
+
+        assert closed == ["close"]
+        with pytest.raises(IndexBackendUnavailableError, match="not open"):
+            await backend.held(SPACE.id, None)
+
+
+async def test_versions_are_counted_row_by_row_when_milvus_refuses_to_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(*_: object, **__: object) -> object:
+        raise MilvusException(message="group_by_fields is not supported")
+
+    v1, v2 = manifest("m1"), manifest("m2")
+    async with milvus_server.milvus_vectors("lite") as backend:
+        await backend.put(SPACE, v1, [entry(v1, c, "retry", NEAR) for c in ("a", "b")])
+        await backend.put(SPACE, v2, [entry(v2, "a", "retry", NEAR)])
+        monkeypatch.setattr(MilvusClient, "query", refuse)
+
+        assert await backend.held(SPACE.id, LIB) == [
+            HeldVersion(manifest_id="m1", library=LIB, entries=2),
+            HeldVersion(manifest_id="m2", library=LIB, entries=1),
+        ]
+
+
+async def test_a_collection_is_created_and_loaded_once_by_calls_at_the_same_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    v1 = manifest("m1")
+    created = counting(monkeypatch, "create_collection")
+    monkeypatch.setattr(MilvusClient, "upsert", lambda *_, **__: None)  # creating is what counts
+    async with milvus_server.place("lite") as options:
+        first = vector_backend(options)
+        await first.open()
+        await asyncio.gather(
+            *(first.put(SPACE, v1, [entry(v1, chunk, "retry", NEAR)]) for chunk in ("a", "b"))
+        )
+        await first.close()
+        again = vector_backend(options)
+        await again.open()
+        loaded = counting(monkeypatch, "load_collection")
+        try:
+            found = await asyncio.gather(
+                *(again.nearest(SPACE, ["m1"], NEAR, TagFilter(), 5) for _ in range(2))
+            )
+        finally:
+            await again.close()
+
+    assert found == [[], []]
+    assert (created, loaded) == (["create_collection"], ["load_collection"])
 
 
 # ---------------------------------------------------------------- behaviour

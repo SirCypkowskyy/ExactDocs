@@ -7,10 +7,16 @@ server shows: the collection and its payload indexes made from the space, the AP
 collection dropped behind the backend's back, another instance's collection.
 """
 
+import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 
+import httpx
 import pytest
+from qdrant_client import AsyncQdrantClient, models
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 import integration
 from exactdocs.bootstrap.indexes.backends import build_index_backends
@@ -23,6 +29,7 @@ from exactdocs.retrieval.adapters.driven.qdrant_index import (
     vector_backend,
     words_vector,
 )
+from exactdocs.retrieval.constants._vector_databases import QDRANT_INDEXED_FIELDS
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -182,6 +189,177 @@ def test_the_words_are_weighed_as_bm25_does_headings_counting_more() -> None:
     retry, policy = query.indices
     assert weights[retry] > weights[policy] > 0  # twice in the body and once in a heading
     assert words_vector((), "").indices == []
+
+
+# ---------------------------------------------------------------- when Qdrant fails
+
+
+NO_WORDS = TextQuery(text="?", terms=())
+NEAR = (1.0, 0.0, 0.0)
+
+
+def refused(status: int) -> UnexpectedResponse:
+    return UnexpectedResponse(status, "refused", b"a body that may name a secret", httpx.Headers())
+
+
+UNREACHABLE = ResponseHandlingException(ConnectionError("no route"))
+
+
+def scripted(exists: bool = True) -> AsyncMock:
+    """A client whose collection, when it exists, holds 3 dimensions and every payload index."""
+    client = AsyncMock(spec=AsyncQdrantClient)
+    client.collection_exists.return_value = exists
+    info = client.get_collection.return_value
+    info.config.params.vectors = {
+        "dense": models.VectorParams(size=3, distance=models.Distance.COSINE)
+    }
+    info.payload_schema = dict.fromkeys(QDRANT_INDEXED_FIELDS)
+    client.query_points.return_value.points = []
+    return client
+
+
+async def opened(client: AsyncMock) -> QdrantVectorBackend:
+    backend = QdrantVectorBackend(connect=lambda: client)
+    await backend.open()
+    return backend
+
+
+async def test_nothing_to_do_asks_qdrant_nothing() -> None:
+    backend = QdrantHybridVectorBackend(connect=scripted)  # not open: a call would raise
+    v1 = manifest("m1")
+
+    await backend.put(space(), v1, [])
+    await backend.remove(EmbeddingSpaceId(1), "m1", [])
+    await backend.delete([])
+
+    for ids, limit in (([], 5), (["m1"], 0)):
+        assert await backend.nearest(space(), ids, NEAR, TagFilter(), limit) == []
+        assert await backend.hybrid(space(), ids, NO_WORDS, NEAR, TagFilter(), limit) == []
+
+
+async def test_a_put_makes_a_collection_dropped_meanwhile_again_and_writes_once_more() -> None:
+    client = scripted()
+    backend = await opened(client)
+    v1 = manifest("m1")
+    client.upsert.side_effect = [None, refused(404), None]
+    await backend.put(space(), v1, [entry(v1, "a", NEAR)])
+    client.collection_exists.return_value = False
+
+    await backend.put(space(), v1, [entry(v1, "b", NEAR)])
+
+    assert client.upsert.await_count == 3
+    assert client.create_collection.await_count == 1
+    client.create_payload_index.assert_not_awaited()  # they are there
+
+
+@pytest.mark.parametrize(
+    ("failures", "reason", "writes"),
+    [
+        ([refused(404), refused(404)], "HTTP 404 refused", 2),
+        ([refused(500)], "HTTP 500 refused", 1),
+        ([UNREACHABLE], "ConnectionError", 1),
+    ],
+)
+async def test_a_write_qdrant_does_not_take_fails(
+    failures: list[Exception], reason: str, writes: int
+) -> None:
+    client = scripted()
+    backend = await opened(client)
+    v1 = manifest("m1")
+    client.upsert.side_effect = failures
+
+    with pytest.raises(IndexBackendUnavailableError, match=f"'{reason}'"):
+        await backend.put(space(), v1, [entry(v1, "a", NEAR)])
+
+    assert client.upsert.await_count == writes
+
+
+async def test_a_search_of_a_collection_dropped_meanwhile_finds_nothing_and_forgets_it() -> None:
+    client = scripted()
+    backend = await opened(client)
+    await backend.nearest(space(), ["m1"], NEAR, TagFilter(), 5)
+    await backend.nearest(space(), ["m1"], NEAR, TagFilter(), 5)
+    asked = client.collection_exists.await_count
+    client.query_points.side_effect = refused(404)
+
+    assert await backend.nearest(space(), ["m1"], NEAR, TagFilter(), 5) == []
+
+    client.collection_exists.return_value = False
+    assert await backend.nearest(space(), ["m1"], NEAR, TagFilter(), 5) == []
+    assert (asked, client.collection_exists.await_count) == (1, 2)  # remembered, then forgotten
+    assert client.query_points.await_count == 3
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"), [(refused(500), "HTTP 500 refused"), (UNREACHABLE, "ConnectionError")]
+)
+@pytest.mark.parametrize(
+    ("method", "call"),
+    [
+        ("query_points", lambda b: b.nearest(space(), ["m1"], NEAR, TagFilter(), 5)),
+        ("delete", lambda b: b.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")])),
+        ("facet", lambda b: b.held(EmbeddingSpaceId(1), None)),
+    ],
+    ids=["nearest", "remove", "held"],
+)
+async def test_a_failed_call_names_the_status_or_the_transport_error_only(
+    method: str,
+    call: Callable[[QdrantVectorBackend], Awaitable[object]],
+    failure: Exception,
+    reason: str,
+) -> None:
+    client = scripted()
+    backend = await opened(client)
+    getattr(client, method).side_effect = failure
+
+    with pytest.raises(IndexBackendUnavailableError, match=f"'{reason}'"):
+        await call(backend)
+
+
+async def test_a_collection_another_process_creates_first_is_used() -> None:
+    client = scripted()
+    backend = await opened(client)
+    v1 = manifest("m1")
+    client.collection_exists.side_effect = [False, True]
+    client.create_collection.side_effect = refused(409)
+
+    await backend.put(space(), v1, [entry(v1, "a", NEAR)])
+
+    assert client.upsert.await_count == 1
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"), [(refused(500), "HTTP 500 refused"), (UNREACHABLE, "ConnectionError")]
+)
+async def test_a_collection_that_cannot_be_created_fails_the_write(
+    failure: Exception, reason: str
+) -> None:
+    client = scripted(exists=False)
+    backend = await opened(client)
+    v1 = manifest("m1")
+    client.create_collection.side_effect = failure
+
+    with pytest.raises(IndexBackendUnavailableError, match=f"'{reason}'"):
+        await backend.put(space(), v1, [entry(v1, "a", NEAR)])
+
+    client.upsert.assert_not_awaited()
+
+
+async def test_two_writes_at_once_create_the_collection_once() -> None:
+    client = scripted(exists=False)
+    backend = await opened(client)
+    v1 = manifest("m1")
+
+    async def created(*_: object, **__: object) -> None:
+        await asyncio.sleep(0)  # let the other write reach the lock
+
+    client.create_collection.side_effect = created
+    await asyncio.gather(
+        *(backend.put(space(), v1, [entry(v1, chunk, NEAR)]) for chunk in ("a", "b"))
+    )
+
+    assert client.create_collection.await_count == 1
+    assert client.upsert.await_count == 2
 
 
 # ---------------------------------------------------------------- against Qdrant
