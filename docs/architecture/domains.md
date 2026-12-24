@@ -197,7 +197,6 @@ only use cases read sits in `use_cases/` instead, in the module or package named
 `_spend.py` prices model calls, `_results/` builds and reranks hits, `_providers/_binding/`
 resolves a role's model. Name a package after what its code is about, not after its callers or a
 word its contents share.
-One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
 Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. It has
 five parts:
 
