@@ -1,35 +1,30 @@
-"""The search index on PostgreSQL: its built-in full-text search, ranked with ``ts_rank_cd``.
-
-`retrieval_search` (revision 0c4e8a2f6b19 in `exactdocs.bootstrap`) holds one row per stored
-chunk, keyed by `retrieval_chunks.id` with a cascading foreign key, and the same four columns as
-FTS5: the section's own heading, its ancestors, its text and `identifier_tokens` of them. PostgreSQL
-computes `document` from them (the `simple` configuration, labels A to D). It is not BM25: ranking
-follows the same column weights but may order close matches differently from SQLite. Where the
-database has ParadeDB's `pg_search`, its BM25 (`pg_search.py`) answers over these same rows, and
-this adapter still writes and rebuilds them (bootstrap chooses the engine at start).
-"""
+"""The search index: writes, searches and the rebuild beside the index that answers."""
 
 import json
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any
 
-from sqlalchemy import bindparam, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from exactdocs.retrieval.adapters.driven.postgres_fts._prepared import (
+    chunks_after,
+    count_statements,
+    insert_next,
+    insert_rows,
+    missing_chunks,
+    not_in_next,
+    search_statements,
+)
+from exactdocs.retrieval.adapters.driven.postgres_fts._rows import search_row, search_rows
 from exactdocs.retrieval.constants._indexes._postgres import (
-    _PG_COUNT,
     _PG_CREATE_NEXT,
     _PG_INDEX_NEXT,
-    _PG_PHRASES,
-    _PG_QUERY,
-    _PG_SEARCH,
     _PG_SWAP,
     POSTGRES_FORMAT,
     POSTGRES_HEADLINE,
     POSTGRES_SNIPPET_WORDS,
-    POSTGRES_TAG_CONDITIONS,
     POSTGRES_WEIGHTS,
 )
 from exactdocs.retrieval.constants._indexes._sqlite import REBUILD_BATCH
@@ -43,92 +38,10 @@ from exactdocs.retrieval.models import (
     SearchIndexState,
     TagFilter,
     highlights,
-    identifier_tokens,
     phrase_words,
     quoted_phrases,
     search_terms,
 )
-
-_missing = text(
-    """
-    SELECT c.id, c.position FROM retrieval_chunks c
-    WHERE c.blob_sha = :blob AND c.config_hash = :config
-      AND NOT EXISTS (SELECT 1 FROM retrieval_search s WHERE s.chunk_id = c.id)
-    """
-)
-_insert = text(
-    "INSERT INTO retrieval_search (chunk_id, heading, path, body, identifiers) "
-    "VALUES (:chunk_id, :heading, :path, :body, :identifiers)"
-)
-_chunks_after = text(
-    "SELECT id, heading_path, content FROM retrieval_chunks WHERE id > :after "
-    "ORDER BY id LIMIT :limit"
-)
-_not_in_next = text(
-    """
-    SELECT c.id, c.heading_path, c.content FROM retrieval_chunks c
-    WHERE NOT EXISTS (SELECT 1 FROM retrieval_search_next s WHERE s.chunk_id = c.id)
-    """
-)
-_insert_next = text(
-    "INSERT INTO retrieval_search_next (chunk_id, heading, path, body, identifiers) "
-    "VALUES (:chunk_id, :heading, :path, :body, :identifiers)"
-)
-
-
-def _statements(template: str) -> dict[tuple[object, bool], Any]:
-    """Return the statement of each tag condition, with and without quoted phrases.
-
-    Args:
-        template: The SQL, with ``{query}``, ``{tags}`` and ``{phrases}`` slots.
-
-    Returns:
-        One statement per ``POSTGRES_TAG_CONDITIONS`` key and whether the query quotes a phrase,
-        with the manifests bound as a list.
-    """
-    return {
-        (match, phrased): text(
-            template.format(query=_PG_QUERY, tags=sql, phrases=_PG_PHRASES if phrased else "")
-        ).bindparams(bindparam("manifests", expanding=True))
-        for match, sql in POSTGRES_TAG_CONDITIONS.items()
-        for phrased in (False, True)
-    }
-
-
-_searches, _counts = _statements(_PG_SEARCH), _statements(_PG_COUNT)
-
-
-def search_row(chunk_id: int, heading_path: Sequence[str], content: str) -> dict[str, object]:
-    """Return the values of one `retrieval_search` row (what FTS5's ``fts_row`` holds).
-
-    Args:
-        chunk_id: The chunk's `retrieval_chunks.id`.
-        heading_path: The headings above the chunk, outermost first.
-        content: The chunk's text.
-
-    Returns:
-        The row's columns, ``document`` excepted (PostgreSQL computes it).
-    """
-    full = " / ".join(heading_path)
-    return {
-        "chunk_id": chunk_id,
-        "heading": heading_path[-1] if heading_path else "",
-        "path": " / ".join(heading_path[:-1]),
-        "body": content,
-        "identifiers": identifier_tokens(f"{full}\n{content}"),
-    }
-
-
-def _rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
-    """Return the rows of stored chunks (``id``, ``heading_path`` JSON, ``content``).
-
-    Args:
-        chunks: Rows of `retrieval_chunks`.
-
-    Returns:
-        Their `retrieval_search` rows.
-    """
-    return [search_row(c.id, json.loads(c.heading_path), c.content) for c in chunks]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -158,7 +71,7 @@ class PostgresSearchIndex:
             for statement in self.write_settings:
                 await connection.exec_driver_sql(statement)
             missing = await connection.execute(
-                _missing, {"blob": chunk_set.blob_sha, "config": chunk_set.config_hash}
+                missing_chunks, {"blob": chunk_set.blob_sha, "config": chunk_set.config_hash}
             )
             rows = [
                 search_row(
@@ -169,7 +82,7 @@ class PostgresSearchIndex:
                 for chunk_id, position in missing
             ]
             if rows:
-                await connection.execute(_insert, rows)
+                await connection.execute(insert_rows, rows)
 
     async def search(
         self, manifest_id: str, query: str, tag_filter: TagFilter, limit: int
@@ -211,7 +124,9 @@ class PostgresSearchIndex:
             "words": POSTGRES_SNIPPET_WORDS,
             "limit": limit,
         }
-        statement = _searches[tag_filter.match if tag_filter.tags else None, "phrases" in params]
+        statement = search_statements[
+            tag_filter.match if tag_filter.tags else None, "phrases" in params
+        ]
         async with self.engine.connect() as connection:
             found = (await connection.execute(statement, params)).all()
         return [
@@ -244,7 +159,9 @@ class PostgresSearchIndex:
         if not terms or not manifest_ids:
             return {}
         params = self._params(terms, query, manifest_ids, tag_filter)
-        statement = _counts[tag_filter.match if tag_filter.tags else None, "phrases" in params]
+        statement = count_statements[
+            tag_filter.match if tag_filter.tags else None, "phrases" in params
+        ]
         async with self.engine.connect() as connection:
             found = await connection.execute(statement, params)
             return {row.manifest_id: row.matches for row in found}
@@ -283,12 +200,12 @@ class PostgresSearchIndex:
             async with self._writing() as connection:
                 batch = (
                     await connection.execute(
-                        _chunks_after, {"after": after, "limit": self.rebuild_batch}
+                        chunks_after, {"after": after, "limit": self.rebuild_batch}
                     )
                 ).all()
                 if not batch:
                     break
-                await connection.execute(_insert_next, _rows(batch))
+                await connection.execute(insert_next, search_rows(batch))
             after = batch[-1].id
         async with self._writing() as connection:
             await connection.exec_driver_sql(_PG_INDEX_NEXT)
@@ -302,9 +219,9 @@ class PostgresSearchIndex:
             The format written and the number of rows.
         """
         async with self._writing() as connection:
-            missing = (await connection.execute(_not_in_next)).all()
+            missing = (await connection.execute(not_in_next)).all()
             if missing:
-                await connection.execute(_insert_next, _rows(missing))
+                await connection.execute(insert_next, search_rows(missing))
             for statement in _PG_SWAP:
                 await connection.exec_driver_sql(statement)
             await connection.execute(

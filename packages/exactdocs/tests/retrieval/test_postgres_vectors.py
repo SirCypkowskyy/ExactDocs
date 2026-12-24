@@ -14,6 +14,7 @@ import psycopg
 import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
@@ -403,3 +404,83 @@ async def test_an_invalid_vector_is_refused_before_the_write_turn(engine: AsyncE
         await holder.execute(text(f"SELECT pg_advisory_xact_lock({WRITE_LOCK})"))
         with pytest.raises(VectorDimensionError):
             await asyncio.wait_for(vectors.upsert(space.id, {("b1", "cfg", 0): [1, 0]}), 5)
+
+
+# What the split of the adapter crosses (#1133).
+
+
+@pytest.mark.parametrize(
+    ("lock", "message"),
+    [
+        ("ACCESS EXCLUSIVE", "the database did not answer: "),  # looking for it waits
+        ("SHARE", "could not be created: "),  # only creating it does
+    ],
+)
+async def test_a_failure_that_may_pass_is_not_kept(
+    on_postgres: PostgresDatabase, lock: str, message: str
+) -> None:
+    _as_admin(on_postgres, "DROP EXTENSION IF EXISTS vector CASCADE")
+    _as_admin(on_postgres, f"ALTER DATABASE \"{on_postgres.name}\" SET lock_timeout = '200ms'")
+    url = make_url(ADMIN_URL or "").set(drivername="postgresql", database=on_postgres.name)
+    container = Container.build(Settings())
+    async with container.running(jobs=False):
+        store = PostgresVectorIndex(engine=container.engine)
+        with psycopg.connect(url.render_as_string(hide_password=False)) as holder:
+            holder.execute(f"LOCK TABLE pg_catalog.pg_extension IN {lock} MODE".encode())
+            with pytest.raises(VectorStoreUnavailableError, match=message) as error:
+                await store.create_space(SPEC, T0)
+        later = await store.available()
+
+    assert "lock timeout" in str(error.value)
+    assert later
+
+
+async def test_an_extension_created_while_waiting_for_the_turn_is_used(
+    on_postgres: PostgresDatabase, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    _as_admin(on_postgres, "DROP EXTENSION IF EXISTS vector CASCADE")
+    container = Container.build(Settings())
+    async with container.running(jobs=False), container.engine.connect() as holder:
+        await holder.execute(text(f"SELECT pg_advisory_lock({WRITE_LOCK})"))
+        answer = asyncio.create_task(PostgresVectorIndex(engine=container.engine).available())
+        waiting = (
+            "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+            " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+        )
+        for _ in range(500):
+            if await _rows(container.engine, waiting):
+                break
+            await asyncio.sleep(0.01)
+        else:
+            pytest.fail("the store never waited for the write turn")
+        _as_admin(on_postgres, "CREATE EXTENSION vector WITH SCHEMA public")
+        await holder.execute(text(f"SELECT pg_advisory_unlock({WRITE_LOCK})"))
+        found = await answer
+
+    assert found
+    assert "created the PostgreSQL extension" not in caplog.text
+
+
+async def test_nothing_to_write_writes_nothing(engine: AsyncEngine) -> None:
+    vectors = PostgresVectorIndex(engine=engine)
+    space = await vectors.create_space(SPEC, T0)
+
+    async with engine.begin() as connection:
+        await vectors.insert_rows(connection, space.id, [])
+    unknown = await vectors.upsert(space.id, {("gone", "cfg", 0): [1, 0, 0]})
+
+    assert unknown == 0
+    assert await vectors.stored(space.id, [("gone", "cfg", 0)]) == {}
+
+
+async def test_a_live_space_without_its_table_raises_the_database_s_error(
+    engine: AsyncEngine,
+) -> None:
+    vectors = PostgresVectorIndex(engine=engine)
+    space = await vectors.create_space(SPEC, T0)
+    async with engine.begin() as connection:
+        await connection.execute(text(f"DROP TABLE retrieval_vec_{space.id}"))
+
+    with pytest.raises(ProgrammingError, match=f"retrieval_vec_{space.id}"):
+        await vectors.nearest(space.id, "m1", [1, 0, 0], TagFilter(), 5)

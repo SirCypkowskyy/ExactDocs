@@ -43,7 +43,7 @@ What changes:
   dialects.
 - The little that differs is chosen from the engine's dialect: `ON CONFLICT` inserts through the
   dialect's `insert`, JSON tag lists through `json_each` or `json_array_elements_text`.
-- Only search has adapters of its own (`postgres_fts.py` and `pg_search.py`, below).
+- Only search has adapters of its own (`postgres_fts` and `pg_search`, below).
 - The adapter contract tests run every SQL adapter on both.
 
 ### Turn-taking

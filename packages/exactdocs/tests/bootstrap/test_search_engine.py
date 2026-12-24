@@ -19,8 +19,8 @@ from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
-from exactdocs.retrieval.adapters.driven import pg_search
 from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex
+from exactdocs.retrieval.adapters.driven.pg_search import _build as bm25_build
 from exactdocs.retrieval.adapters.driven.postgres_fts import PostgresSearchIndex
 from exactdocs.retrieval.constants._indexes._postgres import (
     _PG_BM25_INDEX_NEXT,
@@ -276,7 +276,7 @@ async def test_a_failed_bm25_build_falls_back_with_a_warning_instead_of_failing_
     async with container.running(jobs=False), container.engine.begin() as connection:
         await connection.exec_driver_sql("DROP INDEX retrieval_search_bm25")
     # A build that errors, as a deadlock, a cancel or a full disk would.
-    monkeypatch.setattr(pg_search, "_PG_BM25_INDEX", "SELECT 1 / 0")
+    monkeypatch.setattr(bm25_build, "_PG_BM25_INDEX", "SELECT 1 / 0")
     again = Container.build(Settings())
 
     async with again.running(jobs=False):
