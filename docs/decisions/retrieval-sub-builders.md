@@ -241,7 +241,7 @@ the ports they name now come from more than one module:
 | `built_pipelines` | 12 | 13 |
 | `model_providers` in `_retrieval_inputs.py` | 6 | 8 |
 | `Generation.build` in `bootstrap/_wire/generation.py` | 8 | 9 |
-| `AiModels`' methods in `bootstrap/ai/models.py` | 11 to 12 | 12 to 13 |
+| `AiModels`' methods in `bootstrap/ai/models/` | 11 to 12 | 12 to 13 |
 | `AiRuntime.model_factory` in `bootstrap/ai/runtime.py` | 4 | 5 |
 
 `RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and

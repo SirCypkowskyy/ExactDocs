@@ -26,17 +26,11 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	as_os_error	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	hub_client_factory	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	use_outbound	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local/_loader.py	class-helper	_installed	1	packages/exactdocs/src/exactdocs/bootstrap/ai/local.py
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	builder-tuple	PydanticAiModels._call	2
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	_installed	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	_needs	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	_role	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	budgets	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	configured_ai	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	AiEmbeddingModels	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	AiModels	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	ConfiguredAi	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	module-size	lines	425
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
+packages/exactdocs/src/exactdocs/bootstrap/ai/models/_configured.py	class-helper	_role	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models.py
+packages/exactdocs/src/exactdocs/bootstrap/ai/models/_configured.py	class-helper	configured_ai	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models.py
+packages/exactdocs/src/exactdocs/bootstrap/ai/models/_configured.py	extra-class	ConfiguredAi	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models.py
+packages/exactdocs/src/exactdocs/bootstrap/ai/models/_configured.py	single-importer	configured_ai	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models.py
+packages/exactdocs/src/exactdocs/bootstrap/ai/models/_remote.py	builder-tuple	PydanticAiModels._call	2	packages/exactdocs/src/exactdocs/bootstrap/ai/models.py
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk/_checks.py	builder-tuple	check_embedding	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	catalog_*	9
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	retrieval_*	2
