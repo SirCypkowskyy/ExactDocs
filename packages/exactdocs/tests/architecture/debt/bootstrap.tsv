@@ -92,21 +92,13 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_move.py	builder
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_move.py	single-importer	move_to_postgres	1	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_rows.py	builder-tuple	_vector_row	1	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	3
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_with_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_log_late_failure	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	309
-packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	14
-packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_reading_routers	1
+packages/exactdocs/src/exactdocs/bootstrap/container/_container.py	builder-origins	Container.build	1	packages/exactdocs/src/exactdocs/bootstrap/container.py
+packages/exactdocs/src/exactdocs/bootstrap/container/_upkeep.py	class-helper	_log_late_failure	1	packages/exactdocs/src/exactdocs/bootstrap/container.py
+packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	5
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_mount_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_operation_id	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	extra-class	OriginCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	39
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_build	1
@@ -185,7 +177,6 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper	instance_lock_path	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper	using_instance	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	single-importer	instance_exclusively	1
-packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	single-importer	using_instance	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/workdirs.py	single-importer	held	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/workdirs.py	single-importer	new_work_root	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/workdirs.py	single-importer	sweep_abandoned_work	1
