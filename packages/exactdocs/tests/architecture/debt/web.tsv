@@ -54,5 +54,3 @@ web/src/shared/lib/http.ts	class-helper	retryAfterSeconds	1
 web/src/shared/lib/http.ts	class-helper	sendJson	1
 web/src/shared/ui	package-width	modules	37
 web/src/shared/ui/data-table	package-width	modules	4
-web/src/shared/ui/interface-controls.tsx	module-size	lines	31
-web/src/shared/ui/messages.tsx	module-size	lines	91
