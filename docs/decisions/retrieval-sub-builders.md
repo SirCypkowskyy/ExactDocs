@@ -27,7 +27,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
-| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
+| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container/`, `bootstrap/ai/stand_ins.py` |
 | **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) and #980 (record fields count) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
