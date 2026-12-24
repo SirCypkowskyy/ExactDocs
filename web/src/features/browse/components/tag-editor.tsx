@@ -1,18 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
-import { type FormEvent, type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { pill, pillTone } from "@/shared/config/recipes";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "@/shared/config/tags";
 import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
-import { cn } from "@/shared/lib/utils";
-import { Button, IconButton } from "@/shared/ui/button";
-import { Input } from "@/shared/ui/input";
 import { failureReason } from "@/shared/ui/states/failure";
 import { refreshTags, setManualTags } from "../api/manual-tags";
-import { tagButton } from "../constants";
+import { quiet } from "../constants";
 import { messages } from "../messages";
 import {
   type AddResult,
@@ -26,6 +22,8 @@ import {
 } from "../model/article-tags";
 import type { Article } from "../model/browse";
 import { LiveLine } from "./states/live-line";
+import { AddTagForm } from "./tags/add-tag-form";
+import { Group, ManualChip, Plain } from "./tags/chips";
 
 interface TagEditorProps {
   owner: string;
@@ -35,9 +33,9 @@ interface TagEditorProps {
 
 /** One manual tag's identity: the same tag can be set on this path and on an older one. */
 const keyOf = (m: ManualTag) => `${m.path}\u0000${m.tag}`;
-const quiet = `${tagButton} border border-dashed border-input text-muted-foreground can-hover:hover:bg-accent can-hover:hover:text-foreground`;
 
 type Texts = (typeof messages)["en"]["tags"];
+
 type Reason = Extract<AddResult, { ok: false }>["reason"];
 
 /** Why a typed tag was refused, in words. */
@@ -52,133 +50,6 @@ function explain(error: unknown, t: Texts): string {
   if (error instanceof HttpError && error.status === 401) return t.signIn;
   if (error instanceof HttpError && error.status === 404) return t.gone;
   return `${t.saveFailed} ${failureReason(error)}`;
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <dt className="text-small text-muted-foreground">{label}</dt>
-      <dd className="m-0 min-w-0">{children}</dd>
-    </div>
-  );
-}
-
-function Plain({ tags, label }: { tags: readonly string[]; label: string }) {
-  return (
-    <ul aria-label={label} className="flex flex-wrap gap-1.5">
-      {tags.map((t) => (
-        <li key={t} className={cn(pill, "h-6", pillTone.neutral, "text-foreground")}>
-          {t}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** One manual tag, where it was set when that is an older path, and its remove button. */
-function ManualChip({
-  tag,
-  inherited,
-  busy,
-  buttonRef,
-  onRemove,
-}: {
-  tag: ManualTag;
-  inherited: boolean;
-  busy: boolean;
-  buttonRef: (button: HTMLButtonElement | null) => void;
-  onRemove: () => void;
-}) {
-  const t = useMessages(messages).tags;
-  return (
-    <li className="row-in inline-flex items-center gap-0.5 rounded-full bg-route-soft pl-2.5 text-small font-medium">
-      <span>{tag.tag}</span>
-      {inherited && (
-        <span className="ml-1 font-normal text-muted-foreground [overflow-wrap:anywhere]">
-          {t.setOn(<span className="font-mono">{tag.path}</span>)}
-        </span>
-      )}
-      <IconButton
-        ref={buttonRef}
-        label={inherited ? t.removeTagSetOn(tag.tag, tag.path) : t.removeTag(tag.tag)}
-        size="icon-sm"
-        motion="turn"
-        // Not `disabled`: that would drop the focus while the change is saved.
-        aria-disabled={busy || undefined}
-        onClick={onRemove}
-        className="rounded-full text-muted-foreground hover:bg-background/70 fine:size-6 [&_svg]:size-3.5"
-      >
-        <X aria-hidden="true" />
-      </IconButton>
-    </li>
-  );
-}
-
-interface AddTagFormProps {
-  inputId: string;
-  statusId: string;
-  field: RefObject<HTMLInputElement | null>;
-  text: string;
-  invalid: boolean;
-  busy: boolean;
-  onText: (text: string) => void;
-  onSubmit: (event: FormEvent) => void;
-  onClose: () => void;
-}
-
-/** The field a new manual tag is typed in; Escape or Cancel closes it. */
-function AddTagForm({
-  inputId,
-  statusId,
-  field,
-  text,
-  invalid,
-  busy,
-  onText,
-  onSubmit,
-  onClose,
-}: AddTagFormProps) {
-  const t = useMessages(messages).tags;
-  const c = useMessages(common);
-  const hintId = `${inputId}-hint`;
-  return (
-    <form
-      onSubmit={onSubmit}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-      className="mt-2 flex max-w-md flex-wrap items-center gap-2"
-    >
-      <label htmlFor={inputId} className="sr-only">
-        {t.newTag}
-      </label>
-      <Input
-        ref={field}
-        id={inputId}
-        autoFocus
-        value={text}
-        onChange={(e) => onText(e.target.value)}
-        placeholder="onboarding"
-        autoComplete="off"
-        spellCheck={false}
-        aria-invalid={invalid || undefined}
-        // The reason a value was refused is read with the field.
-        aria-describedby={invalid ? `${statusId} ${hintId}` : hintId}
-        className="h-11 min-w-0 flex-1 text-body lg:h-8"
-      />
-      <Button type="submit" size="sm" pending={busy}>
-        <Plus aria-hidden="true" data-icon-motion="turn" />
-        {t.add}
-      </Button>
-      <button type="button" onClick={onClose} className={quiet}>
-        <X aria-hidden="true" data-icon-motion="turn" className="size-3.5" />
-        {c.cancel}
-      </button>
-      <p id={hintId} className="w-full text-small text-muted-foreground">
-        {t.hint}
-      </p>
-    </form>
-  );
 }
 
 /**
