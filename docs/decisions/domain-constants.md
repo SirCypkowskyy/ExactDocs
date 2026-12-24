@@ -59,11 +59,8 @@ none of these constants.
    growing: retrieval's `libsql_index.py` reads the four FTS5 names from the facade on one line.
 3. A module over the size limit that would grow if its import were split by topic module keeps
    its import from the facade, and the facade keeps the names it reads. A module with a
-   `module-size` row cannot grow. Today that is:
-    - retrieval's `adapters/driving/http.py`: 12 request limits and field descriptions
-      nothing else reads.
-
-   Ingestion's modules of this kind are split (#885, #886, #1135).
+   `module-size` row cannot grow. The modules this rule was written for are split:
+   retrieval's `adapters/driving/http.py` (#1134) and ingestion's (#885, #886, #1135).
 
    When such a module is split under the limit, the names that only it read can leave the
    facade.

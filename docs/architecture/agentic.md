@@ -48,7 +48,7 @@
 ### The pydantic-ai adapter
 
 It is split like the embedding one: `adapters/driven/ai_explorer.py` imports nothing of `[ai]` and
-loads `ai_explorer_sdk.py` at the first agentic search. That module runs a pydantic-ai `Agent` with:
+loads `ai_explorer_sdk` at the first agentic search. That package runs a pydantic-ai `Agent` with:
 
 - the browser as `deps` (never a tool argument);
 - harness `CodeMode` around the five read tools: typed `TypedDict` returns, `run_code` is the
@@ -246,7 +246,7 @@ Ingestion asks through its `GuidancePolicy` port (bootstrap's `RetrievalGuidance
     - every `<` / `>` and lookalike written `&lt;` / `&gt;`.
 3. It passes them in `AgentRun.guidance`.
 
-`ai_guidance_sdk.py` gives the agent harness `RepoContext` over `GuidanceBackend`, an in-memory,
+`ai_guidance_sdk` gives the agent harness `RepoContext` over `GuidanceBackend`, an in-memory,
 read-only workspace backend holding only those files:
 
 | Mode | Nested traversal | Walk-up autoload |

@@ -1,16 +1,4 @@
-"""The pydantic-ai side of ``ai_answerer``: loaded only once a question is answered (#428).
-
-The answering agent is the explorer's sibling (``ai_explorer_sdk``) and shares its run control:
-harness **Code Mode** with ``run_code`` as the only model-visible tool, the read tools inside the
-Monty sandbox only, ``UsageLimits`` (tool calls, requests, tokens), Monty's resource limits, the
-harness ``SpendLimits``, ``RunEnders`` (loops, tripped limits, failed reads) and a model
-instrumented without content. Its read tools take a library, but only one of the question's
-scope: the ``LibrariesBrowser`` it gets as ``deps`` answers nothing for another.
-
-It answers in Markdown with its sources (library, chunk ID, an optional quote and a reason). The
-harness ``OutputGuardrail`` keeps only the citations the browser ``admit``s; only their count is
-logged. A run that stops returns what it used and why, never raises for it.
-"""
+"""The answering agent: its read tools, its answer with its sources, and its run."""
 
 import logging
 
@@ -19,6 +7,10 @@ from pydantic_ai import Agent, RunContext
 from pydantic_ai.usage import RunUsage, UsageLimits
 from pydantic_ai_harness.guardrails import GuardrailResult, OutputGuardrail
 
+from exactdocs.retrieval.adapters.driven.ai_answerer_sdk._reporting import (
+    call_listener,
+    run_usage,
+)
 from exactdocs.retrieval.adapters.driven.ai_explorer_sdk import (
     ArticleItem,
     ArticleOutlineResult,
@@ -42,16 +34,11 @@ from exactdocs.retrieval.constants._agents import (
     MAX_ANSWER_CHARS,
     MAX_ANSWER_SOURCES,
 )
-from exactdocs.retrieval.models import (
-    AgentRun,
-    AnswerCitation,
-    AnswerDraft,
-    AnswerUsage,
-)
+from exactdocs.retrieval.models import AgentRun, AnswerCitation, AnswerDraft
 from exactdocs.retrieval.ports.driven import AnswerProgress, LibrariesBrowser, SpendLedger
 from exactdocs_kernel import Clock
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__package__)
 
 
 def _not_found(chunk_id: str) -> ChunkRead:
@@ -239,24 +226,6 @@ async def _admitted_only(
     return GuardrailResult.replace(_Answer(answer=output.answer, sources=kept))
 
 
-def _used(usage: RunUsage, reads: Reads[LibrariesBrowser]) -> AnswerUsage:
-    """Read what a run used.
-
-    Args:
-        usage: The run's usage, as pydantic-ai counted it (also when it stopped).
-        reads: The run's state, which counted every tool call.
-
-    Returns:
-        The usage.
-    """
-    return AnswerUsage(
-        requests=usage.requests,
-        input_tokens=usage.input_tokens,
-        output_tokens=usage.output_tokens,
-        tool_calls=sum(reads.calls.values()),
-    )
-
-
 async def answer(
     model: object,
     browser: LibrariesBrowser,
@@ -303,20 +272,10 @@ async def answer(
             OutputGuardrail[Reads[LibrariesBrowser]](guard=_admitted_only),
         ],
     )
-    heard = None
-    if progress is not None:
-        limit = bounds.max_tool_calls
-
-        def heard(made: int) -> None:
-            """Pass a call count on.
-
-            Args:
-                made: Calls made so far.
-            """
-            progress.tool_call(made, limit)
-
     reads = Reads[LibrariesBrowser](
-        browser=browser, max_repeated_calls=bounds.max_repeated_calls, progress=heard
+        browser=browser,
+        max_repeated_calls=bounds.max_repeated_calls,
+        progress=call_listener(progress, bounds.max_tool_calls),
     )
     used = RunUsage()
     try:
@@ -324,7 +283,7 @@ async def answer(
     except stopping_errors() as error:
         reason, detail = stop_reason(error, reads)
         logger.warning("an agentic answer stopped: %s (%s)", reason.value, detail)
-        return AnswerDraft(usage=_used(used, reads), stopped=reason)
+        return AnswerDraft(usage=run_usage(used, reads.calls), stopped=reason)
     output = result.output
     citations = tuple(
         AnswerCitation(library=s.library, chunk_id=s.chunk_id, quote=s.quote, reason=s.reason)
@@ -333,6 +292,6 @@ async def answer(
     return AnswerDraft(
         answer=output.answer,
         citations=citations,
-        usage=_used(used, reads),
+        usage=run_usage(used, reads.calls),
         rejected=sum(reads.rejected),
     )

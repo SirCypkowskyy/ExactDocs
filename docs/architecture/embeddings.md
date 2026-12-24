@@ -190,7 +190,7 @@ A rerank that ran (`ModeReranking.rerank`, #93's `Reranking`) is recorded for th
 
 ### LLM agents
 
-LLM agents get `agent_limits(...)` (`adapters/driven/harness_spend.py`):
+LLM agents get `agent_limits(...)` (`adapters/driven/harness_spend/`):
 
 - the harness `SpendLimits` with one budget per caller scope and window (a ceiling, or a plain
   counter) over `LedgerSpendStore`;

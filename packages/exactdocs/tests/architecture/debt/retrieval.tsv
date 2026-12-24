@@ -1,95 +1,74 @@
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	8
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	20
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	5
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	15
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ChunkRead	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.HostFailureError	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.Reads	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.RunEnders	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.attempt	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.code_mode	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.guarded	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.instrumented	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.outline_headings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.stop_reason	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.stopping_errors	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	_admitted_only	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	_not_found	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	_used	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	answer	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	article_outline	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	list_articles	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	list_libraries	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	read_chunk	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	class-helper	search_docs	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	extra-class	_Answer	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	module-size	lines	38
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ChunkRead	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.HostFailureError	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.Reads	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.RunEnders	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.attempt	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.code_mode	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.guarded	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.instrumented	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.outline_headings	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.stop_reason	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.stopping_errors	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	_admitted_only	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	_not_found	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	answer	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	article_outline	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	list_articles	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	list_libraries	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	read_chunk	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	class-helper	search_docs	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk/_agent.py	extra-class	_Answer	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_embeddings.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_embeddings_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_embeddings_sdk.py	class-helper	_call_errors	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_embeddings_sdk.py	class-helper	_transient	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_embeddings_sdk.py	class-helper	wrap	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_guidance_sdk.UsageFloor	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_guidance_sdk.guidance_capabilities	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_guidance_sdk.guidance_workspace	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	_admitted_only	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	_call_key	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	_guidance_words	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	_headings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	_looping	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	_tripped	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	article_outline	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	attempt	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	code_mode	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	end_if_stopped	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	explore	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	guarded	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	instrumented	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	list_articles	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	outline_headings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	read_article	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	read_chunk	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	read_tools	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	search_docs	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	stop_reason	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	class-helper	stopping_errors	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	ArticleOutlineResult	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	ArticleRead	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	ChunkRead	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	HostFailureError	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	OutlineHeading	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	Reads	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	RunEnders	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	SearchHitItem	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	_Answer	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	_LoopDetectedError	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	_Pick	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	_ReadFailedError	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	_RepeatedCallError	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	extra-class	_SandboxLimitError	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	module-size	lines	462
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	attempt	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	code_mode	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	guarded	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	instrumented	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	outline_headings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	stop_reason	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	stopping_errors	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	_absolute	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	_counted	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	_estimated_tokens	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	_folder_of_listing	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	_folders	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	guidance_capabilities	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	class-helper	guidance_workspace	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	extra-class	Traversals	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	extra-class	UsageFloor	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	module-size	lines	151
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	single-importer	guidance_capabilities	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	single-importer	guidance_workspace	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_guidance_sdk.UsageFloor	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_guidance_sdk.guidance_capabilities	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_guidance_sdk.guidance_workspace	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	class-helper	_admitted_only	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	class-helper	_guidance_words	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	class-helper	code_mode	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	class-helper	explore	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	class-helper	instrumented	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	extra-class	_Answer	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	single-importer	code_mode	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_agent.py	single-importer	instrumented	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_reads.py	class-helper	attempt	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_reads.py	class-helper	guarded	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_reads.py	extra-class	_ReadFailedError	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_results.py	extra-class	ArticleOutlineResult	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_results.py	extra-class	ArticleRead	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_results.py	extra-class	ChunkRead	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_results.py	extra-class	OutlineHeading	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_results.py	extra-class	SearchHitItem	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	class-helper	_call_key	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	class-helper	_looping	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	class-helper	_tripped	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	class-helper	end_if_stopped	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	class-helper	stop_reason	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	class-helper	stopping_errors	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	extra-class	HostFailureError	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	extra-class	RunEnders	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	extra-class	_LoopDetectedError	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_run_enders.py	extra-class	_SandboxLimitError	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk/_tools.py	single-importer	outline_headings	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_traversals.py	class-helper	_folder_of_listing	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_traversals.py	class-helper	guidance_capabilities	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_traversals.py	single-importer	guidance_capabilities	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_usage_floor.py	class-helper	_counted	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_usage_floor.py	class-helper	_estimated_tokens	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_workspace.py	class-helper	_absolute	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_workspace.py	class-helper	_folders	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_workspace.py	class-helper	guidance_workspace	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk/_workspace.py	single-importer	guidance_workspace	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_hyde.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_hyde_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_hyde_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_judge_sdk	1
@@ -154,15 +133,13 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.p
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	class-helper	_options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	class-helper	search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	_budget	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	_in_utc	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	_priced	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	_scoped	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	_spent	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	agent_limits	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	class-helper	ledger_key	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	extra-class	AgentLimits	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py	module-size	lines	19
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_limits.py	class-helper	_budget	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_limits.py	class-helper	_in_utc	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_limits.py	class-helper	_priced	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_limits.py	class-helper	_scoped	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_limits.py	class-helper	agent_limits	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_store.py	class-helper	_spent	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend/_store.py	class-helper	ledger_key	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/harness_spend.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/http_reranker.py	class-helper	_scores	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/http_reranker.py	extra-class	HttpReranker	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	class-helper	_batches	1
@@ -213,14 +190,10 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_HttpEngine	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_Options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	module-size	lines	909
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	class-helper	_run	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	class-helper	_sigmoid	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	CrossEncoderModel	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	LocalEmbedder	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	LocalEmbeddingModels	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	LocalEmbeddings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	LocalReranker	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	module-size	lines	40
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_embeddings.py	extra-class	LocalEmbeddings	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_loaded.py	extra-class	CrossEncoderModel	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_loaded.py	extra-class	LocalEmbedder	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models/_reranker.py	class-helper	_sigmoid	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/milvus_index.py	class-helper	_backend_options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/milvus_index.py	class-helper	_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/milvus_index.py	class-helper	_flag	1
