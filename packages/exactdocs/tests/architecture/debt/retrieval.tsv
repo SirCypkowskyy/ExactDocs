@@ -388,31 +388,21 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	ext
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	extra-class	_Endpoint	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	extra-class	_Options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	module-size	lines	862
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_answer_events	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_command	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_embedding_routes	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_outline_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_sse	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_usage_routes	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_account_retrieval_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_ai_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_answer_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_library_retrieval_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_mode_rules_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	AccountRetrievalIn	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7ContextResponse	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7InfoSnippet	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7Library	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7SearchResponse	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	ModeRuleIn	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	NewProviderIn	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	ProviderCheckIn	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	ProviderIn	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	RoleThinkingIn	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_Camel	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_QueuedProgress	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1106
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_answers.py	class-helper	_answer_events	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_answers.py	class-helper	_sse	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_answers.py	class-helper	build_answer_router	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_context7/_shapes.py	extra-class	C7ContextResponse	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_context7/_shapes.py	extra-class	C7InfoSnippet	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_context7/_shapes.py	extra-class	C7Library	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_context7/_shapes.py	extra-class	C7SearchResponse	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_library_modes.py	class-helper	build_library_retrieval_router	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_modes.py	class-helper	build_account_retrieval_router	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_modes.py	class-helper	build_mode_rules_router	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_modes.py	extra-class	ModeRuleIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	class-helper	build_ai_router	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	extra-class	NewProviderIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	extra-class	ProviderCheckIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http/_providers.py	extra-class	RoleThinkingIn	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_not_shown	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_offering	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_card	1
