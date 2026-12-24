@@ -67,8 +67,8 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs_kernel import OutboundNetwork
 
-type _Filter = dict[str, Any]
-type _Sparse = dict[str, list[int] | list[float]]
+type Filter = dict[str, Any]
+type Sparse = dict[str, list[int] | list[float]]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,7 +93,7 @@ class PineconeOptions:
     """The outbound proxy, NO_PROXY and CA bundle (#538)."""
 
 
-def _vector_id(manifest_id: str, space_id: EmbeddingSpaceId, chunk_id: str) -> str:
+def record_id(manifest_id: str, space_id: EmbeddingSpaceId, chunk_id: str) -> str:
     """Return the ID of a chunk's vector in a space.
 
     Args:
@@ -108,7 +108,7 @@ def _vector_id(manifest_id: str, space_id: EmbeddingSpaceId, chunk_id: str) -> s
     return PINECONE_ID_SEPARATOR.join(parts)
 
 
-def _version_prefix(manifest_id: str) -> str:
+def version_prefix(manifest_id: str) -> str:
     """Return the prefix every vector ID of a version starts with (whatever the space).
 
     Args:
@@ -120,11 +120,11 @@ def _version_prefix(manifest_id: str) -> str:
     return quote(manifest_id, safe="") + PINECONE_ID_SEPARATOR
 
 
-def _parse_id(vector_id: str) -> tuple[str, int, ChunkId] | None:
+def parse_record_id(vector_id: str) -> tuple[str, int, ChunkId] | None:
     """Split a vector ID into its version, space and chunk.
 
     Args:
-        vector_id: An ID ``_vector_id`` made.
+        vector_id: An ID ``record_id`` made.
 
     Returns:
         The manifest ID, space ID and chunk ID; ``None`` for an ID of another shape.
@@ -136,7 +136,7 @@ def _parse_id(vector_id: str) -> tuple[str, int, ChunkId] | None:
             return None
 
 
-def _unit(vector: Sequence[float], dimensions: int) -> list[float]:
+def unit_vector(vector: Sequence[float], dimensions: int) -> list[float]:
     """Scale a vector to unit length and pad it with zeros to the index's dimension.
 
     Unit vectors make a ``dotproduct`` index rank by cosine as a ``cosine`` index does, and the
@@ -165,7 +165,7 @@ def _term_index(term: str) -> int:
     return int.from_bytes(hashlib.blake2b(term.encode(), digest_size=4).digest(), "big")
 
 
-def _sparse(weights: Mapping[str, float], scale: float = 1.0) -> _Sparse | None:
+def sparse_vector(weights: Mapping[str, float], scale: float = 1.0) -> Sparse | None:
     """Make a unit-length sparse vector of term weights, times ``scale``.
 
     Args:
@@ -205,7 +205,7 @@ def entry_terms(entry: IndexEntry) -> dict[str, float]:
     return {term: 1.0 + math.log(count) for term, count in heaviest}
 
 
-def _tag_conditions(tag_filter: TagFilter) -> list[_Filter]:
+def tag_conditions(tag_filter: TagFilter) -> list[Filter]:
     """Translate a tag filter into Pinecone metadata conditions (on the ``tags`` list).
 
     Args:
@@ -235,7 +235,7 @@ def _reason(error: Exception) -> str:
 
 
 @contextmanager
-def _answering(name: str) -> Generator[None]:
+def answering(name: str) -> Generator[None]:
     """Turn the client's failures into ``IndexBackendUnavailableError``.
 
     Args:
@@ -292,7 +292,7 @@ class PineconeVectorBackend:
             IndexBackendUnavailableError: The index has no dense vectors or another metric.
         """
         options = self.options
-        with _answering(self.name):
+        with answering(self.name):
             network = options.network
             # One proxy for the client: the index's host decides (the API's when only the
             # index's name is given and its host is looked up there).
@@ -341,7 +341,7 @@ class PineconeVectorBackend:
         index = self._open()
         self._check_dimensions(space)
         vectors = [self._record(space, manifest, e) for e in entries if e.vector is not None]
-        with _answering(self.name):
+        with answering(self.name):
             for start in range(0, len(vectors), PINECONE_UPSERT_BATCH):
                 await index.upsert(
                     vectors=vectors[start : start + PINECONE_UPSERT_BATCH],
@@ -359,7 +359,7 @@ class PineconeVectorBackend:
             manifest_id: The version.
             chunk_ids: The chunks.
         """
-        await self._delete_ids([_vector_id(manifest_id, space_id, c) for c in chunk_ids])
+        await self._delete_ids([record_id(manifest_id, space_id, c) for c in chunk_ids])
 
     async def delete(self, manifest_ids: Collection[str]) -> None:
         """Delete every vector of these versions, listing each one's ID prefix.
@@ -368,7 +368,7 @@ class PineconeVectorBackend:
             manifest_ids: The versions.
         """
         for manifest_id in manifest_ids:
-            await self._delete_ids(await self._ids(_version_prefix(manifest_id)))
+            await self._delete_ids(await self._ids(version_prefix(manifest_id)))
 
     async def drop_space(self, space_id: EmbeddingSpaceId) -> None:
         """Delete every vector of a space (lists the namespace: a space is dropped seldom).
@@ -379,7 +379,7 @@ class PineconeVectorBackend:
         doomed = [
             vector_id
             for vector_id in await self._ids(None)
-            if (parsed := _parse_id(vector_id)) is not None and parsed[1] == space_id
+            if (parsed := parse_record_id(vector_id)) is not None and parsed[1] == space_id
         ]
         await self._delete_ids(doomed)
 
@@ -396,7 +396,7 @@ class PineconeVectorBackend:
         counts: Counter[str] = Counter()
         first: dict[str, str] = {}
         for vector_id in await self._ids(None):
-            parsed = _parse_id(vector_id)
+            parsed = parse_record_id(vector_id)
             if parsed is not None and parsed[1] == space_id:
                 counts[parsed[0]] += 1
                 first.setdefault(parsed[0], vector_id)
@@ -430,7 +430,7 @@ class PineconeVectorBackend:
         if not manifest_ids or limit <= 0 or space.spec.dimensions > self._open_dimension():
             return []
         matches = await self._query(
-            space.id, manifest_ids, tag_filter, limit, _unit(query, self._dimension), None
+            space.id, manifest_ids, tag_filter, limit, unit_vector(query, self._dimension), None
         )
         hits = [
             BackendNeighbour(manifest_id=m, chunk_id=c, distance=min(2.0, max(0.0, 1.0 - score)))
@@ -460,8 +460,8 @@ class PineconeVectorBackend:
         if entry.tags:
             metadata["tags"] = list(entry.tags)
         return {
-            "id": _vector_id(manifest.manifest_id, space.id, entry.chunk_id),
-            "values": _unit(entry.vector or (), self._dimension),
+            "id": record_id(manifest.manifest_id, space.id, entry.chunk_id),
+            "values": unit_vector(entry.vector or (), self._dimension),
             "metadata": metadata,
         }
 
@@ -472,7 +472,7 @@ class PineconeVectorBackend:
         tag_filter: TagFilter,
         limit: int,
         vector: list[float],
-        sparse: _Sparse | None,
+        sparse: Sparse | None,
     ) -> list[tuple[str, ChunkId, float]]:
         """Run one query in the space, filtered to the versions and tags.
 
@@ -488,12 +488,12 @@ class PineconeVectorBackend:
             Each match's manifest ID, chunk ID and score, as Pinecone ranked them.
         """
         index = self._open()
-        conditions: list[_Filter] = [
+        conditions: list[Filter] = [
             {"space": {"$eq": int(space_id)}},
             {"manifest": {"$in": list(dict.fromkeys(manifest_ids))}},
-            *_tag_conditions(tag_filter),
+            *tag_conditions(tag_filter),
         ]
-        with _answering(self.name):
+        with answering(self.name):
             response = await index.query(
                 top_k=min(limit, PINECONE_MAX_TOP_K),
                 vector=vector,
@@ -504,7 +504,7 @@ class PineconeVectorBackend:
         wanted = set(manifest_ids)
         found: list[tuple[str, ChunkId, float]] = []
         for match in response.matches:
-            parsed = _parse_id(match.id)
+            parsed = parse_record_id(match.id)
             if parsed is not None and parsed[1] == space_id and parsed[0] in wanted:
                 found.append((parsed[0], parsed[2], float(match.score or 0.0)))
         return found
@@ -521,7 +521,7 @@ class PineconeVectorBackend:
         index = self._open()
         ids: list[str] = []
         token: str | None = None
-        with _answering(self.name):
+        with answering(self.name):
             while True:
                 page = await index.list_paginated(
                     prefix=prefix,
@@ -541,7 +541,7 @@ class PineconeVectorBackend:
             ids: The IDs.
         """
         index = self._open()
-        with _answering(self.name):
+        with answering(self.name):
             for start in range(0, len(ids), PINECONE_DELETE_BATCH):
                 await index.delete(
                     ids=list(ids[start : start + PINECONE_DELETE_BATCH]),
@@ -561,7 +561,7 @@ class PineconeVectorBackend:
         by_id = {v: m for m, v in vector_ids.items()}
         ids = list(by_id)
         libraries: dict[str, str] = {}
-        with _answering(self.name):
+        with answering(self.name):
             for start in range(0, len(ids), PINECONE_FETCH_BATCH):
                 fetched = await index.fetch(
                     ids=ids[start : start + PINECONE_FETCH_BATCH], namespace=self.options.namespace
@@ -636,7 +636,7 @@ class PineconeHybridVectorBackend(PineconeVectorBackend):
             Its ID, unit vector (padded), sparse vector of its terms and metadata.
         """
         record = super()._record(space, manifest, entry)
-        sparse = _sparse(entry_terms(entry))
+        sparse = sparse_vector(entry_terms(entry))
         if sparse is not None:
             record["sparse_values"] = sparse
         return record
@@ -666,8 +666,8 @@ class PineconeHybridVectorBackend(PineconeVectorBackend):
         if not manifest_ids or limit <= 0 or space.spec.dimensions > self._open_dimension():
             return []
         alpha = self.options.hybrid_alpha
-        dense = [v * alpha for v in _unit(vector, self._dimension)]
-        sparse = _sparse(dict.fromkeys(query.terms, 1.0), 1.0 - alpha) if alpha < 1 else None
+        dense = [v * alpha for v in unit_vector(vector, self._dimension)]
+        sparse = sparse_vector(dict.fromkeys(query.terms, 1.0), 1.0 - alpha) if alpha < 1 else None
         matches = await self._query(space.id, manifest_ids, tag_filter, limit, dense, sparse)
         hits = [BackendHit(manifest_id=m, chunk_id=c, score=score) for m, c, score in matches]
         hits.sort(key=lambda h: (-h.score, h.chunk_id, h.manifest_id))

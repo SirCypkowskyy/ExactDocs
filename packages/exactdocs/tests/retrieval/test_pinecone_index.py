@@ -21,13 +21,13 @@ from exactdocs.retrieval.adapters.driven import pinecone_index
 from exactdocs.retrieval.adapters.driven.pinecone_index import (
     PineconeHybridVectorBackend,
     PineconeVectorBackend,
-    _parse_id,
-    _sparse,
-    _vector_id,
-    _version_prefix,
     entry_terms,
+    parse_record_id,
     pinecone_options,
+    record_id,
+    sparse_vector,
     vector_backend,
+    version_prefix,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -279,12 +279,12 @@ def test_hybrid_makes_a_native_hybrid_backend() -> None:
     [("0f3a9c", "c1"), ("m#1", "a#b/c"), ("ü/x y", "%41"), ("m1", "")],
 )
 def test_a_vector_id_names_its_version_space_and_chunk(manifest_id: str, chunk_id: str) -> None:
-    vector_id = _vector_id(manifest_id, EmbeddingSpaceId(7), chunk_id)
+    vector_id = record_id(manifest_id, EmbeddingSpaceId(7), chunk_id)
     assert vector_id.isascii()
-    assert _parse_id(vector_id) == (manifest_id, 7, chunk_id)
-    assert vector_id.startswith(_version_prefix(manifest_id))
-    assert not _vector_id("m1", EmbeddingSpaceId(1), "x").startswith(_version_prefix("m"))
-    assert _parse_id("not-ours") is None
+    assert parse_record_id(vector_id) == (manifest_id, 7, chunk_id)
+    assert vector_id.startswith(version_prefix(manifest_id))
+    assert not record_id("m1", EmbeddingSpaceId(1), "x").startswith(version_prefix("m"))
+    assert parse_record_id("not-ours") is None
 
 
 def test_a_chunks_terms_are_those_a_query_matches_with_headings_counting_more() -> None:
@@ -295,11 +295,11 @@ def test_a_chunks_terms_are_those_a_query_matches_with_headings_counting_more() 
 
 
 def test_a_sparse_vector_is_unit_length_and_scaled() -> None:
-    sparse = _sparse({"retry": 3.0, "policy": 4.0}, scale=0.5)
+    sparse = sparse_vector({"retry": 3.0, "policy": 4.0}, scale=0.5)
     assert sparse is not None
     assert math.isclose(math.hypot(*sparse["values"]), 0.5)
     assert sorted(sparse["indices"]) == sparse["indices"]
-    assert _sparse({}) is None
+    assert sparse_vector({}) is None
 
 
 # ---------------------------------------------------------------- against the stand-in
