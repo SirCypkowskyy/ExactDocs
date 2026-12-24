@@ -11,10 +11,12 @@ import importlib.util
 import secrets
 import sqlite3
 import tempfile
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import closing
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _pytest.mark import ParameterSet
@@ -30,6 +32,7 @@ from exactdocs.retrieval.adapters.driven.libsql_index import (
     LibsqlVectorBackend,
     _FileEngine,
     _HttpEngine,
+    _StatementError,
     search_backend,
     vector_backend,
 )
@@ -365,6 +368,146 @@ async def test_a_space_dropped_by_another_process_is_made_again_on_the_next_put(
 
     assert (gone, nothing) == ([], [])
     assert held == [HeldVersion(manifest_id="m1", library=LIB, entries=1)]
+
+
+async def test_a_put_into_a_space_dropped_since_the_last_one_makes_it_again(where: Build) -> None:
+    writer = await _opened(vector_backend(where({})))
+    other = await _opened(vector_backend(where({})))
+    v1 = manifest("m1")
+    try:
+        await writer.put(space(), v1, [entry(v1, "a", (1.0, 0.0, 0.0))])
+        await other.drop_space(EmbeddingSpaceId(1))
+        await writer.put(space(), v1, [entry(v1, "b", (0.0, 1.0, 0.0))])
+        found = await other.nearest(space(), ["m1"], (0.0, 1.0, 0.0), NO_TAGS, 5)
+    finally:
+        await writer.close()
+        await other.close()
+
+    assert [hit.chunk_id for hit in found] == [ChunkId("b")]
+
+
+# ---------------------------------------------------------------- failed statements
+
+
+type Row = tuple[Any, ...]
+
+
+@dataclass(slots=True, kw_only=True)
+class ScriptedEngine:
+    """Answers each run in turn: rows, or the message of the statement that fails."""
+
+    answers: list[list[list[Row]] | str] = field(default_factory=list)
+    ran: list[list[str]] = field(default_factory=list)
+    atomic: list[bool] = field(default_factory=list)
+
+    async def open(self) -> None:
+        """Nothing to connect to."""
+
+    async def close(self) -> None:
+        """Nothing to release."""
+
+    async def run(
+        self, statements: Sequence[tuple[str, Sequence[object]]], *, atomic: bool
+    ) -> list[list[Row]]:
+        self.ran.append([sql for sql, _ in statements])
+        self.atomic.append(atomic)
+        answer = self.answers.pop(0)
+        if isinstance(answer, str):
+            raise _StatementError(answer)
+        return answer
+
+
+GONE = "no such table: exactdocs_space_1"
+FULL = "database or disk is full"
+MADE: list[list[Row]] = [[], [], [], [], [(3,)]]
+"""What making a space answers: its last statement reads the dimensions back."""
+
+
+async def test_a_server_without_native_vectors_is_refused() -> None:
+    backend = LibsqlVectorBackend(engine=ScriptedEngine(answers=["no such function: vector32"]))
+
+    with pytest.raises(IndexBackendUnavailableError, match=r"is it libSQL\? \(.*vector32"):
+        await backend.open()
+
+
+async def test_a_put_makes_a_dropped_space_again_and_writes_once_more() -> None:
+    engine = ScriptedEngine(answers=[MADE, [[]], GONE, MADE, [[]]])
+    backend = LibsqlVectorBackend(engine=engine, max_neighbors=20)
+    v1 = manifest("m1")
+    entries = [entry(v1, "a", (1.0, 0.0, 0.0))]
+    await backend.put(space(), v1, entries)
+
+    await backend.put(space(), v1, entries)
+
+    made, first, failed, made_again, again = engine.ran
+    assert (made_again, again) == (made, failed)
+    assert first == failed
+    assert all(engine.atomic)
+    assert "'max_neighbors=20'" in made[3]
+    assert engine.answers == []
+
+
+async def test_a_delete_reads_the_spaces_again_when_one_was_dropped_meanwhile() -> None:
+    both: list[list[Row]] = [[(1,), (2,)]]
+    engine = ScriptedEngine(answers=[both, GONE, [[(2,)]], [[]]])
+
+    await LibsqlVectorBackend(engine=engine).delete(["m1"])
+
+    _, failed, _, again = engine.ran
+    assert [len(failed), len(again)] == [2, 1]
+    assert engine.atomic == [False, True, False, True]
+    assert "exactdocs_space_2" in again[0]
+    assert engine.answers == []
+
+
+async def test_a_removal_from_a_dropped_space_forgets_it() -> None:
+    engine = ScriptedEngine(answers=[MADE, [[]], GONE, MADE, [[]]])
+    backend = LibsqlVectorBackend(engine=engine)
+    v1 = manifest("m1")
+    await backend.put(space(), v1, [entry(v1, "a", (1.0, 0.0, 0.0))])
+
+    await backend.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")])
+    await backend.put(space(), v1, [entry(v1, "a", (1.0, 0.0, 0.0))])
+
+    assert engine.ran[3] == engine.ran[0]  # the next put makes the space again
+
+
+async def test_nothing_to_do_runs_no_statement() -> None:
+    engine = ScriptedEngine()
+    backend = LibsqlVectorBackend(engine=engine)
+
+    await backend.remove(EmbeddingSpaceId(1), "m1", [])
+    await backend.delete([])
+    assert await backend.nearest(space(), [], (1.0, 0.0, 0.0), NO_TAGS, 5) == []
+    assert await backend.nearest(space(), ["m1"], (1.0, 0.0, 0.0), NO_TAGS, 0) == []
+
+    assert engine.ran == []
+
+
+@pytest.mark.parametrize(
+    ("before", "call"),
+    [
+        ([MADE], lambda b: b.put(space(), manifest("m1"), [])),
+        ([], lambda b: b.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")])),
+        ([[[(1,)]]], lambda b: b.delete(["m1"])),
+        ([], lambda b: b.held(EmbeddingSpaceId(1), None)),
+        ([], lambda b: b.nearest(space(), ["m1"], (1.0, 0.0, 0.0), NO_TAGS, 5)),
+    ],
+    ids=["put", "remove", "delete", "held", "nearest"],
+)
+async def test_any_other_failure_is_raised_without_a_retry(
+    before: list[list[list[Row]] | str],
+    call: Callable[[LibsqlVectorBackend], Awaitable[object]],
+) -> None:
+    engine = ScriptedEngine(answers=[*before, FULL])
+
+    with pytest.raises(IndexBackendUnavailableError, match=FULL):
+        await call(LibsqlVectorBackend(engine=engine))
+
+    assert len(engine.ran) == len(before) + 1
+
+
+# ---------------------------------------------------------------- the server's auth
 
 
 @integration.needs("EXACTDOCS_TEST_LIBSQL_URL", "EXACTDOCS_TEST_LIBSQL_AUTH_TOKEN")
