@@ -7,13 +7,17 @@ run the ``weaviate`` case when ``EXACTDOCS_TEST_WEAVIATE_URL`` names a server. H
 collection dropped behind the backend's back, the API key, and native hybrid's weighting.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import weaviate
 from weaviate.classes.init import AdditionalConfig, Proxies
 from weaviate.connect.v4 import ConnectionAsync
+from weaviate.exceptions import WeaviateBaseError
 
 import integration
 from exactdocs.bootstrap.indexes.backends import build_index_backends
@@ -207,6 +211,149 @@ async def test_a_grpc_endpoint_that_does_not_answer_stops_the_start() -> None:
     with pytest.raises(IndexBackendUnavailableError, match="gRPC API does not answer"):
         await backend.open()
     await backend.close()
+
+
+# ---------------------------------------------------------------- when Weaviate fails
+
+
+NEAR = (1.0, 0.0, 0.0)
+V1 = IndexedManifest(manifest_id="m1", version_id=f"{LIB}/v1", library=LIB, indexed_at=T0)
+FAILED = WeaviateBaseError("a message that may name a secret")
+
+
+def scripted(*, exists: bool | list[bool] = True) -> MagicMock:
+    """A client that connects; ``exists`` answers whether a collection exists, each time asked."""
+    client = MagicMock()
+    client.connect, client.close = AsyncMock(), AsyncMock()
+    client._connection._ping_grpc = AsyncMock()  # ruff: ignore[private-member-access]
+    client.collections.exists = AsyncMock(
+        side_effect=exists if isinstance(exists, list) else lambda _: exists
+    )
+    client.collections.create = AsyncMock()
+    handle = client.collections.use.return_value
+    handle.data.insert_many = AsyncMock(return_value=SimpleNamespace(has_errors=False))
+    handle.data.delete_many = AsyncMock(return_value=SimpleNamespace(matches=0, successful=0))
+    handle.aggregate.over_all = AsyncMock()
+    handle.query.near_vector = AsyncMock()
+    return client
+
+
+async def opened(client: MagicMock) -> WeaviateVectorBackend:
+    backend = WeaviateVectorBackend(connect=lambda: client)
+    await backend.open()
+    return backend
+
+
+async def test_nothing_to_do_asks_weaviate_nothing() -> None:
+    vectors = WeaviateVectorBackend(connect=scripted)  # not open: a call would raise
+    search = WeaviateSearchBackend(connect=scripted)
+
+    await vectors.put(space(), V1, [])
+    await vectors.remove(EmbeddingSpaceId(1), "m1", [])
+    await vectors.delete([])
+    await search.put(V1, [])
+    await search.delete([])
+
+    for ids, limit in (([], 5), (["m1"], 0)):
+        assert await vectors.nearest(space(), ids, NEAR, TagFilter(), limit) == []
+        assert await vectors.hybrid(space(), ids, query("x"), NEAR, TagFilter(), limit) == []
+        assert await search.search(ids, query("x"), TagFilter(), limit) == []
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [(FAILED, "WeaviateBaseError"), (TimeoutError(), "timed out"), (OSError(), "OSError")],
+)
+async def test_a_failed_call_names_the_kind_of_error_only(failure: Exception, reason: str) -> None:
+    client = scripted()
+    backend = await opened(client)
+    client.collections.exists.side_effect = failure
+
+    with pytest.raises(IndexBackendUnavailableError, match=f"'{reason}'"):
+        await backend.held(EmbeddingSpaceId(1), None)
+
+
+async def test_a_collection_another_process_creates_first_is_used() -> None:
+    client = scripted(exists=[False, True])
+    backend = await opened(client)
+    client.collections.create.side_effect = FAILED
+
+    await backend.put(space(), V1, [entry(V1, "a", NEAR)])
+
+    assert client.collections.use.return_value.data.insert_many.await_count == 1
+
+
+async def test_a_collection_that_cannot_be_created_fails_the_write() -> None:
+    client = scripted(exists=False)
+    backend = await opened(client)
+    client.collections.create.side_effect = FAILED
+
+    with pytest.raises(IndexBackendUnavailableError, match="WeaviateBaseError"):
+        await backend.put(space(), V1, [entry(V1, "a", NEAR)])
+
+    client.collections.use.return_value.data.insert_many.assert_not_awaited()
+
+
+async def test_objects_weaviate_refuses_fail_the_write_and_the_collection_is_looked_for_again() -> (
+    None
+):
+    client = scripted()
+    backend = await opened(client)
+    client.collections.use.return_value.data.insert_many.return_value = SimpleNamespace(
+        has_errors=True, errors={0: SimpleNamespace(message="no such property")}
+    )
+
+    with pytest.raises(IndexBackendUnavailableError, match="1 objects refused: no such property"):
+        await backend.put(space(), V1, [entry(V1, "a", NEAR)])
+
+    client.collections.exists.side_effect = [False]
+    assert await backend.nearest(space(), ["m1"], NEAR, TagFilter(), 5) == []
+    client.collections.use.return_value.query.near_vector.assert_not_awaited()
+
+
+async def test_a_delete_repeats_until_nothing_matches() -> None:
+    client = scripted()
+    backend = await opened(client)
+    delete_many = client.collections.use.return_value.data.delete_many
+    delete_many.side_effect = [
+        SimpleNamespace(matches=2, successful=2),
+        SimpleNamespace(matches=1, successful=1),
+        SimpleNamespace(matches=0, successful=0),
+    ]
+
+    await backend.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")])
+
+    assert delete_many.await_count == 3
+
+
+@pytest.mark.parametrize(
+    ("path", "call", "nothing"),
+    [
+        (
+            "data.delete_many",
+            lambda b: b.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")]),
+            None,
+        ),
+        ("aggregate.over_all", lambda b: b.held(EmbeddingSpaceId(1), None), []),
+        ("query.near_vector", lambda b: b.nearest(space(), ["m1"], NEAR, TagFilter(), 5), []),
+    ],
+    ids=["remove", "held", "nearest"],
+)
+async def test_a_failed_call_is_an_answer_only_when_the_collection_was_dropped(
+    path: str,
+    call: Callable[[WeaviateVectorBackend], Awaitable[object]],
+    nothing: object,
+) -> None:
+    for dropped in (True, False):
+        client = scripted(exists=[True, not dropped])
+        backend = await opened(client)
+        kind, method = path.split(".")
+        getattr(getattr(client.collections.use.return_value, kind), method).side_effect = FAILED
+        if dropped:
+            assert await call(backend) == nothing
+        else:
+            with pytest.raises(IndexBackendUnavailableError, match="WeaviateBaseError"):
+                await call(backend)
 
 
 # ---------------------------------------------------------------- against Weaviate
