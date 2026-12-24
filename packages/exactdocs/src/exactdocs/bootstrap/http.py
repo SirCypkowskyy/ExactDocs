@@ -38,7 +38,7 @@ from exactdocs.retrieval.adapters.driving import http as retrieval_http
 from exactdocs.usage.adapters.driving import http as usage_http
 
 
-def _include_reading_routers(
+def include_reading_routers(
     protected: APIRouter,
     container: Container,
     *,
@@ -213,7 +213,7 @@ def create_app(container: Container) -> FastAPI:
         """
         await session_caller(request, request.cookies.get(SESSION_COOKIE))
 
-    _include_reading_routers(protected, container, caller=caller_id)
+    include_reading_routers(protected, container, caller=caller_id)
     include_mode_routers(protected, container, caller=caller_id, session_caller=session_caller)
     include_ai_router(protected, container, session_caller)
     include_library_routers(
