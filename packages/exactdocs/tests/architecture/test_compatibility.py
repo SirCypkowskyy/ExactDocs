@@ -98,8 +98,9 @@ def test_changed_packed_text_is_visible_when_rankings_stay_identical(observed) -
 def test_a_non_enum_component_rename_reaches_the_capture(observed, tmp_path) -> None:
     source = extract(commit("HEAD"), tmp_path / "source")
     adapters = source / "packages/exactdocs/src/exactdocs/retrieval/adapters/driving"
-    (file,) = (f for f in adapters.rglob("*.py") if "class C7SearchResponse(" in f.read_text())
-    file.write_text(file.read_text().replace("C7SearchResponse", "RenamedSearchResponse"))
+    files = [f for f in adapters.rglob("*.py") if "C7SearchResponse" in f.read_text()]
+    for file in files:
+        file.write_text(file.read_text().replace("C7SearchResponse", "RenamedSearchResponse"))
     before = observed[0]
     after = snapshot(source, build(tmp_path / "other-fixture"))
     fields = {d.partition(": ")[0] for d in differences(before, after)}
