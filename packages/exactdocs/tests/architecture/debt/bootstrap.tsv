@@ -114,13 +114,12 @@ packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_syste
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	309
 packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	14
-packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_mode_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_reading_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_mount_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_operation_id	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	extra-class	OriginCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	108
+packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	39
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_build	1

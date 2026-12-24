@@ -484,7 +484,6 @@ packages/exactdocs/src/exactdocs/retrieval/module/_shared/_ai.py	builder-origins
 packages/exactdocs/src/exactdocs/retrieval/module/_shared/_modes.py	builder-origins	retrieval_modes	4
 packages/exactdocs/src/exactdocs/retrieval/module/_shared/_vector_modes.py	builder-origins	vector_pipelines	7
 packages/exactdocs/src/exactdocs/retrieval/module/_upkeep.py	builder-origins	ChunkUpkeep.build	1
-packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	8
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_ai_providers.py	module-name	_ai_providers	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_check_provider.py	module-name	_check_provider	1
