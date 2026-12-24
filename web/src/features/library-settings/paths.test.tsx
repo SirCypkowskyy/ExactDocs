@@ -6,16 +6,16 @@ import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { LibrarySettingsPage } from "./index";
+import { explainSettings } from "./model/explain";
 import {
   draftOf,
   effectiveChange,
-  explainSettings,
   reprocessWarning,
   savedHeadline,
   selectionChange,
   settingsOf,
   unhealedJob,
-} from "./model/settings";
+} from "./model/selection";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const version = (ref: string, kind: string, is_default = false) => ({

@@ -8,17 +8,9 @@ import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { LibrarySettingsPage, LibrarySettingsSkeleton } from "./index";
-import {
-  changedFields,
-  explainAddVersion,
-  explainReimport,
-  explainRemove,
-  explainSync,
-  failureWords,
-  statusWords,
-  syncHeadline,
-  validateDetails,
-} from "./model/settings";
+import { explainAddVersion, explainReimport, explainRemove, explainSync } from "./model/explain";
+import { changedFields, validateDetails } from "./model/settings";
+import { failureWords, statusWords, syncHeadline } from "./model/sync";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const SHA2 = "ffffffffffffffffffffffffffffffffffffffff";

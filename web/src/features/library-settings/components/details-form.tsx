@@ -9,11 +9,11 @@ import { FormAlert } from "@/shared/ui/form-alert";
 import { refreshLibraries, saveDetails } from "../api/settings";
 import { MAX_DESCRIPTION } from "../constants";
 import { pageMessages } from "../messages/page";
+import { explainSave } from "../model/explain";
 import {
   type Activity,
   changedFields,
   type DetailsDraft,
-  explainSave,
   type Problem,
   type SettingsLibrary,
   validateDetails,
