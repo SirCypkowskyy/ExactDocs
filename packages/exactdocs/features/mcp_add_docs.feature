@@ -102,6 +102,14 @@ Feature: Adding libraries from an MCP client
     And the admin calls import_status with that job
     Then the answer is one line starting "succeeded: /fixture/docs-repo@main, files"
 
+  Scenario: Replacing the paths over MCP keeps the library's exclusions and tag rules
+    Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
+    And the imports finish
+    And the admin set the paths "nothing-here/", the exclusion "docs/drafts/" and the tag "guide" for "docs/**" on "/fixture/docs-repo"
+    When the admin calls add_docs with source "/fixture/docs-repo" and the paths "docs/"
+    Then the library "/fixture/docs-repo" has the paths "docs/"
+    And the library "/fixture/docs-repo" has the exclusion "docs/drafts/" and the tag "guide" for "docs/**"
+
   Scenario: A retry with a busy ref says its paths stayed unchanged
     Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
     When the admin retries "/fixture/docs-repo" at "main" with paths "docs/" over MCP

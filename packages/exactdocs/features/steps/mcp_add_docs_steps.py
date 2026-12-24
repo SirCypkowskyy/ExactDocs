@@ -241,6 +241,27 @@ def step_added_paths(context: Context, source: str, paths: str) -> None:
     context.job = answer.rsplit("job ", 1)[1]
 
 
+@given(
+    'the admin set the paths "{paths}", the exclusion "{excluded}" and the tag "{tag}" for '
+    '"{pattern}" on "{library}"'
+)
+def step_set_settings(
+    context: Context, paths: str, excluded: str, tag: str, pattern: str, library: str
+) -> None:
+    saved = roles.send_as(
+        context,
+        "PUT",
+        f"/api/v1/libraries{library}/settings",
+        session=DEMO_COOKIE,
+        json={
+            "include_paths": [paths],
+            "exclude_paths": [excluded],
+            "tag_rules": [{"pattern": pattern, "tag": tag}],
+        },
+    )
+    assert saved.is_success, saved.text
+
+
 @when('{who} retries "{source}" at "{ref}" with paths "{paths}" over MCP')
 def step_retry_paths(context: Context, who: str, source: str, ref: str, paths: str) -> None:
     _call(context, who, "add_docs", {"source": source, "ref": ref, "paths": paths.split(",")})
@@ -426,6 +447,16 @@ def step_library_paths(context: Context, library: str, paths: str) -> None:
     found = roles.send_as(context, "GET", f"/api/v1/libraries{library}", session=DEMO_COOKIE)
     assert found.status_code == HTTPStatus.OK, found.text
     assert found.json()["settings"]["include_paths"] == paths.split(","), found.json()["settings"]
+
+
+@then('the library "{library}" has the exclusion "{excluded}" and the tag "{tag}" for "{pattern}"')
+def step_library_rules(
+    context: Context, library: str, excluded: str, tag: str, pattern: str
+) -> None:
+    found = roles.send_as(context, "GET", f"/api/v1/libraries{library}", session=DEMO_COOKIE)
+    settings = found.json()["settings"]
+    assert settings["exclude_paths"] == [excluded], settings
+    assert settings["tag_rules"] == [{"pattern": pattern, "tag": tag}], settings
 
 
 @then("the answer says the paths are changed in the web UI")
