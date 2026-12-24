@@ -8,12 +8,21 @@ indexes made with ``FT.CREATE`` from the space, a password checked, values the q
 would read as syntax, an index dropped behind the backend's back, another instance's index.
 """
 
+import asyncio
 import secrets
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from redis.asyncio import Redis
+from redis.exceptions import (
+    AuthenticationError,
+    NoPermissionError,
+    ResponseError,
+)
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 import integration
 from exactdocs.bootstrap.errors import StartupError
@@ -226,6 +235,250 @@ async def test_a_server_that_does_not_answer_stops_the_start_naming_it() -> None
     with pytest.raises(StartupError, match=r"search backend 'redis'.*unreachable"):
         await backends.open()
     await backends.close()
+
+
+def test_a_switch_takes_a_boolean_and_every_way_to_say_no() -> None:
+    assert type(vector_backend({"url": URL, "hybrid": True})) is RedisHybridVectorBackend
+    for off in (False, "false", " Off ", "0", ""):
+        assert type(vector_backend({"url": URL, "hybrid": off})) is RedisVectorBackend
+
+
+def test_an_empty_password_file_is_refused(tmp_path: Path) -> None:
+    password = tmp_path / "password"
+    password.write_text("\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="is empty"):
+        search_backend({"url": URL, "password_file": str(password)})
+
+
+# ---------------------------------------------------------------- what the server refuses
+
+
+class StandIn(Redis):
+    """A client that never connects: each command gets the answers given for it, in order.
+
+    The last answer is repeated; an exception is raised. A command given none gets ``OK``.
+    """
+
+    def __init__(self, answers: Mapping[str, Sequence[object]]) -> None:
+        super().__init__()
+        self.answers = {name: list(given) for name, given in answers.items()}
+        self.sent: list[tuple[object, ...]] = []
+
+    async def execute_command(self, *args: object, **_options: object) -> object:
+        self.sent.append(args)
+        await asyncio.sleep(0)  # as a network call: other tasks run meanwhile
+        given = self.answers.get(str(args[0]), [b"OK"])
+        answer = given.pop(0) if len(given) > 1 else given[0]
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    def pipeline(self, transaction: bool = True, shard_hint: str | None = None):
+        pipe = super().pipeline(transaction, shard_hint)
+        pipe.execute = AsyncMock(side_effect=lambda: self.sent.append(("EXEC",)))
+        return pipe
+
+    def names(self) -> list[object]:
+        return [args[0] for args in self.sent]
+
+
+NO_INDEX = ResponseError("exactdocs:search: no such index")
+READY = {b"indexing": 0}
+
+
+@pytest.mark.parametrize(
+    ("error", "told"),
+    [
+        (AuthenticationError("WRONGPASS s3cret"), "authentication failed: check username"),
+        (NoPermissionError("no rights\nto run it"), r"permission denied \(no rights to run it\)"),
+        (ResponseError("LOADING " + "x" * 300), f"'LOADING {'x' * 192}'$"),
+        (RedisConnectionError("refused"), "ConnectionError: refused"),
+        (OSError("s3cret"), "'OSError'$"),
+    ],
+)
+@pytest.mark.parametrize("command", ["PING", "FT._LIST"])
+async def test_a_refused_connection_says_why(command: str, error: Exception, told: str) -> None:
+    client = StandIn({command: [error]})
+    backend = RedisSearchBackend(connect=lambda: client)
+
+    with pytest.raises(IndexBackendUnavailableError, match=told) as refused:
+        await backend.open()
+
+    assert "s3cret" not in str(refused.value)
+    assert client.names()[-1] == command
+
+
+async def test_a_server_without_the_query_engine_is_refused() -> None:
+    client = StandIn({"FT._LIST": [ResponseError("unknown command 'FT._LIST'")]})
+
+    with pytest.raises(IndexBackendUnavailableError, match=r"no Query Engine .* use Redis 8"):
+        await RedisSearchBackend(connect=lambda: client).open()
+
+
+@pytest.mark.parametrize(
+    ("answer", "told"),
+    [
+        ({}, "no FT.HYBRID"),
+        ([None], "no FT.HYBRID"),
+        (RedisConnectionError("gone"), "ConnectionError: gone"),
+        ({"FT.HYBRID": {"arity": -1}}, None),
+        ([[b"FT.HYBRID", -1]], None),
+        (NoPermissionError("COMMAND"), None),
+    ],
+)
+async def test_hybrid_needs_a_server_that_has_it(answer: object, told: str | None) -> None:
+    client = StandIn({"COMMAND": [answer]})
+    backend = RedisHybridVectorBackend(connect=lambda: client)
+
+    if told is None:
+        await backend.open()
+    else:
+        with pytest.raises(IndexBackendUnavailableError, match=told):
+            await backend.open()
+
+    assert client.sent[-1] == ("COMMAND", "INFO", "FT.HYBRID")
+
+
+async def test_a_backend_that_is_not_open_says_so() -> None:
+    backend = search_backend({"url": URL})
+
+    with pytest.raises(IndexBackendUnavailableError, match="not open"):
+        await backend.held(None)
+
+
+@pytest.mark.parametrize(
+    ("answer", "told"),
+    [
+        (ResponseError("syntax error"), "syntax error"),
+        (RedisConnectionError("gone"), "ConnectionError: gone"),
+        ({b"results": [], b"warning": [b"Timeout limit was reached"]}, "search' timed out"),
+        ({b"results": [], b"warnings": [b"Timeout limit was reached"]}, "search' timed out"),
+    ],
+)
+async def test_a_failed_or_partial_search_is_an_error(answer: object, told: str) -> None:
+    client = StandIn({"FT.AGGREGATE": [answer]})
+    backend = RedisSearchBackend(connect=lambda: client)
+    await backend.open()
+
+    with pytest.raises(IndexBackendUnavailableError, match=told):
+        await backend.search(["m1"], query("retry"), NO_TAGS, 5)
+
+
+async def test_an_index_is_made_once_for_writes_at_the_same_time() -> None:
+    client = StandIn({"FT.INFO": [NO_INDEX, READY]})
+    backend = RedisSearchBackend(connect=lambda: client)
+    await backend.open()
+    v1 = manifest("m1")
+
+    await asyncio.gather(*(backend.put(v1, [entry(v1, c)]) for c in "abc"))
+
+    assert client.names().count("FT.INFO") == 2  # is it there, and is it scanned
+    assert client.names().count("FT.CREATE") == 1
+    assert client.names().index("FT.CREATE") < client.names().index("EXEC")
+    assert client.names().count("EXEC") == 3
+
+
+async def test_a_write_waits_for_the_first_scan_up_to_the_timeout() -> None:
+    v1 = manifest("m1")
+    scanning = {b"indexing": 1}
+    client = StandIn({"FT.INFO": [scanning, scanning, scanning, READY]})
+    backend = RedisSearchBackend(connect=lambda: client)
+    await backend.open()
+    await backend.put(v1, [entry(v1, "a")])
+    assert client.names()[2:] == ["FT.INFO"] * 4 + ["EXEC"]
+
+    slow = StandIn({"FT.INFO": [scanning]})
+    backend = RedisSearchBackend(connect=lambda: slow, timeout_ms=30)
+    await backend.open()
+    async with asyncio.timeout(5):
+        await backend.put(v1, [entry(v1, "a")])
+    assert slow.names()[-1] == "EXEC"  # written all the same
+
+
+@pytest.mark.parametrize(
+    ("error", "told"),
+    [
+        (ResponseError("Index already exists"), None),
+        (ResponseError("out of memory"), "out of memory"),
+        (RedisConnectionError("gone"), "ConnectionError: gone"),
+    ],
+)
+async def test_an_index_made_meanwhile_is_used_and_another_failure_told(
+    error: Exception, told: str | None
+) -> None:
+    client = StandIn({"FT.INFO": [NO_INDEX, READY], "FT.CREATE": [error]})
+    backend = RedisSearchBackend(connect=lambda: client)
+    await backend.open()
+    v1 = manifest("m1")
+
+    if told is None:
+        await backend.put(v1, [entry(v1, "a")])
+        assert client.names()[-1] == "EXEC"
+    else:
+        with pytest.raises(IndexBackendUnavailableError, match=told):
+            await backend.put(v1, [entry(v1, "a")])
+        assert "EXEC" not in client.names()
+
+
+@pytest.mark.parametrize(("dimensions", "told"), [(3, None), (4, "own `prefix`")])
+async def test_an_index_already_there_is_used_when_its_vectors_fit(
+    dimensions: int, told: str | None
+) -> None:
+    fields = [{b"attribute": b"text"}, {b"attribute": b"vector", b"dim": dimensions}]
+    client = StandIn({"FT.INFO": [READY | {b"attributes": fields}]})
+    vectors = RedisVectorBackend(connect=lambda: client)
+    await vectors.open()
+    v1 = manifest("m1")
+    written = [entry(v1, "a", vector=(1.0, 0.0, 0.0))]
+
+    if told is None:
+        await vectors.put(space(), v1, written)
+        assert client.names()[-1] == "EXEC"
+    else:
+        with pytest.raises(IndexBackendUnavailableError, match=told):
+            await vectors.put(space(), v1, written)
+        assert "EXEC" not in client.names()
+    assert "FT.CREATE" not in client.names()
+
+
+async def test_nothing_asked_for_sends_nothing() -> None:
+    client = StandIn({})
+    search = RedisSearchBackend(connect=lambda: client)
+    vectors = RedisHybridVectorBackend(connect=lambda: client, hybrid_words=False)
+    await search.open()
+    await vectors.open()
+    client.sent.clear()
+    v1, s, words = manifest("m1"), space(), query("retry")
+
+    await search.put(v1, [])
+    await search.delete([])
+    assert await search.search(["m1"], words, NO_TAGS, 0) == []
+    assert await search.search(["m1"], query(""), NO_TAGS, 5) == []
+    assert await search.count(["m1"], query(""), NO_TAGS) == {}
+    await vectors.put(s, v1, [entry(v1, "a")])  # no vector
+    await vectors.remove(s.id, "m1", [])
+    await vectors.delete([])
+    for asked, limit in (((), 5), (("m1",), 0)):
+        assert await vectors.nearest(s, asked, [1, 0, 0], NO_TAGS, limit) == []
+        assert await vectors.hybrid(s, asked, words, [1, 0, 0], NO_TAGS, limit) == []
+
+    assert client.sent == []
+
+
+async def test_a_hybrid_search_without_terms_ranks_by_the_vector_alone() -> None:
+    rows = [
+        {b"id": b"k", b"extra_attributes": {b"manifest_id": b"m1", b"chunk_id": c}}
+        for c in (b"a", b"b")
+    ]
+    client = StandIn({"COMMAND": [[b"FT.HYBRID"]], "FT.SEARCH": [{b"results": rows}]})
+    vectors = RedisHybridVectorBackend(connect=lambda: client)
+    await vectors.open()
+
+    found = await vectors.hybrid(space(), ["m1"], query(""), [1, 0, 0], NO_TAGS, 5)
+
+    assert [(h.chunk_id, h.score) for h in found] == [("a", 1 / 61), ("b", 1 / 62)]
+    assert "FT.HYBRID" not in client.names()
 
 
 # ---------------------------------------------------------------- against a server

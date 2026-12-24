@@ -233,7 +233,7 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
     A collection per space, payload-indexed `manifest_id` / `library` / `tags`
     ([Configuration](../configuration/index-backends/qdrant.md)).
 
-??? info "`redis`: `redis_index.py`"
+??? info "`redis`: the `redis_index` package"
 
     - Redis 8's Query Engine, a hash per chunk and version.
     - Indexes made with `FT.CREATE` (`<prefix>:search`, `<prefix>:space<id>`).
