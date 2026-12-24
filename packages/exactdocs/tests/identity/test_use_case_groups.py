@@ -3,7 +3,7 @@
 import ast
 import inspect
 
-from exactdocs.identity.module import IdentityModule
+from exactdocs.identity.module._ports import IdentityPorts
 from exactdocs.identity.use_cases import (
     AccountUseCases,
     ExternalSignInUseCases,
@@ -35,7 +35,7 @@ def declared(cls: type) -> dict[str, tuple[str, object]]:
 
 
 def test_each_port_comes_from_exactly_one_group_with_the_same_type_and_docstring() -> None:
-    module = declared(IdentityModule)
+    module = declared(IdentityPorts)
     groups = [declared(group) for group in GROUPS]
 
     assert sorted(name for group in groups for name in group) == sorted(module)
