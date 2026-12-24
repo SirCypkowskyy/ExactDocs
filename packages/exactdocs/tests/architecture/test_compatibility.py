@@ -167,7 +167,7 @@ def test_resources_cover_source_relative_locations_and_migration_code(observed) 
 
 def test_an_import_failure_is_a_named_probe_error(tmp_path) -> None:
     root = extract(commit("HEAD"), tmp_path / "source")
-    file = root / "packages/exactdocs/src/exactdocs/bootstrap/container.py"
+    file = root / "packages/exactdocs/src/exactdocs/bootstrap/container/__init__.py"
     file.write_text('raise ImportError("the container moved")')
     assert snapshot(root, tmp_path) == {"probe_error": "the container moved"}
 
