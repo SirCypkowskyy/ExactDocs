@@ -191,41 +191,15 @@ _QUOTES: Final[frozenset[str]] = frozenset({"blockquote", "epigraph"})
 """Blocks written as Markdown quotes."""
 _PARAGRAPHS: Final[frozenset[str]] = frozenset({"para", "simpara", "attribution"})
 """Paragraphs: their running text, cut around the blocks DocBook allows inside a ``para``."""
-_CODE: Final[frozenset[str]] = frozenset(
-    {
-        "classname",
-        "command",
-        "computeroutput",
-        "constant",
-        "envar",
-        "errorcode",
-        "errorname",
-        "exceptionname",
-        "filename",
-        "function",
-        "interfacename",
-        "keycap",
-        "keycombo",
-        "literal",
-        "markup",
-        "methodname",
-        "option",
-        "parameter",
-        "prompt",
-        "property",
-        "returnvalue",
-        "sgmltag",
-        "structfield",
-        "structname",
-        "symbol",
-        "systemitem",
-        "tag",
-        "token",
-        "type",
-        "userinput",
-        "varname",
-    }
-)
+# fmt: off
+_CODE: Final[frozenset[str]] = frozenset({
+    "classname", "command", "computeroutput", "constant", "envar", "errorcode", "errorname",
+    "exceptionname", "filename", "function", "interfacename", "keycap", "keycombo", "literal",
+    "markup", "methodname", "option", "parameter", "prompt", "property", "returnvalue", "sgmltag",
+    "structfield", "structname", "symbol", "systemitem", "tag", "token", "type", "userinput",
+    "varname",
+})
+# fmt: on
 """Inline elements written as code: names a reader types or searches for exactly."""
 _ITALIC: Final[frozenset[str]] = frozenset(
     {
