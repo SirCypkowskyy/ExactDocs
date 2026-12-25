@@ -15,7 +15,9 @@ export const Frame = (props: { children: React.ReactNode; style?: CSSProperties 
 );
 
 /** One letter with its foot at x, y. `up` is how far it is above its line, in parts of its size. */
-export const Glyph = (props: Pick<Letter, "d"> & { x: number; y: number; color?: string; opacity?: number }) => (
+export const Glyph = (
+  props: Pick<Letter, "d"> & { x: number; y: number; color?: string; opacity?: number },
+) => (
   <path
     d={props.d}
     fill={props.color ?? INK}
@@ -45,7 +47,12 @@ export function Rolling(props: {
   return (
     <>
       <clipPath id={id}>
-        <rect x={x - 0.1 * size} y={foot - above} width={wide + 0.2 * size} height={above + below} />
+        <rect
+          x={x - 0.1 * size}
+          y={foot - above}
+          width={wide + 0.2 * size}
+          height={above + below}
+        />
       </clipPath>
       <g clipPath={ups.some((value) => value !== 0) ? `url(#${id})` : undefined}>
         {letters.map(

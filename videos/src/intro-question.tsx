@@ -4,12 +4,12 @@ import { useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
 import { DOT, RING } from "./intro-app.tsx";
 import { Frame, Glyph, Rolling } from "./intro-letters.tsx";
-import { HOVER, LAMP, NEWER, RAIL } from "./intro-look.ts";
+import { HOVER, INK, LAMP, NEWER, RAIL } from "./intro-look.ts";
 import { NumberScene, type Place, seam, settled, VERSIONS } from "./intro-number.tsx";
 import { cameraAt, project } from "./intro-space.ts";
-import { ease, fade, HISTORY, MENU, mix, within } from "./intro-time.ts";
+import { ease, fade, HISTORY, MENU, mix, ROWS_IN, within } from "./intro-time.ts";
 import { blend, inkOf, type Letter, line, SAID, wide } from "./intro-type.ts";
-import { pressed, QUESTION_LINES, QUESTION_PRESSES, type TypedLine, typed } from "./intro-typed.ts";
+import { QUESTION_LINES, QUESTION_PRESSES, type TypedLine, typed } from "./intro-typed.ts";
 import type { Box } from "./recording.ts";
 
 const SIZE = 94;
@@ -46,7 +46,11 @@ function question() {
     }),
     last,
   ];
-  const places: Place[] = [last[1], last[3]].map(({ x }) => ({ left: x, foot: footOf(2), size: SIZE }));
+  const places: Place[] = [last[1], last[3]].map(({ x }) => ({
+    left: x,
+    foot: footOf(2),
+    size: SIZE,
+  }));
   const widths = [parts[1].wide, parts[3].wide];
   return { lines, places, widths, mark: last[4] };
 }
@@ -54,7 +58,10 @@ function question() {
 const typedLines = (): TypedLine[] =>
   question().lines.map((pieces, row) => ({
     y: footOf(row) - 0.33 * SIZE,
-    stops: [pieces[0].x, ...pieces.flatMap(({ x, letters }) => letters.map((l) => x + l.x + l.wide))],
+    stops: [
+      pieces[0].x,
+      ...pieces.flatMap(({ x, letters }) => letters.map((l) => x + l.x + l.wide)),
+    ],
   }));
 export function askedAt(frame: number) {
   const { x, y, tall } = typed(typedLines(), QUESTION_PRESSES, frame);
@@ -94,7 +101,12 @@ export function Colours() {
       height: 1.22 * SIZE,
     };
     const half = { x: 0, y: i ? edge : 0, width: 1920, height: i ? 1080 - edge : edge };
-    const station = { x: RAIL_X - STATION, y: STATIONS[i].y - STATION, width: 2 * STATION, height: 2 * STATION };
+    const station = {
+      x: RAIL_X - STATION,
+      y: STATIONS[i].y - STATION,
+      width: 2 * STATION,
+      height: 2 * STATION,
+    };
     const row = on(MARKED.x, MARKED.y);
     const home = i
       ? { ...on(RING.x - 5.5, RING.y - 5.5), width: 11 * row.size, height: 11 * row.size }
@@ -123,7 +135,12 @@ export function Colours() {
         />
       )}
       {shapes.map((shape, i) => (
-        <rect key={VERSIONS[i]} {...shape} fill={i ? NEWER : LAMP} opacity={i ? 1 - fade(frame, MENU + 26, 12) : 1} />
+        <rect
+          key={VERSIONS[i]}
+          {...shape}
+          fill={i ? NEWER : LAMP}
+          opacity={i ? 1 - fade(frame, MENU + 34, 10) : 1}
+        />
       ))}
       {/* The app marks the row under the pointer with a lighter gold. */}
       <rect {...shapes[0]} fill={HOVER} opacity={ease(frame, MENU + 8, 34)} />
@@ -136,7 +153,7 @@ export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
   const frame = useCurrentFrame();
   const { lines, places } = question();
   if (frame < HISTORY) {
-    const times = pressed(QUESTION_PRESSES);
+    const { reached } = typed(typedLines(), QUESTION_PRESSES, frame);
     return (
       <>
         <NumberScene to={places} />
@@ -145,8 +162,9 @@ export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
             pieces.map(({ from, x, letters }, k) =>
               row === 2 && k % 2 === 1
                 ? null
-                : letters.map(({ letter, d, x: at }, i) => {
-                    const open = within((frame - times[row][from + i] - 6) / 9);
+                : letters.map(({ letter, d, x: at, wide }, i) => {
+                    // It opens as the light passes it, so the light is always at its right edge.
+                    const open = within((reached[row] - x - at) / wide);
                     if (letter === " " || open <= 0) return null;
                     const look = blend(TYPED, SAID, 1 - (1 - open) ** 3);
                     const own = open < 1 ? line(letter, SIZE, () => look).letters[0].d : d;
@@ -158,6 +176,7 @@ export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
       </>
     );
   }
+  if (frame >= ROWS_IN) return null;
   const camera = cameraAt(frame);
   const back = ease(frame, MENU, 40);
   return (
@@ -186,23 +205,23 @@ export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
           mix(mix(places[i].left, RAIL_X + 130, go), x, back),
           mix(mix(SIZE, 190, go), small, back),
         ];
-        const foot = mix(
-          mix(footOf(2), STATIONS[i].y + 0.34 * 190, go),
-          y + 14.6 * size,
-          back,
-        );
+        const foot = mix(mix(footOf(2), STATIONS[i].y + 0.34 * 190, go), y + 14.3 * size, back);
         // The commit comes out from behind the number, and goes where the menu has it.
         const comes = ease(frame, HISTORY + 22 + 4 * i, 34);
-        const hash = project(camera, { x: 298, y: rows[i ? "newer" : "older"].y + 14.5, z: DOT.z });
+        const hash = project(camera, {
+          x: 298.8,
+          y: rows[i ? "newer" : "older"].y + 14.2,
+          z: DOT.z,
+        });
         const end = RAIL_X + 130 + wide(text, 190, SAID) + 70;
         const code = { fontFamily: MONO, textRendering: "geometricPrecision" } as const;
         return (
-          <g key={text} opacity={1 - fade(frame, MENU + 52, 4)}>
+          <g key={text}>
             {back < 0.5 ? (
               <Rolling text={text} x={left} foot={foot} size={own} look={SAID} up={() => 0} />
             ) : (
               // At its fastest it changes to the letters the app has.
-              <text x={left} y={foot} {...code} fontSize={own * 1.02} fontWeight={500}>
+              <text x={left} y={foot} {...code} fontSize={own * 1.012} fontWeight={500} fill={INK}>
                 {text}
               </text>
             )}
@@ -211,7 +230,7 @@ export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
               y={mix(STATIONS[i].y + 34, hash.y, back)}
               opacity={within(3 * comes - 1.2)}
               {...code}
-              fontSize={mix(96, 13 * hash.size, back)}
+              fontSize={mix(96, 12 * hash.size, back)}
               fill="#5c5d63"
             >
               {STATIONS[i].commit}

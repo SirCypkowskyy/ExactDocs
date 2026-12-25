@@ -25,7 +25,7 @@ export const high = () => font.high / font.em;
 /** How far `value` is between two of `stops`: the first of them, and the part of the way. */
 function between(stops: number[], value: number): [number, number] {
   const last = stops.length - 2;
-  const found = stops.findIndex((stop, i) => i <= last && value < stops[i + 1]);
+  const found = stops.findIndex((_, i) => i <= last && value < stops[i + 1]);
   const i = found < 0 ? last : found;
   const part = (value - stops[i]) / (stops[i + 1] - stops[i]);
   return [i, Math.min(1, Math.max(0, part))];

@@ -10,7 +10,7 @@ import {
   MOMENTS,
   type Name,
   pressesOf,
-  SETS,
+  SET,
   TAPS,
 } from "./src/intro-sounds.ts";
 import { END } from "./src/intro-time.ts";
@@ -97,7 +97,7 @@ if (import.meta.main) {
   const only = bed(music);
   const master = mastering(only);
   const films: [name: string, choice: Partial<Choice>][] = [
-    ["intro", SETS.a],
+    ["intro", SET],
     ["intro-music-only", {}],
   ];
   for (const [name, choice] of films) {

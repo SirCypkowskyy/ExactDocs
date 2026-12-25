@@ -3,7 +3,19 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { useScreens } from "./assets.ts";
-import { type Agent, clockOf, PARTS, PLAN, plateOf, rowAt, type View, viewOf, windowTurn } from "./intro-camera.ts";
+import {
+  type Agent,
+  clockOf,
+  PARTS,
+  PLAN,
+  plateOf,
+  rowAt,
+  type View,
+  viewOf,
+  windowTurn,
+} from "./intro-camera.ts";
+import { TALL } from "./intro-cells.ts";
+import { LANDED, stopAt } from "./intro-end.tsx";
 import { Frame, Rolling } from "./intro-letters.tsx";
 import { INK } from "./intro-look.ts";
 import { Edge } from "./intro-parts.tsx";
@@ -13,16 +25,28 @@ import { BACK, CLOSE, CODEX_BACK, DARK, ease, FLIP, mix, within } from "./intro-
 import { blend, HUGE, type Look, wide } from "./intro-type.ts";
 import type { Box } from "./recording.ts";
 import type { Screens } from "./screens.ts";
-import { TALL } from "./intro-cells.ts";
 
 const DEEP = 26;
-/** The cursor of Codex when it has answered: the window closes around it. */
+/** The cursor of Codex when it has answered: the window closes around it, and goes on to be the full
+ * stop of the last line. */
 const CURSOR = [2, 24];
 export function cursorAt(frame: number): Box {
   const { x, y, cell } = viewOf("codex", frame);
-  return { x: x + CURSOR[0] * cell, y: y + CURSOR[1] * cell * TALL, width: cell, height: cell * TALL };
+  return {
+    x: x + CURSOR[0] * cell,
+    y: y + CURSOR[1] * cell * TALL,
+    width: cell,
+    height: cell * TALL,
+  };
 }
-export const closing = (frame: number) => ease(frame, CLOSE, 34);
+const closing = (frame: number) => ease(frame, CLOSE, 34);
+const landing = (frame: number) => ease(frame, CLOSE + 16, 40);
+const between = (from: Box, to: Box, go: number): Box => ({
+  x: mix(from.x, to.x, go),
+  y: mix(from.y, to.y, go),
+  width: mix(from.width, to.width, go),
+  height: mix(from.height, to.height, go),
+});
 
 interface Side {
   screens: Screens;
@@ -73,30 +97,27 @@ export function Agents({ block }: { block: Box }) {
   const frame = useCurrentFrame();
   const claude = useScreens("claude");
   const codex = useScreens("codex");
-  if (!claude || !codex || frame < DARK || frame > CLOSE + 40) return null;
+  if (!claude || !codex || frame < DARK || frame >= LANDED) return null;
   const { row, column, until } = claude.out ?? {};
   if (row !== PLAN.row || column !== PLAN.column || until !== PLAN.until)
-    throw new Error("The start screen of Claude Code has changed: look at what the film shows of it");
+    throw new Error(
+      "The start screen of Claude Code has changed: look at what the film shows of it",
+    );
   const turn = windowTurn(frame);
   const agent = turn < 90 ? "claude" : "codex";
   const [from, to] = [plateOf("claude", frame), plateOf("codex", frame)];
   const over = turn / 180;
-  const part = (name: keyof Box) => mix(from[name], to[name], over);
-  const plate = { x: part("x"), y: part("y"), width: part("width"), height: part("height") };
-  const cursor = cursorAt(frame);
+  const plate = between(from, to, over);
   const go = closing(frame);
-  const box: Box =
-    go > 0
-      ? {
-          x: mix(plate.x, cursor.x, go),
-          y: mix(plate.y, cursor.y, go),
-          width: mix(plate.width, cursor.width, go),
-          height: mix(plate.height, cursor.height, go),
-        }
-      : plate;
+  const land = landing(frame);
+  const box = go > 0 ? between(plate, between(cursorAt(frame), stopAt(frame), land), go) : plate;
   const middle = box.x + box.width / 2;
   if (frame < DARK + 70) {
-    return <Emerging block={block}>{<Glass agent="claude" screens={claude} box={plate} />}</Emerging>;
+    return (
+      <Emerging block={block}>
+        <Glass agent="claude" screens={claude} box={plate} />
+      </Emerging>
+    );
   }
   const cos = Math.abs(Math.cos((turn * Math.PI) / 180));
   const shade = (
@@ -119,7 +140,14 @@ export function Agents({ block }: { block: Box }) {
     return (
       <AbsoluteFill>
         {shade}
-        <Glass agent={agent} screens={agent === "claude" ? claude : codex} box={box} />
+        {land < 0.5 && (
+          <Glass agent={agent} screens={agent === "claude" ? claude : codex} box={box} />
+        )}
+        {land > 0 && (
+          <Frame>
+            <rect {...box} rx={mix(roundOf(box), 0, land)} fill={INK} opacity={within(5 * land)} />
+          </Frame>
+        )}
       </AbsoluteFill>
     );
   }
@@ -188,7 +216,12 @@ function Emerging({ block, children }: { block: Box; children: ReactNode }) {
         clipPath: `inset(${top}px ${1920 - right}px ${1080 - bottom}px ${left}px round ${mix(17.6, 60, grown)}px)`,
       }}
     >
-      {children}
+      {/* Its first line is in the corner of the config, and goes to the corner of the frame. */}
+      <AbsoluteFill
+        style={{ transform: `translate(${block.x * (1 - grown)}px, ${block.y * (1 - grown)}px)` }}
+      >
+        {children}
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 }

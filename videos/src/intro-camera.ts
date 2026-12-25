@@ -2,17 +2,7 @@
 // recordings is on them. Waits are cut and typing runs faster; what is on screen is never changed.
 import { interpolate } from "remotion";
 import { TALL } from "./intro-cells.ts";
-import {
-  BACK,
-  CLOSE,
-  CODEX_BACK,
-  DARK,
-  ease,
-  FLIP,
-  mix,
-  path,
-  type Step,
-} from "./intro-time.ts";
+import { BACK, CLOSE, CODEX_BACK, DARK, ease, FLIP, mix, path, type Step } from "./intro-time.ts";
 import type { Box } from "./recording.ts";
 import type { Out } from "./screens.ts";
 
@@ -95,7 +85,12 @@ export function viewOf(agent: Agent, frame: number): View {
     // only then further away: the row with the plan is above the frame by then (intro.test.ts).
     const cell = along(84, [START + 66, 37, 56], [START + 124, 22.4, 40], [START + 160, 34, 50]);
     const row = along(-0.35, [START + 44, 4.9, 44], [START + 160, 5.3, 50]);
-    const column = along(-1, [START + 66, -1.6, 50], [START + 86, 32.5, 70], [START + 122, -0.9, 42]);
+    const column = along(
+      -1,
+      [START + 66, -1.6, 50],
+      [START + 86, 32.5, 70],
+      [START + 122, -0.9, 42],
+    );
     const near = { cell, x: -column * cell, y: -row * cell * TALL };
     const back = ease(frame, BACK, 64);
     const stand = STANDS.claude;
@@ -168,7 +163,15 @@ export const rowAt = (agent: Agent, frame: number, row: number) => {
 export const seamBehind = (frame: number) => {
   const at = (agent: Agent) => {
     const [[, end], [begin]] = PARTS[agent];
-    return rowAt(agent, Math.max(frame, agent === "claude" ? BACK + 60 : CODEX_BACK + 60), (end + begin) / 2);
+    return rowAt(
+      agent,
+      Math.max(frame, agent === "claude" ? BACK + 60 : CODEX_BACK + 60),
+      (end + begin) / 2,
+    );
   };
-  return mix(mix(at("claude"), at("codex"), ease(frame, FLIP + 20, 70)), 540, ease(frame, CLOSE, 44));
+  return mix(
+    mix(at("claude"), at("codex"), ease(frame, FLIP + 20, 70)),
+    540,
+    ease(frame, CLOSE, 44),
+  );
 };

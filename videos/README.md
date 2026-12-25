@@ -106,6 +106,32 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
   header. Claude Code keeps
   a project entry in `~/.claude.json` and a transcript for each session's folder.
 
+## The promotional film
+
+`intro-film` in Studio is a film of 47 seconds without a voice (#1180). Its files are
+`src/intro-*.ts*`, and `src/intro-time.ts` says when each thing happens.
+
+```bash
+uv run python e2e/videos.py intro --grep "intro 1"          # the app: rebuild the web UI first
+uv run videos/intro-type.py                                 # the outlines of the letters
+cd videos && pnpm render intro-film <picture.mp4> --muted
+node intro-mix.ts <picture.mp4> <music> <sounds> <folder>   # with sounds, and with music only
+```
+
+- Claude Code and Codex are real sessions. `../e2e/agents.ts` keeps every byte a program wrote and
+  when, and `../e2e/replay.ts` gives the bytes to xterm.js again and saves the cells of each picture.
+  The film draws these cells. It leaves out waits and runs typing faster, and it changes nothing on
+  the screen.
+- A session costs some of the limits of the account that records it. Record one with
+  `AGENT_FOLDER=<folder> RECORD_AGENT=claude` (or `codex`) and `--grep "session of claude"`, then make
+  the pictures of both with `--grep "pictures of both"`.
+- Claude Code's first screen names the plan of the account. That part is cut off the exported cells,
+  and it is always outside of the frame. `intro.test.ts` checks this for every frame. The files in
+  `AGENT_FOLDER` do have it, so don't share them.
+- The letters are curves. A browser puts text on whole or quarter pixels, so it trembles when it
+  moves slowly.
+- `src/intro-sounds.ts` has the time and the level of every sound.
+
 ## Voice
 
 The voice is AI-generated with ElevenLabs. `just videos` needs its files, so make them once, and
@@ -153,6 +179,13 @@ A video without an ID isn't shown anywhere.
   videos. They may be used only as [ElevenLabs' terms](https://elevenlabs.io/terms-of-use) allow.
   To get files under your own licence, change the voice in `scenes.json` and generate them with your
   own account.
+- The letters of the promotional film are [Anybody](https://github.com/Etcetera-Type-Co/Anybody),
+  copyright 2020 The Anybody Project Authors, under the
+  [SIL Open Font License 1.1](https://openfontlicense.org). It comes from the package
+  `@fontsource-variable/anybody`.
+- The promotional film's music is "[Night Owl](https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/)"
+  by Broke For Free, shortened, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Give
+  this credit wherever the film is published.
 - Remotion is free for individuals and for companies of up to three people. Larger companies need a
   [paid licence](https://www.remotion.dev/docs/license/pricing) to render the videos.
 - Nothing here ends up in the wheel or the Docker image.

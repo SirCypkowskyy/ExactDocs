@@ -5,14 +5,15 @@ import { useId } from "react";
 import { DRAWS, HOVER, INK } from "./intro-look.ts";
 import { PAPER, RASTER } from "./intro-parts.tsx";
 import { PAGE } from "./intro-space.ts";
-import { ease } from "./intro-time.ts";
+import { ease, ROWS_IN } from "./intro-time.ts";
 
 type Rect = readonly [x: number, y: number, width: number, height: number];
 export interface Plan {
   /** The part of the page it is of. */
   area: Rect;
-  /** The area has an edge, which is there from the start, and so are these pieces of it. */
-  there?: Rect[];
+  /** The area has an edge, which is there from the start. These pieces of it come to it in the film,
+   * so they are not drawn: from that frame on they are the picture's. The marks open before that. */
+  there?: { from: number; pieces: Rect[]; marks: (readonly [x: number, y: number])[] };
   /** What is in here is drawn so many frames later, when nothing is in front of it. */
   late?: { area: Rect; by: number };
   /** Boxes with an edge, and the radius of their corners. */
@@ -121,11 +122,19 @@ export const PAGE_PLAN: Plan = {
 
 export const MENU_PLAN: Plan = {
   area: [12, 110, 352, 127],
-  /** The two numbers come from the question. */
-  there: [
-    [48, 123, 50, 20],
-    [48, 159, 50, 20],
-  ],
+  there: {
+    from: ROWS_IN,
+    pieces: [
+      [48, 123, 50, 20],
+      [48, 159, 50, 20],
+      [296, 123, 55, 20],
+      [296, 159, 55, 20],
+    ],
+    marks: [
+      [33, 133],
+      [33, 169],
+    ],
+  },
   frames: [],
   lines: [
     [33, 141, 33, 163],
@@ -134,10 +143,6 @@ export const MENU_PLAN: Plan = {
   fills: [],
   rows: [
     [102, 123, 42, 20],
-    [296, 123, 55, 20],
-    [22, 123, 22, 20],
-    [22, 159, 22, 20],
-    [296, 159, 55, 20],
     [27, 204, 168, 22],
   ],
 };
@@ -221,7 +226,16 @@ export function useDrawing(
             height={height * RASTER}
           >
             <g transform={`scale(${RASTER}) translate(${-left} ${-top})`} fill="#fff">
-              {plan.there?.map((row) => grown(row, 1, `${row}`))}
+              {film >= (plan.there?.from ?? 0) &&
+                plan.there?.pieces.map((row) => grown(row, 1, `${row}`))}
+              {plan.there?.marks.map(([x, y]) => (
+                <circle
+                  key={y}
+                  cx={x}
+                  cy={y}
+                  r={11 * ease(film, (plan.there?.from ?? 0) - 18, 24)}
+                />
+              ))}
               {plan.there && (
                 <rect
                   {...{ x: left, y: top, width, height, rx: 8 }}

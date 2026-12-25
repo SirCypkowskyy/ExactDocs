@@ -140,14 +140,15 @@ export function Edge(props: {
   const { box, deep, radius, color, side } = props;
   return (
     <>
-      {Array.from({ length: Math.floor(deep / LAYER) - 1 }, (_, i) => (
+      {/* As deep as the sides: Chrome leaves a part of a side out when it is higher than the frame. */}
+      {Array.from({ length: Math.ceil(deep / LAYER) + 1 }, (_, i) => (
         <div
           key={i}
           style={{
             ...place(box),
             borderRadius: radius,
             background: color,
-            transform: `translateZ(${-LAYER * (i + 1)}px)`,
+            transform: `translateZ(${-Math.min(LAYER * i + 0.5, deep - 0.5)}px)`,
           }}
         />
       ))}

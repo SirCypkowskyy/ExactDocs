@@ -5,10 +5,21 @@ import { interpolateColors, useCurrentFrame } from "remotion";
 import { useLifts } from "./assets.ts";
 import { MENU_PLAN, PAGE_PLAN, useDrawing } from "./intro-drawing.tsx";
 import { HOVER } from "./intro-look.ts";
-import { Cut, Edge, Hairline, PAPER, Part, Picture, RASTER, Roll, Shadow, Stand } from "./intro-parts.tsx";
-import { Title } from "./intro-title.tsx";
+import {
+  Cut,
+  Edge,
+  Hairline,
+  PAPER,
+  Part,
+  Picture,
+  RASTER,
+  Roll,
+  Shadow,
+  Stand,
+} from "./intro-parts.tsx";
 import { FRONT, PAGE, type Point, seenAt } from "./intro-space.ts";
 import { ANSWER, CONFIG, DARK, DROP, ease, fade, MENU, mix, OUT } from "./intro-time.ts";
+import { Title } from "./intro-title.tsx";
 import type { Box } from "./recording.ts";
 
 /** The menu is this high above the page. */
@@ -26,7 +37,7 @@ const CODE_LETTERS: Box[] = [
 const CONTROL_LETTERS: Box[] = [{ x: 97.2, y: 77, width: 8, height: 18 }];
 
 /** The menu comes around its two numbers, which are there first. */
-export const alone = (frame: number) => fade(frame, MENU + 24, 20);
+export const alone = (frame: number) => fade(frame, MENU + 22, 18);
 /** The row under the pointer. */
 const MARKED: Box = { x: 17.2, y: 151, width: 341.6, height: 36 };
 
@@ -60,7 +71,7 @@ export function controlAt(frame: number): Point {
   return { x: x + 19, y: y + 18, z };
 }
 const CODE_HOME: Point = { x: 417, y: 390.234375, z: 0 };
-const codeAt = (frame: number) => 
+const codeAt = (frame: number) =>
   between(between(CODE_HOME, CODE_FRONT, outAt(frame)), CONFIG_FRONT, configured(frame));
 /** The block on the page, in its own size and place. */
 export function blockAt(frame: number, code: Box, config: Box) {
@@ -150,14 +161,14 @@ export function App() {
         >
           <div style={{ position: "absolute", inset: 0, background: PAPER }} />
           {swap < 0.998 && (
-            <Shifted by={-swap * block.height} height={code.height}>
+            <Shifted by={-swap * block.height} box={code}>
               <Picture file={turn < 0.5 ? "v1.3.0" : "v1.4.0"} box={code} />
               <Hairline />
               <Roll letters={CODE_LETTERS} box={code} go={turn} />
             </Shifted>
           )}
           {swap > 0.002 && (
-            <Shifted by={(1 - swap) * block.height} height={config.height}>
+            <Shifted by={(1 - swap) * block.height} box={config}>
               <Picture file="config" box={config} />
             </Shifted>
           )}
@@ -194,16 +205,17 @@ export function App() {
   );
 }
 
-/** The old content of the block goes up and out of it, and the new one comes after it. */
-const Shifted = (props: { by: number; height: number; children: ReactNode }) => (
+/** The old content of the block goes up and out of it, and the new one comes after it. Only what is
+ * inside of its own round box is taken from the page. */
+const Shifted = (props: { by: number; box: Box; children: ReactNode }) => (
   <div
     style={{
       position: "absolute",
       left: 0,
       top: 0,
-      width: "100%",
-      height: props.height * RASTER,
-      overflow: "hidden",
+      width: props.box.width * RASTER,
+      height: props.box.height * RASTER,
+      clipPath: `inset(${RASTER}px round ${8 * RASTER}px)`,
       translate: `0 ${props.by * RASTER}px`,
     }}
   >

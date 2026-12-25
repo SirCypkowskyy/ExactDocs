@@ -37,7 +37,12 @@ export function Ground({ marked }: { marked: Box }) {
         {opens > 0 && <AbsoluteFill style={{ background: BRIGHT }} />}
         <Frame>
           <rect width={1920} height={Math.max(0, seam - opens)} fill={LAMP} />
-          <rect y={seam + opens} width={1920} height={Math.max(0, 1080 - seam - opens)} fill={NEWER} />
+          <rect
+            y={seam + opens}
+            width={1920}
+            height={Math.max(0, 1080 - seam - opens)}
+            fill={NEWER}
+          />
         </Frame>
       </>
     );

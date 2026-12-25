@@ -28,30 +28,20 @@ export const QUESTION_LINES = [
   "sandbox with Docker",
   "in v1.3.0, and in v1.4.0?",
 ];
-/** It is typed as fast as it is read. */
+/** It is typed faster than it is read, so it stands for most of a second. */
 export const QUESTION_PRESSES = withBreaths(
   typing(
     QUESTION_LINES.map((text) => ({ text })),
     QUESTION + 20,
-    80,
+    62,
     3,
   ),
 );
 /** The light has typed it all here. */
-export const ASKED = QUESTION + 134;
+export const ASKED = QUESTION + 116;
 
 export const COMMAND_LINE = "uvx exactdocs serve";
 export const COMMAND_PRESSES = typing([{ text: COMMAND_LINE }], COMMAND, 58, 1);
-
-/** The frame in which each letter of each line is typed. */
-export function pressed(presses: Press[]): number[][] {
-  const lines: number[][] = [[]];
-  for (const { at, letters, enter } of presses) {
-    if (enter) lines.push([]);
-    else lines[lines.length - 1].push(...Array<number>(letters).fill(at));
-  }
-  return lines;
-}
 
 /** What of each of `lines` is there, as a place on it, and where the cursor is. `tall` is 1 for the
  * bar and 0 for the dot. */
@@ -79,10 +69,4 @@ export function typed(lines: TypedLine[], presses: Press[], frame: number) {
     tall -= ease(frame, at - 6, 12) - ease(frame, at + 6, 12);
   }
   return { reached, x, y, tall };
-}
-
-/** The part of a line that is typed, as a mask: its edge is behind the cursor. */
-export function typedMask(to: number, from: number): string {
-  const behind = Math.min(10, to - from);
-  return `linear-gradient(90deg, #000 ${to + behind - 9}px, transparent ${to + behind}px)`;
 }

@@ -17,7 +17,14 @@ export const setMono = (outlines: typeof mono) => {
   mono = outlines;
 };
 /** A letter as curves: a canvas puts text on quarters of a pixel, so it would tremble under the camera. */
-function write(to: CanvasRenderingContext2D, letter: string, bold: boolean, x: number, foot: number, cell: number) {
+function write(
+  to: CanvasRenderingContext2D,
+  letter: string,
+  bold: boolean,
+  x: number,
+  foot: number,
+  cell: number,
+) {
   const outline = mono.letters[letter]?.[Number(bold)];
   if (outline === undefined) {
     // A sign that is not in the font.
@@ -39,7 +46,18 @@ function write(to: CanvasRenderingContext2D, letter: string, bold: boolean, x: n
 type Rect = readonly [x: number, y: number, width: number, height: number];
 /** The letters that are pieces of a cell, in parts of it. A terminal draws them itself, so that they
  * meet. */
-const quarters: Record<string, number> = { "▘": 1, "▝": 2, "▖": 4, "▗": 8, "▛": 7, "▜": 11, "▙": 13, "▟": 14, "▚": 9, "▞": 6 };
+const quarters: Record<string, number> = {
+  "▘": 1,
+  "▝": 2,
+  "▖": 4,
+  "▗": 8,
+  "▛": 7,
+  "▜": 11,
+  "▙": 13,
+  "▟": 14,
+  "▚": 9,
+  "▞": 6,
+};
 function blocks(letter: string): Rect[] | undefined {
   const code = letter.charCodeAt(0);
   if (letter === "▀") return [[0, 0, 1, 0.5]];
@@ -130,6 +148,11 @@ export function Screen(props: {
     }
   });
   return (
-    <canvas ref={canvas} width={width} height={height} style={{ position: "absolute", left, top, width, height }} />
+    <canvas
+      ref={canvas}
+      width={width}
+      height={height}
+      style={{ position: "absolute", left, top, width, height }}
+    />
   );
 }

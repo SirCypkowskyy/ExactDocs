@@ -1,13 +1,15 @@
-// What the promotional film says at its end: one line, a half of it on each colour, and the command that starts ExactDocs, whose
-// name goes to its place beside the mole.
+// What the promotional film says at its end: one line, a half of it on each colour, and the command
+// that starts ExactDocs, whose name goes to its place beside the mole.
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
 import { Frame, Glyph, Rolling } from "./intro-letters.tsx";
-import { DRAWN, RAIL, type } from "./intro-look.ts";
-import { COMMAND, ease, HOME, mix, SAYS, within } from "./intro-time.ts";
-import { blend, fitting, HUGE, line, NARROW } from "./intro-type.ts";
+import { DRAWN, INK, RAIL, type } from "./intro-look.ts";
+import { CLOSE, COMMAND, ease, HOME, mix, SAYS, within } from "./intro-time.ts";
+import { blend, fitting, HUGE, inkOf, line, NARROW } from "./intro-type.ts";
 import { COMMAND_LINE, COMMAND_PRESSES, typed } from "./intro-typed.ts";
 import { DrawnMole, LogoLetter, letterPlaces, NAME_SIZE } from "./intro-word.tsx";
+import type { Box } from "./recording.ts";
+import { PROGRAM } from "./syntax.ts";
 
 const [YOURS, WORDS] = ["Your version.", "Word for word."];
 /** Each word of the second sentence comes on a beat. */
@@ -15,11 +17,25 @@ const BEATS = [0, 5, 9].map((first, i) => ({ first, at: SAYS + 44 + 28 * i }));
 const beatOf = (i: number) => BEATS.findLast(({ first }) => i >= first)?.at ?? 0;
 const UNDER = SAYS + 124;
 
+const SIZED = () => fitting(WORDS, 1500, HUGE);
+const MARGIN = 210;
+const STOP = YOURS.length - 1;
+const yours = (frame: number) => blend(NARROW, HUGE, ease(frame, SAYS, 40));
+const FIRST = () => 270 + 0.38 * SIZED();
+/** The full stop of the first sentence. The window of the last answer becomes it. */
+export function stopAt(frame: number): Box {
+  const size = SIZED();
+  const last = line(YOURS, size, () => yours(frame)).letters[STOP];
+  return inkOf(last, MARGIN + last.x, FIRST());
+}
+/** From here on it is a letter. */
+export const LANDED = CLOSE + 56;
+
 /** One sentence on each of the two colours. The line between the commits is under the last one. */
 export function Closing() {
   const frame = useCurrentFrame();
-  const size = fitting(WORDS, 1500, HUGE);
-  const left = 210;
+  const size = SIZED();
+  const left = MARGIN;
   const away = (i: number) => ease(frame, COMMAND - 34 + 0.6 * i, 24);
   const drawn = ease(frame, UNDER, 40) - ease(frame, COMMAND - 34, 26);
   const foot = 810 + 0.3 * size;
@@ -33,9 +49,10 @@ export function Closing() {
       <Rolling
         text={YOURS}
         x={left}
-        foot={270 + 0.38 * size}
+        foot={FIRST()}
         size={size}
-        look={blend(NARROW, HUGE, ease(frame, SAYS, 40))}
+        look={yours(frame)}
+        skip={frame < LANDED ? STOP : undefined}
         up={(i) => ease(frame, SAYS + 1.2 * i, 30) - 1 + away(i)}
       />
       <clipPath id="closing">
@@ -45,9 +62,7 @@ export function Closing() {
         {letters.map(({ letter, d, x }, i) => {
           const comes = ease(frame, beatOf(i), 26);
           if (letter === " " || comes < 0.002) return null;
-          return (
-            <Glyph key={i} d={d} x={left + x} y={foot + 1.1 * size * (1 - comes - away(i))} />
-          );
+          return <Glyph key={i} d={d} x={left + x} y={foot + 1.1 * size * (1 - comes - away(i))} />;
         })}
       </g>
       {drawn > 0.002 && (
@@ -107,7 +122,9 @@ export function Command() {
       letter,
       // The cursor has passed it.
       there: within(((x - at) / LETTER - 0.6) / 0.4) * (1 - gone),
-      other: within((go - 0.3) / 0.12),
+      // The app's colour for a program, until it is a letter of the name.
+      color: `color-mix(in oklab, ${INK} ${100 * within(go / 0.3)}%, ${PROGRAM})`,
+      other: within((go - 0.3) / 0.06),
       size: mix(SIZE, NAME_SIZE, go),
       x: across[i - NAME] ?? at + LETTER / 2,
       y: mix(FOOT, place?.y ?? 0, go),
@@ -115,11 +132,12 @@ export function Command() {
   });
   return (
     <AbsoluteFill>
-      {letters.map(({ letter, there, other, size, x, y }, i) => (
+      {letters.map(({ letter, there, color, other, size, x, y }, i) => (
         <div
           key={`${i} ${letter}`}
           style={{
             ...type(SIZE, MONO),
+            color,
             left: 0,
             top: 0,
             translate: `${x - 0.3 * size}px ${y - 0.86 * size}px`,

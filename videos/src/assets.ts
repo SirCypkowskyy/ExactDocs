@@ -13,9 +13,13 @@ export const MONO = "'JetBrains Mono Variable', monospace";
 
 const fonts = delayRender("Loading the fonts");
 Promise.all(
-  [`600 96px ${WORDS}`, `400 36px ${WORDS}`, `400 38px ${MONO}`, `600 38px ${MONO}`, `700 38px ${MONO}`].map((font) =>
-    document.fonts.load(font),
-  ),
+  [
+    `600 96px ${WORDS}`,
+    `400 36px ${WORDS}`,
+    `400 38px ${MONO}`,
+    `600 38px ${MONO}`,
+    `700 38px ${MONO}`,
+  ].map((font) => document.fonts.load(font)),
 ).then(() => continueRender(fonts), cancelRender);
 
 function useRecorded<T>(file: string): T | undefined {

@@ -31,13 +31,3 @@ export const type = (size: number, family = WORDS) =>
     scale: String(1 / DRAWN),
     willChange: "transform",
   }) as const;
-
-let context: CanvasRenderingContext2D | null = null;
-/** How wide `text` is in the type of the film. */
-export function wide(text: string, size: number): number {
-  context ??= document.createElement("canvas").getContext("2d");
-  if (!context) return 0;
-  context.font = `600 ${size}px ${WORDS}`;
-  context.letterSpacing = `${-0.03 * size}px`;
-  return context.measureText(text).width;
-}

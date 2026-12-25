@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MOMENTS } from "./src/intro-sounds.ts";
 import { showsPlan, viewOf, windowTurn } from "./src/intro-camera.ts";
+import { MOMENTS } from "./src/intro-sounds.ts";
 import { cameraAt } from "./src/intro-space.ts";
 import { DARK, DROP, END, PICK } from "./src/intro-time.ts";
 

@@ -1,8 +1,8 @@
 // The light of the mole's lamp in the promotional film: one thing goes through all of it, from his
 // head to the words, the versions, the command and the terminal, and back.
 import { AbsoluteFill, interpolateColors, useCurrentFrame } from "remotion";
-import { controlAt, DOT, digitsAt } from "./intro-app.tsx";
 import { cursorAt } from "./intro-agents.tsx";
+import { controlAt, DOT, digitsAt } from "./intro-app.tsx";
 import { viewOf } from "./intro-camera.ts";
 import { TALL } from "./intro-cells.ts";
 import { commandAt, TAKES } from "./intro-end.tsx";
@@ -18,7 +18,6 @@ import {
   DARK,
   DROP,
   ease,
-  FLOOD,
   fade,
   HISTORY,
   HOME,
@@ -41,6 +40,8 @@ interface Way {
   y: number;
   width: number;
   height: number;
+  /** How far below the straight way it goes, in the middle of it. */
+  bow?: number;
 }
 /** Where the light is, and how large. */
 export function lightAt(frame: number) {
@@ -58,16 +59,21 @@ export function lightAt(frame: number) {
   const ways: Way[] = [
     { at: 0, length: 1, ...headlamp(MOLE), ...round(44) },
     { at: WORDS_IN - 22, length: 30, ...openingAt(frame) },
-    { at: NUMBER - 4, length: 34, ...pointAt() },
+    { at: NUMBER - 4, length: 28, ...pointAt() },
     { at: QUESTION - 10, length: 26, ...askedAt(frame) },
     { at: ASKED + 2, length: 24, ...markAt(), ...round(20) },
-    { at: HISTORY + 2, length: 44, x: 420, y: 742, ...round(44) },
+    // Below the number that comes the other way.
+    { at: HISTORY + 2, length: 44, x: 420, y: 742, ...round(44), bow: 200 },
     { at: MENU, length: 40, ...on(DOT, 11) },
     { at: DROP + 30, length: 44, ...on(controlAt(frame), 13) },
     { at: OUT + 34, length: 54, ...on(digitsAt(frame), 34) },
     { at: CONFIG - 4, length: 50, ...on({ ...digitsAt(frame), x: 712 }, 4) },
     { at: DARK - 4, length: 34, ...prompt },
-    { at: CLOSE - 1, length: 1, ...{ ...cursor, x: cursor.x + cursor.width / 2, y: cursor.y + cursor.height / 2 } },
+    {
+      at: CLOSE - 1,
+      length: 1,
+      ...{ ...cursor, x: cursor.x + cursor.width / 2, y: cursor.y + cursor.height / 2 },
+    },
     { at: CLOSE + 26, length: 34, ...seam, ...round(10) },
     { at: COMMAND - 30, length: 1, ...seam, ...round(10) },
     { at: COMMAND - 20, length: 30, ...commandAt(frame) },
@@ -78,7 +84,8 @@ export function lightAt(frame: number) {
   return ways.reduce((from, to) => {
     const go = ease(frame, to.at, to.length);
     const part = (name: "x" | "y" | "width" | "height") => mix(from[name], to[name], go);
-    return { ...to, x: part("x"), y: part("y"), width: part("width"), height: part("height") };
+    const y = part("y") + (to.bow ?? 0) * Math.sin(Math.PI * go);
+    return { ...to, x: part("x"), y, width: part("width"), height: part("height") };
   });
 }
 
@@ -96,12 +103,11 @@ export function Light() {
   if (!SEEN.some(([from, to]) => frame >= from && frame < to)) return null;
   /** On the colours of the versions it is ink: a full stop, and a point. */
   const ink = frame < SPLIT;
-  const color =
-    ink
-      ? INK
-      : frame > DARK && frame < CLOSE
-        ? interpolateColors(ease(frame, DARK + 4, 24), [0, 1], [LAMP, "#f3f1ec"])
-        : interpolateColors(frame < DARK ? ease(frame, ANSWER, 36) : 0, [0, 1], [LAMP, NEWER]);
+  const color = ink
+    ? INK
+    : frame > DARK && frame < CLOSE
+      ? interpolateColors(ease(frame, DARK + 4, 24), [0, 1], [LAMP, "#f3f1ec"])
+      : interpolateColors(frame < DARK ? ease(frame, ANSWER, 36) : 0, [0, 1], [LAMP, NEWER]);
   /** On the page it lies under the letters. */
   const under = frame >= MENU && frame < DARK;
   const pool = 0.45 * (ease(frame, COMMAND - 10, 60) - ease(frame, HOME + 74, 40));
@@ -142,7 +148,9 @@ export function Light() {
             y={-height / 2}
             width={width}
             height={height}
-            rx={terminal ? mix(width / 2, 0, ease(frame, DARK, 24)) : square * Math.min(width, height)}
+            rx={
+              terminal ? mix(width / 2, 0, ease(frame, DARK, 24)) : square * Math.min(width, height)
+            }
             fill={color}
           />
         </svg>

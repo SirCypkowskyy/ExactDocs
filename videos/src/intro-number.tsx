@@ -17,7 +17,12 @@ const opened = () => {
   const size = fitting(WORDS[0], 1920 - 2 * LEFT, HUGE);
   return { size, lines: WORDS.map((text) => line(text, size, () => HUGE).letters) };
 };
-const middleOf = ({ x, y, width, height }: Box) => ({ x: x + width / 2, y: y + height / 2, width, height });
+const middleOf = ({ x, y, width, height }: Box) => ({
+  x: x + width / 2,
+  y: y + height / 2,
+  width,
+  height,
+});
 const START = LEFT - 60;
 /** Where the light is on each of the two lines. */
 const writes = (frame: number, row: number) => {
@@ -29,7 +34,9 @@ const writes = (frame: number, row: number) => {
 export function openingAt(frame: number) {
   const { lines } = opened();
   const down = ease(frame, SECOND - 14, 22);
-  const [one, two] = lines.map((letters, i) => middleOf(inkOf(letters[LAST], LEFT + letters[LAST].x, FEET[i])));
+  const [one, two] = lines.map((letters, i) =>
+    middleOf(inkOf(letters[LAST], LEFT + letters[LAST].x, FEET[i])),
+  );
   return {
     ...one,
     x: mix(writes(frame, 0), START, down) + writes(frame, 1) - START,
@@ -80,10 +87,13 @@ function Sentences({ frame }: { frame: number }) {
             // A letter opens when the light has passed it, and rolls up when the light grows. The
             // first full stop is left behind as the light goes to the second line.
             const open =
-              i === LAST ? Number(row === 0 && frame >= SECOND - 14) : within((light - at) / size) ** 0.8;
+              i === LAST
+                ? Number(row === 0 && frame >= SECOND - 14)
+                : within((light - at) / size) ** 0.8;
             if (letter === " " || open <= 0) return null;
             const up = ease(frame, NUMBER - 8 + 0.8 * i + 3 * row, 24);
-            const own = open < 1 ? line(letter, size, () => blend(NARROW, HUGE, open)).letters[0].d : d;
+            const own =
+              open < 1 ? line(letter, size, () => blend(NARROW, HUGE, open)).letters[0].d : d;
             return <Glyph key={i} d={own} x={at} y={foot - 1.1 * up * size} />;
           })}
         </g>
@@ -99,7 +109,7 @@ function Counter({ frame }: { frame: number }) {
   const roll = rolled(frame);
   const letters = sets[0].map(({ x, d }, i) => {
     if (i === POINT) return null;
-    const below = 1.1 * size * (1 - ease(frame, NUMBER + 3 * Math.abs(i - POINT), 32));
+    const below = 1.1 * size * (1 - ease(frame, NUMBER + 6 + 3 * Math.abs(i - POINT), 32));
     const at = left + mix(x, sets[1][i].x, roll);
     return i === DIGIT ? (
       <g key={i}>

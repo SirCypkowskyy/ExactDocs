@@ -20,6 +20,8 @@ export const QUESTION = 346;
 /** The two versions become two stations of a line, and those the rail of the menu. */
 export const HISTORY = 508;
 export const MENU = 574;
+/** The film's own letters are where the menu has them, and from here on they are the menu's. */
+export const ROWS_IN = MENU + 41;
 /** The light is on v1.3.0. */
 export const PICK = DROP - 44;
 /** The control and the command come out of the page. */

@@ -4,18 +4,17 @@ import { Audio } from "@remotion/media";
 import { AbsoluteFill, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { useLifts, useMono, useOutlines } from "./assets.ts";
 import { Agents, Beside } from "./intro-agents.tsx";
-import { setMono } from "./intro-screen.tsx";
 import { App, blockAt } from "./intro-app.tsx";
-import { Closing, Command } from "./intro-end.tsx";
+import { Closing, Command, LANDED } from "./intro-end.tsx";
 import { Flood, Ground } from "./intro-ground.tsx";
 import { Light } from "./intro-light.tsx";
 import { BRIGHT } from "./intro-look.ts";
 import { Ending, Opening } from "./intro-mole.tsx";
-import { NEAR } from "./intro-space.ts";
 import { World } from "./intro-parts.tsx";
 import { Colours, MARKED, Question } from "./intro-question.tsx";
-import { cameraAt, project } from "./intro-space.ts";
+import { setMono } from "./intro-screen.tsx";
 import { loudness } from "./intro-sounds.ts";
+import { cameraAt, NEAR, project } from "./intro-space.ts";
 import {
   BACK,
   CLOSE,
@@ -72,9 +71,6 @@ export function IntroFilm({ music }: { music: string }) {
       <Scene name="The colours of the versions" from={WORDS_IN + 40} to={MENU + 60}>
         <Colours />
       </Scene>
-      <Scene name="Two versions, and the question" from={WORDS_IN - 6} to={MENU + 60}>
-        <Question rows={{ older, newer }} />
-      </Scene>
       <Scene name="The versions beside the window" from={BACK} to={CLOSE + 40}>
         <Beside />
       </Scene>
@@ -83,10 +79,13 @@ export function IntroFilm({ music }: { music: string }) {
           <App />
         </World>
       </Scene>
+      <Scene name="Two versions, and the question" from={WORDS_IN - 6} to={MENU + 60}>
+        <Question rows={{ older, newer }} />
+      </Scene>
       <Scene name="Your version. Word for word." from={SAYS - 4} to={COMMAND + 16}>
         <Closing />
       </Scene>
-      <Scene name="Claude Code and Codex" from={DARK} to={CLOSE + 40}>
+      <Scene name="Claude Code and Codex" from={DARK} to={LANDED}>
         <Sessions code={lifts["v1.3.0"].code} config={lifts.config.config} />
       </Scene>
       <Scene name="The command, and the mole" from={COMMAND - 4} to={LAST + 200}>

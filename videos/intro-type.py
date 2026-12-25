@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fonttools[woff]==4.60.1", "uharfbuzz==0.51.1"]
 # ///
-"""Writes the outlines of the promotional film's letters (#1180): type.json and mono.json in public/.
+"""Writes the outlines of the letters in the promotional film (#1180): public/{type,mono}.json.
 
     uv run videos/intro-type.py [package of a variable font]
 
@@ -19,15 +19,23 @@ from io import BytesIO
 from pathlib import Path
 
 import uharfbuzz as hb  # ty: ignore[unresolved-import] it is only in the script's environment
-from fontTools.pens.svgPathPen import SVGPathPen  # ty: ignore[unresolved-import]
 from fontTools.pens.recordingPen import DecomposingRecordingPen  # ty: ignore[unresolved-import]
+from fontTools.pens.svgPathPen import SVGPathPen  # ty: ignore[unresolved-import]
 from fontTools.ttLib import TTFont  # ty: ignore[unresolved-import]
 
 HERE = Path(__file__).parent
 PACKAGES = HERE / "node_modules/@fontsource-variable"
 WIDTHS = (50, 75, 100, 125, 150)
 WEIGHTS = (300, 500, 700, 900)
+# Kerning below this many units of the font is not seen.
+SEEN = 2
 LETTERS = "ACDEHIOPTWYabcdefghijklmnopqrstuvwxyz0123456789.,?-/ "
+
+
+def save(name: str, found: dict) -> None:
+    """Write `found` where the film reads it."""
+    text = json.dumps(found, separators=(",", ":"))
+    (HERE / "public" / name).write_text(text, encoding="utf-8")
 
 
 def mono(folder: Path) -> None:
@@ -41,11 +49,46 @@ def mono(folder: Path) -> None:
             pen = SVGPathPen(glyphs)
             glyphs[name].draw(pen)
             letters.setdefault(chr(code), []).append(pen.getCommands())
-    found = {"em": font["head"].unitsPerEm, "letters": letters}
-    (HERE / "public/mono.json").write_text(
-        json.dumps(found, separators=(",", ":")), encoding="utf-8"
-    )
-    print(font["name"].getDebugName(1), len(letters), "letters")
+    save("mono.json", {"em": font["head"].unitsPerEm, "letters": letters})
+
+
+def outline(glyph: object) -> tuple[str, list[float]]:
+    """The curves of a glyph.
+
+    Returns:
+        A letter for every step, as in an SVG path, and the numbers of all steps.
+    """
+    pen = DecomposingRecordingPen(glyph.glyphSet)  # ty: ignore[unresolved-attribute]
+    glyph.draw(pen)  # ty: ignore[unresolved-attribute]
+    steps, spots = "", []
+    for name, points in pen.value:
+        if name == "qCurveTo":
+            # Points between two curves are left out in the font.
+            *controls, end = points
+            for one, two in itertools.pairwise(controls):
+                steps += "Q"
+                spots += [*one, (one[0] + two[0]) / 2, (one[1] + two[1]) / 2]
+            steps += "Q"
+            spots += [*controls[-1], *end]
+        else:
+            steps += {"moveTo": "M", "lineTo": "L", "closePath": "Z", "curveTo": "C"}[name]
+            spots += [value for point in points for value in point]
+    return steps, [round(value, 1) for value in spots]
+
+
+def kern(shaper: object, pair: str, alone: float) -> int:
+    """How much closer the second letter of `pair` is than the width `alone` of the first.
+
+    Returns:
+        The difference in units of the font, 0 for a pair with a glyph of its own.
+    """
+    text = hb.Buffer()
+    text.add_str(pair)
+    text.guess_segment_properties()
+    hb.shape(shaper, text, {"liga": False, "calt": False})
+    if len(text.glyph_infos) != len(pair):
+        return 0
+    return round(text.glyph_positions[0].x_advance - alone)
 
 
 def main(folder: Path) -> None:
@@ -57,46 +100,22 @@ def main(folder: Path) -> None:
     font.save(plain)
     shaper = hb.Font(hb.Face(plain.getvalue()))
     names = font.getBestCmap()
-    grid = [{"wdth": width, "wght": weight} for width in WIDTHS for weight in WEIGHTS]
     letters = {letter: {"ops": "", "at": [], "wide": []} for letter in LETTERS}
-    kerns: dict[str, list[int]] = {
-        pair: [] for pair in map("".join, itertools.product(LETTERS, LETTERS))
-    }
-    for place in grid:
+    kerns = {one + two: [] for one, two in itertools.product(LETTERS, LETTERS)}
+    for width, weight in itertools.product(WIDTHS, WEIGHTS):
+        place = {"wdth": width, "wght": weight}
         glyphs = font.getGlyphSet(location=place)
         for letter, kept in letters.items():
-            pen = DecomposingRecordingPen(glyphs)
-            glyphs[names[ord(letter)]].draw(pen)
-            ops, spots = "", []
-            for name, points in pen.value:
-                if name == "qCurveTo":
-                    # Points between two curves are left out in the font.
-                    *controls, end = points
-                    for one, two in itertools.pairwise(controls):
-                        ops += "Q"
-                        spots += [*one, (one[0] + two[0]) / 2, (one[1] + two[1]) / 2]
-                    ops += "Q"
-                    spots += [*controls[-1], *end]
-                else:
-                    ops += {"moveTo": "M", "lineTo": "L", "closePath": "Z", "curveTo": "C"}[name]
-                    spots += [value for point in points for value in point]
-            if kept["ops"] not in ("", ops):
+            glyph = glyphs[names[ord(letter)]]
+            steps, spots = outline(glyph)
+            if kept["ops"] not in {"", steps}:
                 sys.exit(f"{letter!r} has other curves at {place}")
-            kept["ops"] = ops
-            kept["at"].append([round(value, 1) for value in spots])
-            kept["wide"].append(round(glyphs[names[ord(letter)]].width, 1))
+            kept["ops"] = steps
+            kept["at"].append(spots)
+            kept["wide"].append(round(glyph.width, 1))
         shaper.set_variations(place)
         for pair, kept in kerns.items():
-            text = hb.Buffer()
-            text.add_str(pair)
-            text.guess_segment_properties()
-            hb.shape(shaper, text, {"liga": False, "calt": False})
-            alone = letters[pair[0]]["wide"][-1]
-            kept.append(
-                round(text.glyph_positions[0].x_advance - alone)
-                if len(text.glyph_infos) == 2
-                else 0
-            )
+            kept.append(kern(shaper, pair, letters[pair[0]]["wide"][-1]))
     found = {
         "font": font["name"].getDebugName(1),
         "em": font["head"].unitsPerEm,
@@ -104,12 +123,9 @@ def main(folder: Path) -> None:
         "widths": WIDTHS,
         "weights": WEIGHTS,
         "letters": letters,
-        "kerns": {pair: kern for pair, kern in kerns.items() if any(abs(k) > 2 for k in kern)},
+        "kerns": {pair: kept for pair, kept in kerns.items() if any(abs(k) > SEEN for k in kept)},
     }
-    (HERE / "public/type.json").write_text(
-        json.dumps(found, separators=(",", ":")), encoding="utf-8"
-    )
-    print(found["font"], len(LETTERS), "letters,", len(found["kerns"]), "pairs")
+    save("type.json", found)
 
 
 if __name__ == "__main__":

@@ -30,65 +30,27 @@ import { ON } from "./mole.ts";
 import type { Screens } from "./screens.ts";
 import type { Press } from "./typing.ts";
 
-/** The version of each sound: 2 is the file `<name>-2.wav`. `a` is the one of the film. */
-export const SETS = {
-  a: {
-    lamp: 1,
-    line: 1,
-    dot: 1,
-    keys: 1,
-    marker: 1,
-    menu: 1,
-    pick: 1,
-    app: 1,
-    lift: 1,
-    digit: 1,
-    dark: 1,
-    light: 1,
-    turn: 1,
-    close: 1,
-    draw: 1,
-    off: 1,
-  },
-  b: {
-    lamp: 2,
-    line: 2,
-    dot: 2,
-    keys: 2,
-    marker: 2,
-    menu: 2,
-    pick: 2,
-    app: 2,
-    lift: 2,
-    digit: 2,
-    dark: 2,
-    light: 2,
-    turn: 2,
-    close: 2,
-    draw: 2,
-    off: 2,
-  },
-  c: {
-    lamp: 3,
-    line: 3,
-    dot: 3,
-    keys: 3,
-    marker: 3,
-    menu: 3,
-    pick: 3,
-    app: 3,
-    lift: 3,
-    digit: 3,
-    dark: 3,
-    light: 3,
-    turn: 3,
-    close: 3,
-    draw: 3,
-    off: 3,
-  },
-} as const;
+/** The version of each sound in the film: 1 is the file `<name>-1.wav`. */
+export const SET = {
+  lamp: 1,
+  line: 1,
+  dot: 1,
+  keys: 1,
+  marker: 1,
+  menu: 1,
+  pick: 1,
+  app: 1,
+  lift: 1,
+  digit: 1,
+  dark: 1,
+  light: 1,
+  turn: 1,
+  close: 1,
+  draw: 1,
+  off: 1,
+};
 
-export type Name = keyof typeof SETS.a;
+export type Name = keyof typeof SET;
 export type Choice = Record<Name, number>;
 
 /** Every file has its hit, or the start of its stroke, here, in seconds. */
@@ -122,8 +84,8 @@ export const MOMENTS: Record<Name, Moment> = {
   lamp: { at: [ON], level: -6 },
   /** The light writes a line, and draws one: the history, and the one under the last words. */
   line: { at: [WORDS_IN, HISTORY + 18, SAYS + 126], level: -14 },
-  /** A full stop lands, and then as the point of the number. */
-  dot: { at: [WORDS_IN + 26, WORDS_IN + 68, NUMBER + 16], level: -9 },
+  /** A full stop lands, and as the point of the number, and the window as the last one. */
+  dot: { at: [WORDS_IN + 26, WORDS_IN + 68, NUMBER + 16, CLOSE + 48], level: -9 },
   /** intro-mix.ts adds the ones of the recordings. */
   keys: { at: [...heard(QUESTION_PRESSES), ...heard(COMMAND_PRESSES)], level: -10 },
   /** A colour gets its place under a version, and a line its place beside an answer. */
