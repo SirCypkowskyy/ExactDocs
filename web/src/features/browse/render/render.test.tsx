@@ -1,13 +1,13 @@
 import { fireEvent, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { grammarOf, highlight } from "@/shared/ui/code/highlight";
+import { tokensOf } from "@/shared/ui/code/tokens";
 import admonitions from "./fixtures/admonitions.md?raw";
 import rich from "./fixtures/rich.md?raw";
 import widget from "./fixtures/widget.mdx.txt?raw";
 import xss from "./fixtures/xss.md?raw";
-import { grammarOf, highlight } from "./highlight";
 import { Markdown, type Where } from "./markdown";
-import { tokensOf } from "./tokens";
 import { assetUrl, blobUrl, classifyLink, rawUrl, repoPath } from "./urls";
 
 const SHA = "a".repeat(40);

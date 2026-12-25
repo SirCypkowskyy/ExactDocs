@@ -108,8 +108,10 @@ describe("tokens", () => {
     renderSection();
     const config = await screen.findByRole("region", { name: "MCP client config" });
     expect(config).toHaveTextContent(`${window.location.origin}/mcp`);
-    expect(config).toHaveTextContent("Bearer exd_YOUR_TOKEN");
+    expect(await screen.findByText('"Bearer exd_YOUR_TOKEN"')).toHaveClass("hljs-string");
+    const shown = config.textContent;
     await userEvent.click(screen.getByRole("button", { name: "Copy config" }));
+    expect(writeText).toHaveBeenLastCalledWith(shown);
     // Claude Code skips a server with a url and no type
     expect(JSON.parse(writeText.mock.lastCall?.[0]).mcpServers.exactdocs).toEqual({
       type: "http",

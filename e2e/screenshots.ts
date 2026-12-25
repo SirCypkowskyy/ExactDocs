@@ -160,6 +160,7 @@ const SHOTS: Shot[] = [
       await page.goto("/account");
       await expect(page.getByRole("heading", { name: "Connect an agent" })).toBeVisible();
       await expect(page.getByText("Claude Code", { exact: true })).toBeVisible();
+      await expect(page.getByText('"Bearer exd_YOUR_TOKEN"')).toHaveClass("hljs-string");
     },
   },
   {
