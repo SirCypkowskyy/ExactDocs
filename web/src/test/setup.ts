@@ -14,6 +14,16 @@ afterEach(() => {
 // jsdom has no layout: scrolling is a no-op there.
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no Worker; the only one is the highlighter's, whose work runs in the test's own thread.
+globalThis.Worker = class {
+  onmessage?: (event: { data: unknown }) => void;
+  async postMessage({ code, language }: { code: string; language: string }) {
+    const { highlight } = await import("@/shared/ui/code/highlight");
+    this.onmessage?.({ data: { markup: await highlight(code, language) } });
+  }
+  terminate() {}
+} as unknown as typeof Worker;
+
 // jsdom has no ResizeObserver; cmdk (the Command list in pickers and filters) measures with it.
 if (typeof globalThis.ResizeObserver !== "function") {
   globalThis.ResizeObserver = class {
