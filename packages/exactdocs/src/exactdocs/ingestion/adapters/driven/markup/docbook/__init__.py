@@ -16,8 +16,9 @@ The writer then produces CommonMark (plus tables, footnotes and GitHub alerts):
 - program listings, screens and synopses become fenced code, kept exactly;
 - ``command``, ``literal``, ``function``, ``varname`` and the other names one types become
   inline code; ``emphasis``, ``replaceable`` and ``firstterm`` italics;
-- lists, lists of terms (``variablelist``, glossaries, Q and A), tables (spans not followed),
-  admonitions as alerts, quotes, images and footnotes;
+- lists, lists of terms (``variablelist``, glossaries, Q and A), tables (a cell's text is in the
+  first column and row it spans, the others are empty), bibliographies, admonitions as alerts,
+  quotes, images (or their text alternative) and footnotes;
 - a cross reference shows its target's title and links to its section, in the same file or
   another one of the version; index terms and remarks are dropped.
 

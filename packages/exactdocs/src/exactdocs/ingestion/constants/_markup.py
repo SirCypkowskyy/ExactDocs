@@ -38,7 +38,7 @@ _MARKUP_NAMES: Final[dict[str, str]] = {
     **dict.fromkeys(("sgml", "xml"), "DocBook"),
 }
 """Each converted suffix (without its dot) and its markup's name in words for users."""
-_DOCBOOK_VERSION: Final[int] = 1
+_DOCBOOK_VERSION: Final[int] = 2
 """Bump on any change to how DocBook is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6
@@ -55,8 +55,11 @@ _MAX_WRITTEN: Final[int] = 4 * 2**20
 """The most characters a file's Markdown may have; a longer one is imported as plain text."""
 _MAX_COLUMNS: Final[int] = 64
 """The widest table written as a pipe table; a wider one is written as its rows' text."""
-_MAX_START_DIGITS: Final[int] = 9
-"""The longest ``startingnumber`` a numbered list takes; a longer one starts at 1."""
+_MAX_DIGITS: Final[int] = 9
+"""The longest number an attribute may hold (``startingnumber``, ``morerows``); a longer one counts
+as none."""
+_NOT_IN_TARGET: Final[re.Pattern[str]] = re.compile(r"[\s<>()]", re.ASCII)
+"""What a link's or an image's address cannot hold as it is; the words are written without it."""
 
 _DOCTYPE_START: Final[re.Pattern[str]] = re.compile(r"<!DOCTYPE\b", re.IGNORECASE)
 """Where a document type declaration starts."""
@@ -112,7 +115,13 @@ _ROOTS: Final[frozenset[str]] = frozenset({
 })
 # fmt: on
 """Root elements of a DocBook file; a file with another root is no DocBook and is skipped."""
-_SECTIONS: Final[frozenset[str]] = _ROOTS - {"partintro"} | {"refsynopsisdiv", "glossdiv"}
+_XML_ID: Final[str] = "{http://www.w3.org/XML/1998/namespace}id"
+"""``xml:id``, as ElementTree writes it."""
+_SECTIONS: Final[frozenset[str]] = _ROOTS - {"partintro"} | {
+    "refsynopsisdiv",
+    "glossdiv",
+    "bibliodiv",
+}
 """Elements whose title becomes a heading: one level deeper than the section around them."""
 _DROPPED: Final[frozenset[str]] = frozenset(
     {
@@ -179,8 +188,19 @@ _TERM_LISTS: Final[dict[str, tuple[str, str, str]]] = {
 item, its terms in bold."""
 _TABLES: Final[frozenset[str]] = frozenset({"table", "informaltable"})
 """Tables, written as pipe tables."""
+_CELLS: Final[frozenset[str]] = frozenset({"entry", "entrytbl", "td", "th"})
+"""A table's cells; a table inside one (``entrytbl``) is flattened to text like any cell."""
+_BIBLIOGRAPHY: Final[frozenset[str]] = frozenset({"biblioentry", "biblioset", "bibliolist"})
+"""Bibliography entries made of fields, and lists of entries."""
+_MIXED_ENTRIES: Final[frozenset[str]] = frozenset({"bibliomixed", "bibliomset"})
+"""Bibliography entries written as running text: their titles stay where they are, in italics."""
+_SEES: Final[dict[str, str]] = {"glosssee": "See", "glossseealso": "See also"}
+"""A glossary's references to other terms, and the words DocBook shows before the term."""
+_ALTERNATIVES: Final[frozenset[str]] = frozenset({"textobject", "alt", "caption"})
+"""What an image without a file is written as."""
 _TITLED: Final[frozenset[str]] = frozenset(
     {"example", "informalexample", "figure", "informalfigure", "formalpara", "sidebar", "equation"}
+    | _BIBLIOGRAPHY
 )
 """Blocks whose title, if any, is written in bold before their content."""
 _IMAGES: Final[frozenset[str]] = frozenset(
@@ -191,41 +211,15 @@ _QUOTES: Final[frozenset[str]] = frozenset({"blockquote", "epigraph"})
 """Blocks written as Markdown quotes."""
 _PARAGRAPHS: Final[frozenset[str]] = frozenset({"para", "simpara", "attribution"})
 """Paragraphs: their running text, cut around the blocks DocBook allows inside a ``para``."""
-_CODE: Final[frozenset[str]] = frozenset(
-    {
-        "classname",
-        "command",
-        "computeroutput",
-        "constant",
-        "envar",
-        "errorcode",
-        "errorname",
-        "exceptionname",
-        "filename",
-        "function",
-        "interfacename",
-        "keycap",
-        "keycombo",
-        "literal",
-        "markup",
-        "methodname",
-        "option",
-        "parameter",
-        "prompt",
-        "property",
-        "returnvalue",
-        "sgmltag",
-        "structfield",
-        "structname",
-        "symbol",
-        "systemitem",
-        "tag",
-        "token",
-        "type",
-        "userinput",
-        "varname",
-    }
-)
+# fmt: off
+_CODE: Final[frozenset[str]] = frozenset({
+    "classname", "command", "computeroutput", "constant", "envar", "errorcode", "errorname",
+    "exceptionname", "filename", "function", "interfacename", "keycap", "keycombo", "literal",
+    "markup", "methodname", "option", "parameter", "prompt", "property", "returnvalue", "sgmltag",
+    "structfield", "structname", "symbol", "systemitem", "tag", "token", "type", "userinput",
+    "varname",
+})
+# fmt: on
 """Inline elements written as code: names a reader types or searches for exactly."""
 _ITALIC: Final[frozenset[str]] = frozenset(
     {
@@ -294,6 +288,7 @@ _BLOCKS: Final[frozenset[str]] = (
     | _TITLED
     | _QUOTES
     | _PARAGRAPHS
-    | {"mediaobject", "bridgehead", "refnamediv"}
+    | frozenset(_SEES)
+    | {"mediaobject", "bridgehead", "refnamediv", "bibliomixed"}
 )
 """Elements that are blocks of their own, even inside a ``para``."""

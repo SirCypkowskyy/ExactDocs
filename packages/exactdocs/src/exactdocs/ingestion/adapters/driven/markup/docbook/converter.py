@@ -9,6 +9,7 @@ from exactdocs.ingestion.adapters.driven.markup.docbook._blocks import block
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.docbook._index._lookup import Lookup
 from exactdocs.ingestion.adapters.driven.markup.docbook._index._version import VersionIndex
+from exactdocs.ingestion.adapters.driven.markup.docbook._inline import inline
 from exactdocs.ingestion.adapters.driven.markup.docbook._outline import outline
 from exactdocs.ingestion.adapters.driven.markup.docbook._source import parsed, too_deep
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import fence
@@ -74,8 +75,7 @@ class DocBookConverter:
         except ET.ParseError, RecursionError:
             logger.warning("could not convert %s from DocBook", path, exc_info=True)
             return self._verbatim(source, "not valid DocBook XML")
-        notes = [f"[^{n}]: {text}" for n, text in enumerate(context.footnotes, 1)]
-        body = "\n\n".join([*written, *notes])
+        body = "\n\n".join(written)
         if len(body) > _MAX_WRITTEN:
             return self._verbatim(source, f"longer than {_MAX_WRITTEN} characters as Markdown")
         return ConvertedArticle(
@@ -86,7 +86,7 @@ class DocBookConverter:
 
     @staticmethod
     def _written(root: ET.Element, context: Context, lookup: Lookup) -> list[str]:
-        """Write a file's headings, then its blocks with what they take from other files.
+        """Write a file's headings, then its blocks and footnotes with what they take from others.
 
         A cross reference in a heading takes nothing: the title it would show would change the
         heading's anchor, which the index has already given to the files that refer to it.
@@ -97,11 +97,14 @@ class DocBookConverter:
             lookup: Finds what other files define.
 
         Returns:
-            The blocks, as Markdown.
+            The blocks and the footnotes, as Markdown.
         """
         outline(root, context)
         context.lookup = lookup
-        return block(root, context)
+        written = block(root, context)
+        for n, note in enumerate(context.footnotes, 1):  # one may add another it refers to
+            written.append(f"[^{n}]: {inline(note, context)}")
+        return written
 
     @staticmethod
     def _verbatim(source: str, reason: str) -> ConvertedArticle:

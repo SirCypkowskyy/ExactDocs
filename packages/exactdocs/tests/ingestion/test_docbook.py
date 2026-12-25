@@ -705,3 +705,180 @@ def test_the_problem_line_is_capped() -> None:
 
     (problem,) = converted.problems
     assert len(problem) <= MAX_MARKUP_REASON
+
+
+def test_a_long_root_element_name_does_not_make_a_long_skip_reason() -> None:
+    reason = skipped(f"<{'x' * 10_000}/>")
+
+    assert reason.startswith("not DocBook: root element <xxx")
+    assert len(reason) == MAX_MARKUP_REASON
+
+
+@pytest.mark.parametrize(
+    "language",
+    ["sql&#10;# Out", "sql&#13;x", "sql x", " sql", "sql&#9;", "sql&#x85;", "sql&#x2028;", "a`b",
+     "```", "~~~", "x" * 65, ""],
+)  # fmt: skip
+def test_a_listing_s_language_cannot_change_its_fence(language: str) -> None:
+    listing = f'<programlisting language="{language}">SELECT 1;\n# a\n</programlisting>'
+    written = body(f"<sect1><title>T</title>{listing}<para>After.</para></sect1>")
+
+    assert written == "# T\n\n```\nSELECT 1;\n# a\n```\n\nAfter.\n"
+
+
+@pytest.mark.parametrize("language", ["sql", "c++", "C#", "objective-c", "asp.net"])
+def test_a_listing_s_language_is_kept(language: str) -> None:
+    written = body(f'<sect1><title>T</title><screen language="{language}">x</screen></sect1>')
+
+    assert f"```{language}\nx\n```" in written
+
+
+def test_a_link_or_image_target_with_a_line_break_is_written_as_its_words() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <para><ulink url="https://example.invalid/&#10;a">the site</ulink>.</para>
+          <mediaobject><imageobject><imagedata fileref="a.png&#10;&#10;# Out"/></imageobject>
+          <textobject><phrase>the plan</phrase></textobject></mediaobject>
+        </sect1>
+    """)
+
+    assert written == "# T\n\nthe site.\n\nthe plan\n"
+
+
+def test_an_xml_id_gives_a_section_its_anchor() -> None:
+    written = body("""
+        <article xmlns="http://docbook.org/ns/docbook" xml:id="top"><title>Top</title>
+          <para>See <xref linkend="later"/> and <xref linkend="old"/>.</para>
+          <section xml:id="later"><title>Later Part</title><para>x</para></section>
+          <section xml:id="new" id="old"><title>Both</title><para>x</para></section>
+        </article>
+    """)
+
+    assert "See [Later Part](#later-part) and [Both](#both)." in written
+
+
+def test_a_glossary_s_see_entries_name_and_link_their_term() -> None:
+    written = body("""
+        <glossary id="g"><title>Glossary</title>
+          <glossentry><glossterm>Data area</glossterm><glosssee otherterm="dir"/></glossentry>
+          <glossentry id="dir"><glossterm>Data directory</glossterm>
+            <glossdef><para>Where data is.</para>
+              <glossseealso otherterm="none">Instance</glossseealso>
+              <glossseealso>Cluster</glossseealso></glossdef></glossentry>
+          <glossentry><glossterm>GMT</glossterm><glosssee otherterm="nowhere"/></glossentry>
+          <glossentry><glossterm>Empty</glossterm><glosssee/></glossentry>
+        </glossary>
+    """)
+
+    # the file's own terms are found through the version's index: see test_docbook_index
+    assert "- **Data area**: See dir." in written
+    assert "Where data is.\n\n  See also Instance.\n\n  See also Cluster." in written
+    assert "- **GMT**: See nowhere." in written
+    assert "- **Empty**" in written
+
+
+def test_a_footnoteref_points_to_the_footnote_it_names() -> None:
+    converted = convert("""
+        <sect1><title>T</title>
+          <para>Early<footnoteref linkend="b"/>.</para>
+          <informaltable><tgroup cols="2"><tbody>
+            <row><entry>x<footnote id="a"><para>In a table.</para></footnote></entry>
+              <entry>y<footnoteref linkend="a"/></entry></row>
+          </tbody></tgroup></informaltable>
+          <para>Late<footnote id="b"><para>Later, as in<footnoteref linkend="a"/>.</para></footnote>
+          and again<footnoteref linkend="b"/><footnoteref linkend="gone"/>.</para>
+        </sect1>
+    """)
+
+    assert "Early[^1]." in converted.body
+    assert "| x[^2] | y[^2] |" in converted.body
+    assert "Late[^1] and again[^1]." in converted.body
+    assert converted.body.endswith("[^1]: Later, as in[^2].\n\n[^2]: In a table.\n")
+    assert converted.problems == ("DocBook: footnote not found: gone",)
+
+
+def test_footnotes_that_refer_to_each_other_are_written_once() -> None:
+    notes = "".join(
+        f'<footnote id="n{n}"><para>note {n}<footnoteref linkend="n{(n + 1) % 20_000}"/></para>'
+        "</footnote>"
+        for n in range(20_000)
+    )
+    started = time.process_time()
+    # the remark is not written, so only the references lead to its footnotes
+    written = body(
+        f"<sect1><title>T</title><remark>{notes}</remark>"
+        '<para>x<footnoteref linkend="n0"/></para></sect1>'
+    )
+
+    assert time.process_time() - started < 10
+    assert "\n[^1]: note 0[^2]\n" in written
+    assert written.endswith("\n[^20000]: note 19999[^1]\n")
+
+
+def test_bibliography_entries_keep_their_titles() -> None:
+    written = body("""
+        <bibliography><title>Bibliography</title>
+          <bibliodiv><title>Books</title>
+            <biblioentry id="b1"><title>The <acronym>SQL</acronym> Handbook</title>
+              <subtitle>Using Variants</subtitle><edition>Fourth Edition</edition>
+              <pubdate>2001</pubdate></biblioentry>
+            <biblioentry><biblioset relation="article"><title>A Critique</title>
+              <pubdate>1995</pubdate></biblioset>
+              <biblioset relation="journal"><title>Record 18</title></biblioset></biblioentry>
+            <biblioentry><title>Alone</title></biblioentry>
+            <bibliomixed><abbrev>K</abbrev> A. Author, <title>Mixed In</title>, 1999;
+              <bibliomset relation="book">in <title>A Set</title></bibliomset>.</bibliomixed>
+          </bibliodiv>
+        </bibliography>
+    """)
+
+    assert written == dedent("""\
+        # Bibliography
+
+        ## Books
+
+        **The SQL Handbook. Using Variants**: Fourth Edition 2001
+
+        **A Critique**: 1995
+
+        **Record 18**
+
+        **Alone**
+
+        K A. Author, *Mixed In*, 1999; in *A Set*.
+    """)
+
+
+def test_an_image_without_a_file_is_its_text_alternative() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <figure><title>Plan</title><mediaobject>
+            <imageobject><imagedata><svg xmlns="http://www.w3.org/2000/svg"><text>no</text></svg>
+            </imagedata></imageobject>
+            <textobject><phrase>the plan</phrase></textobject>
+            <textobject><para>Two rooms.</para><screen>+-+-+</screen></textobject>
+            <caption><para>Drawn by hand.</para></caption></mediaobject></figure>
+          <para>An <inlinemediaobject><textobject><phrase>arrow</phrase></textobject>
+          </inlinemediaobject> here.</para>
+          <mediaobject><alt>spoken</alt><imageobject/></mediaobject>
+          <mediaobject><imageobject/></mediaobject>
+        </sect1>
+    """)
+
+    assert written == dedent("""\
+        # T
+
+        **Plan**: the plan
+
+        Two rooms.
+
+        ```
+        +-+-+
+        ```
+
+        Drawn by hand.
+
+        An arrow here.
+
+        spoken
+    """)

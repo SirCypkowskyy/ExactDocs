@@ -3,9 +3,15 @@
 from collections.abc import Iterator
 from xml.etree.ElementTree import Element  # ruff: ignore[suspicious-xml-etree-import] - a type
 
+from exactdocs.ingestion.adapters.driven.markup.docbook._attributes import (
+    cross_reference,
+    footnote_mark,
+    is_target,
+)
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import code_span, escape, wrapped
 from exactdocs.ingestion.constants._markup import (
+    _ALTERNATIVES,
     _BLOCKS,
     _BOLD_ROLES,
     _CODE,
@@ -13,9 +19,10 @@ from exactdocs.ingestion.constants._markup import (
     _IMAGES,
     _INLINE,
     _ITALIC,
-    _MAX_EXPANDED,
+    _MIXED_ENTRIES,
     _NAMESPACE,
     _SECTIONS,
+    _SEES,
     _SPACE,
 )
 
@@ -121,25 +128,32 @@ def inline(element: Element, context: Context) -> str:
     parts = [escape(element.text or "")]
     for child in element:
         written = (
-            f" {inline(child, context)} " if is_block(child, context) else piece(child, context)
+            f" {inline(child, context)} "
+            if is_block(child, context)
+            else piece(child, context, element.tag)
         )
         parts.extend((written, escape(child.tail or "")))
     return _SPACE.sub(" ", "".join(parts)).strip()
 
 
-def piece(element: Element, context: Context) -> str:
+def piece(element: Element, context: Context, parent: str = "") -> str:
     """Write one inline element as Markdown, the spaces its words start and end with outside it.
 
     White space next to a child element only lays the source out and is left to the text around.
+    A title is written by what it names, but one in a mixed bibliography entry is part of its text.
 
     Args:
         element: The element.
         context: The conversion's context.
+        parent: The name of the element it is in, where that can matter.
 
     Returns:
         Its Markdown (empty for what is written as nothing).
     """
-    written = _written(element, context)
+    if element.tag == "title" and parent in _MIXED_ENTRIES:
+        written = wrapped("*", inline(element, context))
+    else:
+        written = _written(element, context)
     first = element.text or ""
     last = (element[-1].tail or "") if len(element) else first
     if not written:
@@ -169,9 +183,8 @@ def _written(element: Element, context: Context) -> str:
         return wrapped("**", inline(element, context))
     if tag in _ITALIC:
         return wrapped("*", inline(element, context))
-    if tag == "footnote":
-        context.footnotes.append(inline(element, context))
-        return f"[^{len(context.footnotes)}]"
+    if tag in {"footnote", "footnoteref"}:
+        return footnote_mark(element, context)
     return _other(element, context)
 
 
@@ -186,7 +199,8 @@ def _other(element: Element, context: Context) -> str:
         Its Markdown.
     """
     if element.tag in _IMAGES:
-        return image(element)
+        words = (inline(c, context) for c in element if c.tag in _ALTERNATIVES)
+        return image(element) or " ".join(w for w in words if w)
     if element.tag in {"xref", "link", "ulink", "email"}:
         return _link(element, context)
     if element.tag == "quote":
@@ -230,51 +244,28 @@ def _link(element: Element, context: Context) -> str:
     attributes = {_NAMESPACE.sub("", k): v for k, v in element.attrib.items()}
     text = inline(element, context)
     if attributes.get("linkend"):
-        return _cross_reference(attributes["linkend"], attributes.get("endterm", ""), text, context)
+        return cross_reference(attributes["linkend"], attributes.get("endterm", ""), text, context)
     url = attributes.get("url") or attributes.get("href") or ""
     if element.tag == "email":
         url = f"mailto:{plain(element)}"
-    if not url or any(c in url for c in " <>()"):
+    if not url or not is_target(url):
         return text or escape(url)
     return f"[{text or escape(url)}]({url})"
 
 
-def _cross_reference(target: str, endterm: str, text: str, context: Context) -> str:
-    """Write a cross reference: a link to its target's section, in this file or another one.
-
-    It shows its own words, else the ``endterm`` element's, else its target's title. The titles
-    and links cross references repeat are charged to the context's budget; past it a reference
-    shows its own words, or its target's ``id``, without a link, as one to an unknown ``id`` does.
+def see(element: Element, context: Context) -> str:
+    """Write a glossary's reference to another term: ``See``, or ``See also``, and the term.
 
     Args:
-        target: The target's ``id``.
-        endterm: The ``id`` of the element whose words it shows, if any.
-        text: The reference's own words, as Markdown.
+        element: A ``glosssee`` or ``glossseealso``.
         context: The conversion's context.
 
     Returns:
-        The Markdown.
+        The sentence, linked when ``otherterm`` names a known entry; empty without a term.
     """
-    title, anchor = context.anchors.get(target, ("", ""))
-    link = f"#{anchor}" if anchor else ""
-    words = "" if text else context.lookup.words(endterm)
-    taken = bool(words)
-    if not link:
-        title, link = context.lookup.reference(target)
-        taken = taken or bool(title or link)
-        if not taken and context.lookup.index.targets.full:
-            context.notes.append("not every id of the version is indexed")
-    title = words or title
-    cost = len(link.removeprefix("#")) + (0 if text else len(title))
-    if cost > context.budget:
-        context.notes.append(f"cross references past {_MAX_EXPANDED} characters are not linked")
-        return text or escape(target)
-    context.budget -= cost
-    shown = text or escape(title or target)
-    written = f"[{shown}]({link})" if link else shown
-    if taken:
-        context.lookup.used.setdefault(f"reference {written}")
-    return written
+    term, target = inline(element, context), element.get("otherterm", "")
+    term = cross_reference(target, "", term, context) if target else term
+    return f"{_SEES[element.tag]} {term}." if term else ""
 
 
 def image(element: Element) -> str:
@@ -291,6 +282,6 @@ def image(element: Element) -> str:
         return ""
     words = next((plain(e) for e in element.iter() if e.tag in {"phrase", "alt"}), "")
     target = found.get("fileref", "")
-    if any(c in target for c in " <>()"):
+    if not is_target(target):
         return escape(words or target)
     return f"![{escape(words)}]({target})"

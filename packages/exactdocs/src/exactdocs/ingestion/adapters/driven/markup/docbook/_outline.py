@@ -15,12 +15,17 @@ from exactdocs.ingestion.constants._markup import _MAX_HEADING_LEVEL, _SECTIONS
 def outline(root: Element, context: Context) -> None:
     """Give each titled section its heading level and text, and each such ``id`` its anchor.
 
+    Footnotes are found here too, so a heading or a paragraph can refer to a later one.
+
     The root is level 1; a section is one level deeper than the titled section around it.
 
     Args:
         root: The file's root element.
-        context: The conversion's context; its headings and anchors are filled in.
+        context: The conversion's context; its headings, anchors and footnote ids are filled in.
     """
+    for note in root.iter("footnote"):
+        if note.get("id"):
+            context.footnote_ids.setdefault(note.get("id", ""), note)
     used: dict[str, int] = {}
     _visit(root, 1, context, used)
 
