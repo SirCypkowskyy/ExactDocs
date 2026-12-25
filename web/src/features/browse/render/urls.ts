@@ -81,7 +81,11 @@ export function classifyLink(articlePath: string, href: string): LinkTarget {
   if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("//")) return { kind: "none" };
   const path = repoPath(articlePath, target);
   if (!path) return { kind: "none" };
-  if (/\.(mdx?|rst)$/i.test(path)) {
+  // An .xml file is an article only in DocBook, whose own articles link to it; elsewhere it is a file.
+  const article = /\.xml$/i.test(articlePath)
+    ? /\.(mdx?|rst|adoc|asciidoc|sgml|xml)$/i
+    : /\.(mdx?|rst|adoc|asciidoc|sgml)$/i;
+  if (article.test(path)) {
     const hash = target.includes("#") ? target.slice(target.indexOf("#")) : "";
     return { kind: "doc", path, hash };
   }

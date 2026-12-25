@@ -10,11 +10,27 @@ an index dropped behind the backend's back, another instance's index, ``$rankFus
 fusion in ExactDocs when the server has none, and exact vector search.
 """
 
+import asyncio
+import logging
 import secrets
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
+from pymongo import AsyncMongoClient
+from pymongo.errors import (
+    AutoReconnect,
+    CollectionInvalid,
+    ConfigurationError,
+    ExecutionTimeout,
+    NetworkTimeout,
+    OperationFailure,
+    ServerSelectionTimeoutError,
+)
 
 import integration
 from exactdocs.bootstrap.errors import StartupError
@@ -42,6 +58,7 @@ from exactdocs.retrieval.models import (
     search_terms,
 )
 from exactdocs.retrieval.ports import NativeHybrid
+from exactdocs_kernel import OutboundNetwork
 from mongodb_server import MONGODB_URL, admin, drop, fresh_database, options
 
 T0 = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -215,6 +232,360 @@ async def test_a_server_that_does_not_answer_stops_the_start_naming_it() -> None
     with pytest.raises(StartupError, match=r"vector backend 'mongodb'.*unreachable"):
         await backends.open()
     await backends.close()
+
+
+def test_a_switch_takes_a_boolean_and_every_way_to_say_no() -> None:
+    assert type(vector_backend({"url": URL, "hybrid": True})) is MongoHybridVectorBackend
+    assert type(vector_backend({"url": URL, "hybrid": " Yes "})) is MongoHybridVectorBackend
+    for off in (False, "false", "Off", "0", ""):
+        assert type(vector_backend({"url": URL, "hybrid": off})) is MongoVectorBackend
+
+
+def test_an_empty_secret_file_is_refused(tmp_path: Path) -> None:
+    secret = tmp_path / "secret"
+    secret.write_text("\n", encoding="utf-8")
+
+    for given in ({"url": URL, "password_file": str(secret)}, {"url_file": str(secret)}):
+        with pytest.raises(ValueError, match="is empty"):
+            search_backend(given)
+
+
+@pytest.mark.parametrize(
+    ("url", "used"),
+    [
+        ("mongodb://mongo:27017", False),
+        ("mongodb://mongo:27017/?tls=true", True),
+        ("mongodb://mongo:27017/?SSL=True", True),
+        ("mongodb+srv://cluster0.example.net", True),
+        ("mongodb+srv://cluster0.example.net/?tls=false", False),
+        ("mongodb://mongo:27017/?tls=true&tlsCAFile=/etc/own.pem", False),
+    ],
+)
+def test_the_companys_ca_bundle_checks_a_tls_server_that_names_none(
+    url: str, used: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[dict[str, object]] = []
+    monkeypatch.setattr(AsyncMongoClient, "__init__", lambda _self, _url, **k: given.append(k))
+    network = OutboundNetwork(ca_bundle="/etc/company.pem")
+
+    search_backend({"url": url}, network=network).connect()
+    search_backend({"url": url}).connect()
+
+    assert given[0].get("tlsCAFile") == ("/etc/company.pem" if used else None)
+    assert "tlsCAFile" not in given[1]
+
+
+# ---------------------------------------------------------------- what the server refuses
+
+
+class StandIn:
+    """A client that never connects: each command gets the answers given for it, in order.
+
+    The last answer is repeated; an exception is raised. An aggregation is named by its first
+    stage. A command given none gets an empty list.
+    """
+
+    def __init__(self, answers: Mapping[str, Sequence[object]]) -> None:
+        self.answers = {name: list(given) for name, given in answers.items()}
+        self.sent: list[tuple[str, object]] = []
+        self.admin = SimpleNamespace(command=lambda name: self.answer(name, None))
+        self.closed = False
+
+    async def answer(self, name: str, given: object) -> Any:
+        self.sent.append((name, given))
+        answers = self.answers.get(name, [[]])
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    async def rows(self, name: str, given: object) -> SimpleNamespace:
+        found = await self.answer(name, given)
+
+        async def to_list() -> object:
+            return found
+
+        return SimpleNamespace(to_list=to_list)
+
+    def __getitem__(self, database: str) -> SimpleNamespace:
+        return StandInDatabase(self)
+
+    async def close(self) -> None:
+        self.closed = True
+
+    def names(self) -> list[str]:
+        return [name for name, _ in self.sent]
+
+
+class StandInDatabase(SimpleNamespace):
+    def __init__(self, client: StandIn) -> None:
+        super().__init__(
+            create_collection=lambda name, **_: client.answer("create_collection", name),
+            list_collection_names=lambda **_: client.answer("list_collection_names", None),
+        )
+        self._client = client
+
+    def __getitem__(self, collection: str) -> SimpleNamespace:
+        client = self._client
+        return SimpleNamespace(
+            aggregate=lambda stages: client.rows(next(iter(stages[0])), stages),
+            list_search_indexes=lambda: client.rows("list_search_indexes", collection),
+            create_search_indexes=lambda models: client.answer("create_search_indexes", models),
+            create_index=lambda keys: client.answer("create_index", keys),
+            bulk_write=lambda writes, **_: client.answer("bulk_write", writes),
+            delete_many=lambda where: client.answer("delete_many", where),
+        )
+
+
+def on[B: (MongoSearchBackend, MongoVectorBackend, MongoHybridVectorBackend)](
+    client: StandIn, kind: type[B], *, index_timeout: float = 5
+) -> B:
+    return kind(
+        connect=lambda: cast("AsyncMongoClient", client),
+        database="docs",
+        collection="chunks",
+        index_timeout=index_timeout,
+        hidden=("s3cret",),
+    )
+
+
+def index(name: str, *, queryable: bool = True, dimensions: int | None = 3) -> dict[str, object]:
+    fields: list[dict[str, object]] = [{"type": "filter", "path": "tags"}]
+    if dimensions is not None:
+        fields.append({"type": "vector", "numDimensions": dimensions})
+    return {"name": name, "queryable": queryable, "latestDefinition": {"fields": fields}}
+
+
+def counted(total: int) -> list[dict[str, object]]:
+    return [{"count": {"total": total}}]
+
+
+REFUSALS = [
+    (OperationFailure("bad auth s3cret", 18), "authentication failed: check the user"),
+    (OperationFailure("not allowed\nto s3cret", 13), r"permission denied \(not allowed to \*\*\*"),
+    (ServerSelectionTimeoutError("s3cret:1 refused"), r"no server answered \(\*\*\*:1 refused"),
+    (NetworkTimeout("s3cret"), r"timed out \(NetworkTimeout\)"),
+    (ExecutionTimeout("s3cret"), r"timed out \(ExecutionTimeout\)"),
+    (ConfigurationError("s3cret is no host"), r"options \(\*\*\* is no host\)"),
+    (AutoReconnect("s3cret gone"), r"AutoReconnect: \*\*\* gone"),
+]
+
+
+@pytest.mark.parametrize(("error", "told"), REFUSALS)
+async def test_a_refused_connection_says_why(error: Exception, told: str) -> None:
+    client = StandIn({"ping": [error]})
+
+    with pytest.raises(IndexBackendUnavailableError, match=told) as refused:
+        await on(client, MongoSearchBackend).open()
+
+    assert "s3cret" not in str(refused.value)
+
+
+async def test_an_invalid_connection_string_stops_the_start() -> None:
+    backend = on(StandIn({}), MongoSearchBackend)
+    backend.connect = Mock(side_effect=ConfigurationError("no such host for s3cret"))
+
+    with pytest.raises(IndexBackendUnavailableError, match=r"options \(no such host for \*\*\*"):
+        await backend.open()
+
+
+async def test_a_backend_is_used_only_between_open_and_close() -> None:
+    client = StandIn({})
+    backend = on(client, MongoSearchBackend)
+
+    await backend.close()  # never opened: nothing to close
+    assert not client.closed
+    with pytest.raises(IndexBackendUnavailableError, match="not opened"):
+        await backend.held(None)
+    await backend.open()
+    await backend.close()
+    assert client.closed
+    with pytest.raises(IndexBackendUnavailableError, match="not opened"):
+        await backend.held(None)
+
+
+@pytest.mark.parametrize(
+    ("code", "how"), [(40324, "unknown stage"), (6789, "code 6789")], ids=["old", "other"]
+)
+async def test_a_server_without_rank_fusion_is_told_in_the_log(
+    code: int, how: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    client = StandIn({"$rankFusion": [OperationFailure("no $rankFusion", code)]})
+    backend = on(client, MongoHybridVectorBackend)
+    backend.rank_fusion = True
+
+    with caplog.at_level(logging.INFO):
+        await backend.open()
+
+    assert not backend.rank_fusion
+    [record] = [r for r in caplog.records if "rankFusion" in r.message]
+    assert record.name == "exactdocs.retrieval.adapters.driven.mongodb_index"
+    assert record.message == (
+        f"MongoDB has no $rankFusion ({how}): hybrid search fuses in ExactDocs"
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "told"),
+    [
+        (OperationFailure("no", 13), "permission denied"),
+        (OperationFailure("no", 18), "authentication failed"),
+        (AutoReconnect("gone"), "AutoReconnect: gone"),
+    ],
+)
+async def test_hybrid_does_not_start_on_a_server_that_fails(error: Exception, told: str) -> None:
+    backend = on(StandIn({"$rankFusion": [error]}), MongoHybridVectorBackend)
+
+    with pytest.raises(IndexBackendUnavailableError, match=told):
+        await backend.open()
+
+    assert not backend.rank_fusion
+
+
+@pytest.mark.parametrize("step", ["create_collection", "create_index", "create_search_indexes"])
+@pytest.mark.parametrize(
+    ("error", "told"),
+    [(OperationFailure("no", 13), "permission denied"), (AutoReconnect("gone"), "gone")],
+)
+async def test_an_index_that_cannot_be_made_stops_the_write(
+    step: str, error: Exception, told: str
+) -> None:
+    client = StandIn({step: [error]})
+    backend = on(client, MongoSearchBackend)
+    await backend.open()
+    v1 = manifest("m1")
+
+    with pytest.raises(IndexBackendUnavailableError, match=told):
+        await backend.put(v1, [entry(v1, "a", "retry")])
+
+    assert client.names()[-1] == step
+    assert "bulk_write" not in client.names()
+
+
+async def test_what_another_process_made_meanwhile_is_used() -> None:
+    client = StandIn(
+        {
+            "list_search_indexes": [
+                [],
+                [index("exactdocs_text", queryable=False)],
+                [index("exactdocs_text")],
+            ],
+            "create_collection": [CollectionInvalid("already there")],
+            "create_search_indexes": [OperationFailure("already there", 68)],
+            "$searchMeta": [[], counted(0), counted(1)],
+        }
+    )
+    backend = on(client, MongoSearchBackend)
+    await backend.open()
+    v1 = manifest("m1")
+
+    await backend.put(v1, [entry(v1, "a", "retry")])
+
+    assert client.names()[1:] == [
+        "list_search_indexes",
+        "create_collection",
+        "create_index",
+        "create_index",
+        "create_search_indexes",
+        "list_search_indexes",  # not queryable yet
+        "list_search_indexes",
+        "bulk_write",
+        "$searchMeta",  # the index does not return the document yet
+        "$searchMeta",
+        "$searchMeta",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("found", "told"),
+    [
+        ({"queryable": False}, "indexes of 'chunks' did not catch up within 0.05 s"),
+        ({"queryable": False, "status": "FAILED"}, "'exactdocs_text' of 'chunks' failed to build"),
+    ],
+)
+async def test_an_index_that_never_answers_is_an_error(found: dict[str, object], told: str) -> None:
+    client = StandIn({"list_search_indexes": [[index("exactdocs_text") | found]]})
+    backend = on(client, MongoSearchBackend, index_timeout=0.05)
+    await backend.open()
+    v1 = manifest("m1")
+
+    async with asyncio.timeout(5):
+        with pytest.raises(IndexBackendUnavailableError, match=told):
+            await backend.put(v1, [entry(v1, "a", "retry")])
+
+    assert {"create_search_indexes", "bulk_write"}.isdisjoint(client.names())
+
+
+async def test_nothing_asked_for_sends_nothing() -> None:
+    client = StandIn({})
+    search = on(client, MongoSearchBackend)
+    vectors = on(client, MongoHybridVectorBackend)
+    await search.open()
+    await vectors.open()
+    client.sent.clear()
+    v1, s, words = manifest("m1"), space(), query("retry")
+
+    await search.put(v1, [])
+    await search.delete([])
+    assert await search.search(["m1"], words, NO_TAGS, 0) == []
+    assert await search.count([], words, NO_TAGS) == {}
+    assert await search.count(["m1"], query(""), NO_TAGS) == {}
+    await vectors.put(s, v1, [entry(v1, "a", "no vector")])
+    await vectors.remove(s.id, "m1", [])
+    await vectors.delete([])
+    for asked, limit in (((), 5), (("m1",), 0)):
+        assert await vectors.nearest(s, asked, [1, 0, 0], NO_TAGS, limit) == []
+        assert await vectors.hybrid(s, asked, words, [1, 0, 0], NO_TAGS, limit) == []
+
+    assert client.sent == []
+
+
+@pytest.mark.parametrize("found", [[], [index("exactdocs_vectors", dimensions=None)]])
+async def test_a_delete_does_not_wait_for_an_index_that_is_not_there(found: list[dict]) -> None:
+    client = StandIn({"list_search_indexes": [found]})
+    backend = on(client, MongoHybridVectorBackend)
+    await backend.open()
+
+    await backend.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")])
+
+    assert client.names()[2:] == ["delete_many", "list_search_indexes"]
+
+
+async def test_a_delete_waits_until_both_indexes_forget() -> None:
+    client = StandIn(
+        {
+            "list_collection_names": [["chunks.space1"]],
+            "list_search_indexes": [[index("exactdocs_vectors")]],
+            "$vectorSearch": [[{"_id": "a"}], []],
+            "$searchMeta": [counted(1), counted(0)],
+        }
+    )
+    backend = on(client, MongoHybridVectorBackend)
+    await backend.open()
+    client.sent.clear()
+
+    await backend.delete(["m1"])
+    await backend.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a")])
+
+    looks = ["$vectorSearch", "$vectorSearch", "$searchMeta", "$vectorSearch", "$searchMeta"]
+    assert client.names() == [
+        "list_collection_names",
+        "delete_many",
+        "list_search_indexes",  # its dimensions, asked once
+        *looks,
+        "delete_many",
+        "$vectorSearch",
+        "$searchMeta",
+    ]
+    vectors = [cast("Any", stages)[0] for name, stages in client.sent if name == "$vectorSearch"]
+    assert vectors[0]["$vectorSearch"]["exact"]  # every vector left is looked at
+    assert vectors[0]["$vectorSearch"]["filter"] == {"manifest_id": {"$in": ["m1"]}}
+    words = [cast("Any", stages)[0] for name, stages in client.sent if name == "$searchMeta"]
+    assert words[0]["$searchMeta"]["in"] == {"path": "manifest_id", "value": ["m1"]}
+    assert words[-1]["$searchMeta"]["compound"]["filter"] == [
+        {"equals": {"path": "manifest_id", "value": "m1"}},
+        {"in": {"path": "chunk_id", "value": ["a"]}},
+    ]
 
 
 # ---------------------------------------------------------------- against a server

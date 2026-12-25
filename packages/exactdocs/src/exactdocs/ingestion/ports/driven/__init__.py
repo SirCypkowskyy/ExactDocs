@@ -1,47 +1,72 @@
-"""Driven (secondary) ports of ingestion: what it needs from git, storage and other domains."""
+"""Driven (secondary) ports of ingestion: what it needs from git, storage and other domains.
+
+Each module holds the ports of one topic; import them from this package.
+
+- ``_executors``: executor slots, and the jobs live in any process.
+- ``_imports``: what an import runs with: git's files, the chunker, its handler, steps and locks.
+- ``_jobs``: where jobs are stored, who queues and sees them, and what runs and reports them.
+- ``_libraries``: what ingestion asks of the catalog about libraries: IDs, settings, texts, tags,
+  removal.
+- ``_markup``: converting other markups to Markdown, and reading the README.
+- ``_repositories``: the repository a library follows: refs, files, source, credential and
+  schedule.
+- ``_secrets``: webhook secrets and deliveries, and the box that seals what is stored.
+- ``_versions``: what the catalog and retrieval store of a version: files, tags and chunks.
+"""
 
 from exactdocs.ingestion.kinds import JobKind  # importable here before the split too
 from exactdocs.ingestion.ports.driven._executors import ExecutorSlots, LiveJobs
-from exactdocs.ingestion.ports.driven._markup import IncludedFiles, MarkupConverter, ReadmeParser
-from exactdocs.ingestion.ports.driven._unsplit import (
-    AccessPolicy,
-    AutoSyncStore,
+from exactdocs.ingestion.ports.driven._imports import (
     Checkpoints,
     Chunker,
-    ChunkIndex,
-    Collector,
-    CredentialVault,
     GitGateway,
-    GitRemote,
-    GuidancePolicy,
-    ImportedTagStore,
     JobHandler,
+    LibraryLocks,
+    RecoveryHook,
+    RenameSource,
+    RepositoryFiles,
+)
+from exactdocs.ingestion.ports.driven._jobs import (
+    AccessPolicy,
     JobProgress,
     JobRepository,
     JobRunner,
+    Requester,
+    VersionEmbedder,
+)
+from exactdocs.ingestion.ports.driven._libraries import (
+    GuidancePolicy,
     KnownLibraries,
     LibraryIds,
-    LibraryLocks,
     LibraryLogos,
     LibrarySettingsStore,
-    LibrarySources,
     LibraryTexts,
     ManualTagStore,
     NewLibraries,
-    RecoveryHook,
     Removals,
-    RenameSource,
-    RepositoryFiles,
+)
+from exactdocs.ingestion.ports.driven._markup import (
+    IncludedFiles,
+    MarkupConverter,
+    MarkupIndexer,
+    ReadmeParser,
+)
+from exactdocs.ingestion.ports.driven._repositories import (
+    AutoSyncStore,
+    CredentialVault,
+    GitRemote,
+    LibrarySources,
     RepositoryTree,
-    Requester,
     ScheduleSwitch,
-    SecretBox,
+)
+from exactdocs.ingestion.ports.driven._secrets import SecretBox, WebhookDeliveries, WebhookSecrets
+from exactdocs.ingestion.ports.driven._versions import (
+    ChunkIndex,
+    Collector,
+    ImportedTagStore,
     StoredArticleSource,
     VersionCopier,
-    VersionEmbedder,
     VersionPublisher,
-    WebhookDeliveries,
-    WebhookSecrets,
 )
 
 __all__ = [
@@ -73,6 +98,7 @@ __all__ = [
     "LiveJobs",
     "ManualTagStore",
     "MarkupConverter",
+    "MarkupIndexer",
     "NewLibraries",
     "ReadmeParser",
     "RecoveryHook",

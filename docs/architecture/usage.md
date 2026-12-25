@@ -16,7 +16,7 @@ operation over several libraries), so the table depends on no other domain's.
 
 ## Who counts
 
-- No domain knows it is counted. `bootstrap/serving/usage_meter.py` wraps the driving ports the REST and MCP
+- No domain knows it is counted. `bootstrap/serving/usage_meter/` wraps the driving ports the REST and MCP
   adapters serve reads, searches and answers with: catalog's `GetArticle`, retrieval's `ReadChunk`,
   `SearchDocs`, `SearchAllLibraries`, `QueryDocs` and `AnswerQuestion`.
 - The request is served, then counted with the account and token of the request (`bootstrap.access.caller`).

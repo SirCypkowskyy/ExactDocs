@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { articleFilters } from "./articles-view";
 import {
   type ArticleSummary,
-  ancestorsOf,
-  buildRows,
   commitUrl,
   type LibraryDetail,
   orderVersions,
@@ -17,6 +15,7 @@ import {
   type Version,
 } from "./browse";
 import { parseSearch } from "./search";
+import { ancestorsOf, buildRows } from "./tree-rows";
 
 const a = (path: string, tags: string[] = [], title = path): ArticleSummary => ({
   path,

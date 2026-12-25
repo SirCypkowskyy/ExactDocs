@@ -12,8 +12,8 @@
 Off by default, and then nothing is set up: only the OpenTelemetry *API* is imported (FastAPI,
 FastMCP and DBOS use it too), which records nothing without an SDK.
 
-With `EXACTDOCS_TELEMETRY=otlp` or `EXACTDOCS_METRICS`, `bootstrap/telemetry/setup.py:start_telemetry`
-(called by `create_app` and `serve --stdio`) loads `bootstrap/telemetry/otel.py`, which sets up the plain
+With `EXACTDOCS_TELEMETRY=otlp` or `EXACTDOCS_METRICS`, `bootstrap/telemetry/setup/_app.py:start_telemetry`
+(called by `create_app` and `serve --stdio`) loads `bootstrap/telemetry/otel/`, which sets up the plain
 OpenTelemetry SDK:
 
 - for OTLP, a tracer and a meter provider exporting over OTLP/HTTP to the collector the

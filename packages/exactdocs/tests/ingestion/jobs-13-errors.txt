@@ -1,5 +1,6 @@
 exactdocs.bootstrap.errors.StartupError
 exactdocs.bootstrap.serving.release_check.ReleaseCheckConfiguredError
+exactdocs.bootstrap.serving.release_check._errors.ReleaseCheckConfiguredError
 exactdocs.catalog.errors.AmbiguousCommitError
 exactdocs.catalog.errors.ArticleNotFoundError
 exactdocs.catalog.errors.AssetNotFoundError
@@ -157,6 +158,7 @@ exactdocs.identity.errors._sign_in.UnknownGrantError
 exactdocs.identity.errors._sign_in.UnknownSignInProviderError
 exactdocs.identity.errors._sign_in.UsernameUnavailableError
 exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError
+exactdocs.ingestion.adapters.driven.git_cli._too_big.OutputTooBigError
 exactdocs.ingestion.errors.AmbiguousRefError
 exactdocs.ingestion.errors.AutoImportFailedError
 exactdocs.ingestion.errors.CheckoutUnreadableError
@@ -270,6 +272,7 @@ exactdocs.ingestion.errors._webhooks.InvalidWebhookSignatureError
 exactdocs.ingestion.errors._webhooks.MissingDeliveryIdError
 exactdocs.ingestion.errors._webhooks.WebhookSecretUnreadableError
 exactdocs.retrieval.adapters.driven.libsql_index._StatementError
+exactdocs.retrieval.adapters.driven.libsql_index._engines._errors.StatementError
 exactdocs.retrieval.errors.AgentCacheError
 exactdocs.retrieval.errors.AgentStoppedError
 exactdocs.retrieval.errors.AiBudgetReachedError

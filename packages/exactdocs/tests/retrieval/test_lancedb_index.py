@@ -12,8 +12,10 @@ from the settings an operator writes.
 import asyncio
 import fcntl
 import os
+import shutil
 import tomllib
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -30,6 +32,7 @@ from exactdocs.retrieval.adapters.driven.lancedb_index import (
     vector_backend,
 )
 from exactdocs.retrieval.constants import LANCEDB_LOCK_FILE
+from exactdocs.retrieval.constants._embedded import LANCEDB_OPTIMIZE_ROWS
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -250,6 +253,120 @@ async def test_what_was_written_is_there_after_a_restart_and_indexed(tmp_path: P
     db.close()
     stats = {i.name: (i.num_indexed_rows, i.num_unindexed_rows) for i in indices}
     assert stats["body_words_idx"] == (25, 0), stats
+
+
+async def _rows_by_index_state(directory: Path) -> tuple[int | None, int | None]:
+    """The search table's rows in its word index and those not in it yet."""
+    db = await lancedb.connect_async(directory)
+    table = await db.open_table("exactdocs_chunks")
+    (found,) = [i for i in await table.list_indices() if i.name == "body_words_idx"]
+    table.close()
+    db.close()
+    return found.num_indexed_rows, found.num_unindexed_rows
+
+
+async def _until_indexed(directory: Path, rows: int) -> None:
+    for _ in range(200):
+        if await _rows_by_index_state(directory) == (rows, 0):
+            return
+        await asyncio.sleep(0.1)
+    pytest.fail(f"{rows} rows were not indexed in 20 s")
+
+
+async def _until_logged(caplog: pytest.LogCaptureFixture, message: str) -> None:
+    for _ in range(200):
+        if message in caplog.text:
+            return
+        await asyncio.sleep(0.1)
+    pytest.fail(f"not logged in 20 s: {message}")
+
+
+async def test_rows_are_indexed_in_the_background_once_writes_go_quiet(
+    tmp_path: Path, search: LanceDBSearchBackend
+) -> None:
+    await search.put(V1, [entry("a", "retry once")])
+    await search.put(V1, [entry("b", "retry twice")])
+    before = await _rows_by_index_state(tmp_path)
+
+    await _until_indexed(tmp_path, 2)
+
+    assert before == (0, 2)
+
+
+async def test_a_background_indexing_that_fails_is_logged_and_done_after_the_next_write(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    backend = search_backend({"uri": str(tmp_path), "lock_timeout_seconds": "0.2"})
+    await backend.open()
+    await backend.put(V1, [entry("a", "retry")])
+    other = os.open(tmp_path / LANCEDB_LOCK_FILE, os.O_RDWR)
+    fcntl.flock(other, fcntl.LOCK_EX)  # another process is writing
+    try:
+        await _until_logged(caplog, "indexing the rows written failed, retried later")
+        assert await _rows_by_index_state(tmp_path) == (0, 1)
+        fcntl.flock(other, fcntl.LOCK_UN)
+        await backend.put(V1, [entry("b", "retry")])
+
+        await _until_indexed(tmp_path, 2)
+    finally:
+        os.close(other)
+        await backend.close()
+
+
+async def test_many_rows_are_indexed_by_the_write_itself(
+    tmp_path: Path, search: LanceDBSearchBackend
+) -> None:
+    await search.put(V1, [entry("a", "retry")])
+
+    async with search.store.writing():
+        await search.store.wrote("exactdocs_chunks", LANCEDB_OPTIMIZE_ROWS)
+        assert await _rows_by_index_state(tmp_path) == (1, 0)  # before the write turn ends
+
+
+async def test_a_write_whose_indexing_fails_is_kept(
+    tmp_path: Path, search: LanceDBSearchBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    await search.put(V1, [entry("a", "retry")])
+    shutil.rmtree(tmp_path / "exactdocs_chunks.lance")  # the open table's files are gone
+
+    async with search.store.writing():
+        await search.store.wrote("exactdocs_chunks", LANCEDB_OPTIMIZE_ROWS)  # does not raise
+
+    assert "indexing the rows written failed, retried later" in caplog.text
+
+
+def _open_lock_files(directory: Path) -> int:
+    """How many of this process's file descriptors are the directory's lock file."""
+    lock = (directory / LANCEDB_LOCK_FILE).stat()
+    found = 0
+    for descriptor in range(1024):
+        with suppress(OSError):
+            found += os.path.samestat(os.fstat(descriptor), lock)
+    return found
+
+
+async def test_closing_releases_everything_when_the_last_rows_cannot_be_indexed(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    backend = search_backend({"uri": str(tmp_path), "lock_timeout_seconds": "0.2"})
+    await backend.open()
+    await backend.open()  # a second open does nothing
+    assert _open_lock_files(tmp_path) == 1
+    await backend.put(V1, [entry("a", "retry")])
+    other = os.open(tmp_path / LANCEDB_LOCK_FILE, os.O_RDWR)
+    fcntl.flock(other, fcntl.LOCK_EX)  # another process is writing
+    try:
+        await backend.close()
+    finally:
+        os.close(other)
+
+    assert "rows left to index at the next write" in caplog.text
+    assert _open_lock_files(tmp_path) == 0
+    with pytest.raises(IndexBackendUnavailableError, match="not opened"):
+        await backend.held(None)
+    await backend.open()
+    assert await backend.held(None) == [HeldVersion(manifest_id="m1", library=LIB, entries=1)]
+    await backend.close()
 
 
 async def test_a_space_table_of_other_dimensions_is_refused(tmp_path: Path) -> None:

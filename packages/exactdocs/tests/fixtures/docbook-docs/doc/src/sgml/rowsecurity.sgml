@@ -58,8 +58,44 @@ SELECT * FROM accounts WHERE owner = current_user &amp;&amp; balance &gt; 0;
    </table>
 
    <para>
-    Version &acmeversion; added the <literal>audit</literal> mode.
+    Version &acmeversion; of &productname; added the <literal>audit</literal> mode.
+    It is not in the &nowhere; edition, and <xref linkend="guard-sets"/> do not
+    use it. A guard needs a <xref linkend="sql-createrule-condition"/>.
    </para>
+
+   <table id="rowsecurity-commands-table">
+    <title>Rows Each Command Checks</title>
+    <tgroup cols="4">
+     <colspec colname="c1"/>
+     <colspec colname="c2"/>
+     <colspec colname="c3"/>
+     <colspec colname="c4"/>
+     <thead>
+      <row>
+       <entry morerows="1">Command</entry>
+       <entry namest="c2" nameend="c3">Rows checked</entry>
+       <entry morerows="1">Logged</entry>
+      </row>
+      <row>
+       <entry>Old</entry>
+       <entry>New</entry>
+      </row>
+     </thead>
+     <tbody>
+      <row>
+       <entry><command>UPDATE</command></entry>
+       <entry>yes</entry>
+       <entry>yes<footnote id="rowsecurity-owner"><para>Not for the owner.</para></footnote></entry>
+       <entry>yes</entry>
+      </row>
+      <row>
+       <entry><command>MERGE</command></entry>
+       <entry namest="c2" nameend="c3">as its actions<footnoteref linkend="rowsecurity-owner"/></entry>
+       <entry>no</entry>
+      </row>
+     </tbody>
+    </tgroup>
+   </table>
   </sect2>
  </sect1>
 </chapter>

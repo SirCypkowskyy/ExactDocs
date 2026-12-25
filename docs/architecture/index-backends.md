@@ -147,13 +147,13 @@ from the database (*Drift* and *Rebuild* below):
 
 ### Adapters
 
-Each adapter is a module in `retrieval/adapters/driven/`.
+Each adapter is a module or a package in `retrieval/adapters/driven/`.
 
-??? info "`memory`: `memory_index.py`"
+??? info "`memory`: the `memory_index` package"
 
     In process, tests only.
 
-??? info "`azure_search`: `azure_search_index.py`"
+??? info "`azure_search`: the `azure_search_index` package"
 
     - A document per chunk and version, in `<index>` and one `<index>-space<id>` per space, made
       when missing (a schema mismatch is refused, naming the index).
@@ -165,7 +165,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - No emulator: CI runs it on an in-process fake of the REST API, a manual workflow on a real
       service ([Configuration](../configuration/index-backends/azure-search.md)).
 
-??? info "`chroma`: `chroma_index.py`"
+??? info "`chroma`: the `chroma_index` package"
 
     - A collection per space (cosine, no embedding function: ExactDocs passes its vectors).
     - Scalar metadata `manifest_id` / `library` / one `tag:<tag>` key per tag, filtered in Chroma
@@ -173,7 +173,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - The HTTP client (a server, Chroma Cloud) or the embedded persistent client, synchronous, in
       worker threads ([Configuration](../configuration/index-backends/chroma.md)).
 
-??? info "`duckdb`: `duckdb_index.py`"
+??? info "`duckdb`: the `duckdb_index` package"
 
     - One embedded database file (#357).
     - BM25 from the `fts` extension, loaded from the installed `duckdb-extension-fts` wheel, never
@@ -188,14 +188,14 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     See [Elasticsearch and OpenSearch](#elasticsearch-and-opensearch) below and
     [Configuration](../configuration/index-backends/elasticsearch.md).
 
-??? info "`lancedb`: `lancedb_index.py`"
+??? info "`lancedb`: the `lancedb_index` package"
 
     - Embedded, a directory or an object-store URI.
     - A table for search and one per space, filtered on `manifest_id` before ranking.
     - Writers on a local directory take turns on a `flock`; an object store needs
       `single_writer = true` ([Configuration](../configuration/index-backends/lancedb.md)).
 
-??? info "`libsql`: `libsql_index.py`"
+??? info "`libsql`: the `libsql_index` package"
 
     - FTS5 with SQLite's columns and `bm25()` weights.
     - A table per space with an `F32_BLOB` column and a `libsql_vector_idx` index read by
@@ -203,7 +203,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
       of the space).
     - A server over its HTTP API, or a local file ([Configuration](../configuration/index-backends/libsql.md)).
 
-??? info "`milvus`: `milvus_index.py`"
+??? info "`milvus`: the `milvus_index` package"
 
     - A collection per space (cosine, `AUTOINDEX`).
     - Scalar fields `manifest_id` / `library` / `version_id` with inverted indexes and an array of
@@ -211,7 +211,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - A server or Zilliz Cloud, or Milvus Lite on a local `.db` directory; the synchronous client, in
       worker threads ([Configuration](../configuration/index-backends/milvus.md)).
 
-??? info "`mongodb`: `mongodb_index.py`"
+??? info "`mongodb`: the `mongodb_index` package"
 
     - A document per chunk and version, in `<collection>` and one `<collection>.space<id>` per
       space.
@@ -220,7 +220,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - `manifest_id` / `library` / `version_id` / `chunk_id` / `tags` as `token` and `filter` fields.
     - Writes return once the indexes return them ([Configuration](../configuration/index-backends/mongodb.md)).
 
-??? info "`pinecone`: `pinecone_index.py`"
+??? info "`pinecone`: the `pinecone_index` package"
 
     - A serverless index, one namespace per instance.
     - Metadata filters on space, manifest and tags in every query.
@@ -228,19 +228,19 @@ Each adapter is a module in `retrieval/adapters/driven/`.
       (serverless indexes cannot delete by filter).
     - The SDK's HTTP client, no gRPC or protobuf ([Configuration](../configuration/index-backends/pinecone.md)).
 
-??? info "`qdrant`: `qdrant_index.py`"
+??? info "`qdrant`: the `qdrant_index` package"
 
     A collection per space, payload-indexed `manifest_id` / `library` / `tags`
     ([Configuration](../configuration/index-backends/qdrant.md)).
 
-??? info "`redis`: `redis_index.py`"
+??? info "`redis`: the `redis_index` package"
 
     - Redis 8's Query Engine, a hash per chunk and version.
     - Indexes made with `FT.CREATE` (`<prefix>:search`, `<prefix>:space<id>`).
     - `manifest_id` / `library` / `version_id` / `tags` as `TAG` fields
       ([Configuration](../configuration/index-backends/redis.md)).
 
-??? info "`weaviate`: `weaviate_index.py`"
+??? info "`weaviate`: the `weaviate_index` package"
 
     - A `<collection>_search` collection and one per space, ExactDocs' own vectors (no vectorizer).
     - Objects filtered by `manifest_id` / `tags` in every query.
@@ -248,7 +248,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
 
 ## Adding a backend
 
-1. One adapter module in `retrieval/adapters/driven/` (the reference is `memory_index.py`; it holds
+1. One adapter in `retrieval/adapters/driven/` (the reference is the `memory_index` package; it holds
    nothing across a restart and is for tests).
 2. Its extra in `packages/exactdocs/pyproject.toml`.
 3. One `IndexBackendKind` in `INDEX_BACKENDS` (`bootstrap/indexes/constants.py`: name, module, the factory

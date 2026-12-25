@@ -4,6 +4,8 @@ import type { Credential } from "@/shared/lib/credentials";
 import { getJson, sendJson } from "@/shared/lib/http";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
 import { LIBRARY_JOBS, RECENT_JOBS } from "../constants";
+import type { SelectionDraft } from "../model/selection";
+import { settingsOf } from "../model/selection";
 import type {
   AddedVersion,
   JobList,
@@ -12,12 +14,10 @@ import type {
   ReimportedVersion,
   RemovalResult,
   SavedSettings,
-  SelectionDraft,
   SettingsLibrary,
   SyncedLibrary,
   VersionList,
 } from "../model/settings";
-import { settingsOf } from "../model/settings";
 import { type VersionsView, versionsFilters, versionsParams } from "../model/versions-view";
 
 const seg = encodeURIComponent;

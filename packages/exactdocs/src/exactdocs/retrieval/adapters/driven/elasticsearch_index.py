@@ -29,10 +29,10 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
 )
 from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_MAX_RETRIES,
-    ELASTICSEARCH_BACKEND,
     ELASTICSEARCH_SECRETS,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
+from exactdocs.retrieval.kinds import ElasticFlavour
 from exactdocs_kernel import OutboundNetwork
 
 
@@ -78,17 +78,17 @@ class _Client:
             )
         except UnsupportedProductError as error:  # the client's own check of the answer
             reason = "the cluster is not Elasticsearch (the client's product check refused it)"
-            raise IndexBackendUnavailableError(ELASTICSEARCH_BACKEND, reason) from error
+            raise IndexBackendUnavailableError(ElasticFlavour.ELASTICSEARCH, reason) from error
         except ApiError as error:
             status = error.meta.status
             if status in allow:
                 return Answer(status=status, body=_json(error.body))
             raise IndexBackendUnavailableError(
-                ELASTICSEARCH_BACKEND, error_reason(status, error.body)
+                ElasticFlavour.ELASTICSEARCH, error_reason(status, error.body)
             ) from error
         except TransportError as error:
             reason = f"{type(error).__name__}: {error.message}"
-            raise IndexBackendUnavailableError(ELASTICSEARCH_BACKEND, reason) from error
+            raise IndexBackendUnavailableError(ElasticFlavour.ELASTICSEARCH, reason) from error
         return Answer(status=response.meta.status, body=_json(response.body))
 
     async def close(self) -> None:
@@ -152,7 +152,7 @@ def _options(options: Mapping[str, object]) -> ElasticOptions:
     Raises:
         ValueError: An option is invalid, or more than one way to sign in is given.
     """
-    checked = parse_options(ELASTICSEARCH_BACKEND, options, ELASTICSEARCH_SECRETS)
+    checked = parse_options(ElasticFlavour.ELASTICSEARCH, options, ELASTICSEARCH_SECRETS)
     ways = [checked.api_key, checked.token, checked.username]
     if sum(way is not None for way in ways) > 1:
         message = "sign in one way: `api_key`, `token` or `username` with `password`"
@@ -174,7 +174,9 @@ def search_backend(
         The backend; it connects when opened.
     """
     checked = replace(_options(options), network=network or OutboundNetwork())
-    return make_search_backend(ELASTICSEARCH_BACKEND, ELASTICSEARCH_BACKEND, checked, _connect)
+    return make_search_backend(
+        ElasticFlavour.ELASTICSEARCH, ElasticFlavour.ELASTICSEARCH, checked, _connect
+    )
 
 
 def vector_backend(
@@ -191,4 +193,6 @@ def vector_backend(
         The backend; it connects when opened.
     """
     checked = replace(_options(options), network=network or OutboundNetwork())
-    return make_vector_backend(ELASTICSEARCH_BACKEND, ELASTICSEARCH_BACKEND, checked, _connect)
+    return make_vector_backend(
+        ElasticFlavour.ELASTICSEARCH, ElasticFlavour.ELASTICSEARCH, checked, _connect
+    )

@@ -6,7 +6,8 @@ from sqlalchemy import Connection, inspect, text
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import _pragma, is_postgres, migrate, open_database
+from exactdocs.bootstrap.storage.database import is_postgres, migrate, open_database
+from exactdocs.bootstrap.storage.database._startup import _pragma
 from exactdocs.bootstrap.storage.revisions import alembic_config
 
 BEFORE, AFTER = "bc0d89570be4", "b7e4c1a9d305"

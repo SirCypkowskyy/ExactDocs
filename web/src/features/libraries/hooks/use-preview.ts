@@ -6,12 +6,11 @@ import { addVersion, previewRepository } from "../api/add-library";
 import { addMessages } from "../messages/add";
 import {
   type AddProblem,
-  buildFileTree,
   explainOlderVersionError,
   explainPreviewError,
-  previewKey,
   type RepositoryPreview,
 } from "../model/add-library";
+import { buildFileTree, previewKey } from "../model/preview";
 
 export interface PreviewForm {
   url: string;

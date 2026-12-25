@@ -51,7 +51,7 @@ local = [
     "onnxruntime==1.32.0",
 ]
 # Qdrant as the vector backend (#355, EXACTDOCS_VECTOR_BACKEND=qdrant): imported only by
-# `retrieval/adapters/driven/qdrant_index.py`, and only once an operator names the backend. Not in
+# `retrieval/adapters/driven/qdrant_index/`, and only once an operator names the backend. Not in
 # the image. Exact pin, tested against the `qdrant/qdrant` server of the same minor (CI service).
 qdrant = ["qdrant-client==1.20.1"]
 # External index backends (#354): imported only by their adapter module, and only when
@@ -63,7 +63,7 @@ elasticsearch = ["elasticsearch==8.19.3"]
 opensearch = ["opensearch-py==3.2.0"]
 # LanceDB as the search and vector backend (#356, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND
 # = lancedb): embedded, a directory or an object-store URI, no server. Imported only by
-# `retrieval/adapters/driven/lancedb_index.py`, and only once an operator names the backend. Not
+# `retrieval/adapters/driven/lancedb_index/`, and only once an operator names the backend. Not
 # in any image (lancedb and pyarrow take about 350 MB installed, near the base image's whole
 # budget): `pip install 'exactdocs[lancedb]'` or `uvx --from 'exactdocs[lancedb]' exactdocs`.
 # Exact pin: 0.41.0 (2026-10-29) has manylinux_2_28 wheels for x86_64 and aarch64 (abi3; checked
@@ -77,7 +77,7 @@ lancedb = ["lancedb==0.42.1"]
 # the adapter imports it, and Dependabot leaves it alone (.github/dependabot.yml).
 duckdb = ["duckdb>=2.0.0", "duckdb-extension-fts==2.0.0"]
 # Chroma as the vector backend (#361, EXACTDOCS_VECTOR_BACKEND=chroma): imported only by
-# `retrieval/adapters/driven/chroma_index.py`, and only once an operator names the backend. Not in
+# `retrieval/adapters/driven/chroma_index/`, and only once an operator names the backend. Not in
 # any image. `chroma` is the HTTP-only client (a Chroma server or Chroma Cloud: no onnxruntime, no
 # tokenizers, no model download); `chroma-local` is the full package, for the embedded persistent
 # client (`path = ...`), which also speaks HTTP. Both install the `chromadb` module, so they
@@ -87,12 +87,12 @@ duckdb = ["duckdb>=2.0.0", "duckdb-extension-fts==2.0.0"]
 chroma = ["chromadb-client==1.5.9"]
 chroma-local = ["chromadb==1.5.9"]
 # Redis (Query Engine) as the search and vector backend (#364, EXACTDOCS_SEARCH_BACKEND /
-# EXACTDOCS_VECTOR_BACKEND=redis): imported only by `retrieval/adapters/driven/redis_index.py`,
+# EXACTDOCS_VECTOR_BACKEND=redis): imported only by `retrieval/adapters/driven/redis_index/`,
 # and only once an operator names the backend. Not in the image. Exact pin, tested against the
 # official `redis` 8 server image (CI service).
 redis = ["redis==8.2.0"]
 # Milvus as the vector backend (#360, EXACTDOCS_VECTOR_BACKEND=milvus): imported only by
-# `retrieval/adapters/driven/milvus_index.py`, and only once an operator names the backend. Not in
+# `retrieval/adapters/driven/milvus_index/`, and only once an operator names the backend. Not in
 # any image. `milvus` is the client alone (a Milvus server or Zilliz Cloud); `milvus-lite` adds
 # Milvus Lite, the embedded engine on a local `.db` directory (pure Python with faiss-cpu: wheels
 # for Linux x86_64 and ARM64, macOS). Exact pins (pymilvus 3.0.3 of 2026-11-10, milvus-lite 3.2.2
@@ -102,20 +102,20 @@ milvus = ["pymilvus==3.0.3"]
 milvus-lite = ["pymilvus==3.0.3", "milvus-lite==3.2.2"]
 # MongoDB (Atlas Search and Atlas Vector Search, or MongoDB Community with `mongot`) as the search
 # and vector backend (#363, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND=mongodb): pymongo's
-# own async API, imported only by `retrieval/adapters/driven/mongodb_index.py`, and only once an
+# own async API, imported only by `retrieval/adapters/driven/mongodb_index/`, and only once an
 # operator names the backend. Not in the image. Exact pin, tested against the
 # `mongodb/mongodb-atlas-local` image (CI service).
 mongodb = ["pymongo==4.20.1"]
 # libSQL as the search and vector backend (#358, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND
 # = libsql): only a *local file* needs it (libSQL embedded in the process); a libSQL server is
 # reached over its HTTP API with httpx2, so it works without this extra. Imported only by
-# `retrieval/adapters/driven/libsql_index.py`. Not in the images. Exact pin: 0.1.11 (2025-09-02)
+# `retrieval/adapters/driven/libsql_index/`. Not in the images. Exact pin: 0.1.11 (2025-09-02)
 # is the latest release; for Python 3.14 it has a wheel for Linux x86_64 only (other platforms
 # build it from source, which needs Rust).
 libsql = ["libsql==0.1.11"]
 # ExactDocs' own database on a libSQL server (#474, EXACTDOCS_DATABASE_URL=libsql://host): Turso's
 # DB-API driver for SQL over HTTP, pure Python on the standard library (no dependency, so every
-# platform), imported only by `bootstrap/storage/libsql.py`, and only once the URL names libSQL.
+# platform), imported only by `bootstrap/storage/libsql`, and only once the URL names libSQL.
 # Not in the images. Exact pin: 0.1.0 (2026-07-27) is the first and latest release; tested against
 # `ghcr.io/tursodatabase/libsql-server` (deploy/libsql-test-server.sh).
 libsql-database = ["turso-serverless==0.1.0"]
@@ -124,13 +124,13 @@ libsql-database = ["turso-serverless==0.1.0"]
 pinecone = ["pinecone==10.3.0"]
 # Azure AI Search as the search and vector backend (#353, EXACTDOCS_SEARCH_BACKEND /
 # EXACTDOCS_VECTOR_BACKEND=azure_search): the SDK's async client, imported only by
-# `retrieval/adapters/driven/azure_search_index.py`, and only once an operator names the backend.
+# `retrieval/adapters/driven/azure_search_index/`, and only once an operator names the backend.
 # Not in the image. Requests go through azure-core's `AsyncioRequestsTransport` (requests, already
 # an azure-core dependency), so no aiohttp; Entra ID through the sync `azure-identity`
 # credentials (the same pin as the `ai` extra). Exact pins: 12.0.0 speaks the 2026-04-01 API.
 azure-search = ["azure-search-documents==12.0.0", "azure-identity==1.27.1"]
 # Weaviate as the search and vector backend (#359, EXACTDOCS_SEARCH_BACKEND / VECTOR_BACKEND =
-# weaviate): imported only by `retrieval/adapters/driven/weaviate_index.py`, and only once an
+# weaviate): imported only by `retrieval/adapters/driven/weaviate_index/`, and only once an
 # operator names the backend. Not in the image. Exact pin: 4.25.0 is the first release that allows
 # protobuf 7 (4.24.x wanted `protobuf<7`), tested against the
 # `cr.weaviate.io/semitechnologies/weaviate` server in CI.

@@ -1,30 +1,32 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
   type ColumnFiltersState,
   type ColumnVisibilityState,
   type RowData,
-  type SortingState,
-  type Updater,
   useTable,
 } from "@tanstack/react-table";
-import type { LucideIcon } from "lucide-react";
-import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { NO_SOURCE, READY_QUERY } from "@/shared/config/data-table";
-import { type ColumnDef, features, type Row, type Table } from "./features";
-import { lastJumpPage, pageQueryOptions, type ServerSource } from "./server-pages";
+import { useMemo, useRef, useState } from "react";
+import { READY_QUERY } from "@/shared/config/data-table";
+import { type ColumnDef, features } from "./features";
+import { clientFeed, usePrefetchNeighbours, useServerFeed } from "./model/feed";
+import type {
+  DataTableModel,
+  DataTableOptions,
+  LocalDataTableOptions,
+  TableFilter,
+} from "./model/types";
 import {
-  type PageSize,
-  pageOf,
-  parseTableSearch,
-  rememberSize,
-  sizesFor,
-  sortingOf,
-  sortOf,
-  type TableConfig,
-  type TableSearch,
-  valuesOf,
-} from "./table-search";
+  isFiltered,
+  paramOf,
+  patched,
+  sizeParam,
+  sortWriter,
+  useClampPage,
+  useWriteSearch,
+  viewSetters,
+  type Write,
+} from "./model/view";
+import { lastJumpPage } from "./server-pages";
+import { pageOf, parseTableSearch, sizesFor, sortingOf, valuesOf } from "./table-search";
 
 /*
  * DataTable v2's state (blocks-map §2.2): one hook for both modes.
@@ -41,161 +43,19 @@ import {
  * page: it would hide rows silently), a sortable one one the API sorts.
  */
 
-/** A faceted filter: a URL parameter whose values are picked from a list. */
-export interface TableFilter {
-  /** The URL (and API) parameter; in client mode also the column it filters. */
-  id: string;
-  title: string;
-  options: readonly { value: string; label: string; icon?: LucideIcon }[];
-  /** Set when the options failed to load: asks for them again. */
-  onRetry?: (() => unknown) | undefined;
-  /** One value at a time (a date preset) instead of several. */
-  single?: boolean;
-}
-
-/** Another URL parameter that narrows the list (a library, a version): a chip and Clear all. */
-export interface TableParam {
-  id: string;
-  title: string;
-  /** Set the value in mono (an ID, a ref). */
-  mono?: boolean;
-  /** The value in words for its chip (an account's name for its ID); the value itself if left out. */
-  format?: (value: string) => string;
-}
-
-/** What client mode needs of a query: a `useQuery` result whose data is the rows. */
-export interface ClientQuery<T extends RowData> {
-  data: readonly T[] | undefined;
-  isPending: boolean;
-  isError: boolean;
-  /** Why it failed, for a page that explains it (`model.error`). */
-  error?: unknown;
-  isPlaceholderData?: boolean;
-  refetch: () => unknown;
-}
-
-interface BaseOptions<T extends RowData> {
-  config: TableConfig;
-  /** The view as the route parsed it from the URL (`validateSearch`): its filters by name. */
-  search: TableSearch;
-  columns: ColumnDef<T>[];
-  getRowId: (row: T) => string;
-  filters?: readonly TableFilter[];
-  params?: readonly TableParam[];
-  /** Columns hidden until someone shows them in the Columns menu. */
-  initialColumnVisibility?: ColumnVisibilityState;
-  /**
-   * The URL parameter the search box writes, when `q` already belongs to the page (the library
-   * page's `q` is its search, so its articles table filters by `filter`). The route hands its
-   * value to the table as `search.q`.
-   */
-  qParam?: string;
-}
-
-export type DataTableOptions<T extends RowData> = BaseOptions<T> &
-  ({ source: ServerSource<T>; query?: never } | { query: ClientQuery<T>; source?: never });
-
-/** A table inside another page whose URL is not its own: the view lives in the component. */
-export type LocalDataTableOptions<T extends RowData> = Omit<BaseOptions<T>, "search" | "qParam"> & {
-  /** The whole bounded list (client mode). */
-  rows: readonly T[];
-};
-
-export interface DataTableModel<T extends RowData> {
-  table: Table<T>;
-  mode: "server" | "client";
-  filters: readonly TableFilter[];
-  params: readonly TableParam[];
-  /** 1-based. */
-  page: number;
-  size: PageSize;
-  sizes: readonly PageSize[];
-  /** Rows that match across every page, once known. */
-  total: number | undefined;
-  /** At least 1. */
-  pageCount: number;
-  /** The rows of the shown page. */
-  rows: Row<T>[];
-  /** How many rows come before the shown page. */
-  offset: number;
-  status: "pending" | "error" | "ready";
-  /** Why the rows failed to load (`status` is "error"), for a page that explains it. */
-  error: unknown;
-  /** Rows of the previous view stay on screen while the new ones load. */
-  busy: boolean;
-  /**
-   * Pages can be reached in one step (client mode, or a source that pages by offset): numbered
-   * jumps and Last are offered.
-   */
-  canJump: boolean;
-  /**
-   * The farthest page a jump reaches: `pageCount`, unless the list goes past the API's offset
-   * bound (more than 10,000 rows); the pages after it are reached with Next.
-   */
-  lastJump: number;
-  /** Any filter (the search box included) narrows the list. */
-  filtered: boolean;
-  /** Changes when what the rows answer changes (view, page or size), not on a refresh. */
-  viewKey: string;
-  q: string | undefined;
-  selected: (filter: string) => readonly string[];
-  param: (id: string) => string | undefined;
-  /** Rows per value of a filter (client mode; the server does not count them). */
-  counts: (filter: string) => ReadonlyMap<unknown, number> | undefined;
-  setQ: (q: string | undefined) => void;
-  setFilter: (filter: string, values: readonly string[]) => void;
-  setParam: (id: string, value: string | undefined) => void;
-  clearFilters: () => void;
-  goTo: (page: number) => void;
-  setSize: (size: PageSize) => void;
-  retry: () => unknown;
-  /** The table's frame: a page change scrolls its top into view. */
-  frameRef: RefObject<HTMLDivElement | null>;
-}
-
-type Patch = Record<string, string | number | undefined>;
-
-/** Writes part of the view (to the URL, or to the component in local mode). */
-type Write = (patch: Patch, keepPage: boolean) => void;
-
-/** Applies part of the view in the URL's form (`a,b` lists, no empty values). */
-function patched(prev: Record<string, unknown>, patch: Patch, keepPage: boolean) {
-  const next: Record<string, unknown> = { ...prev, ...patch };
-  if (!keepPage) delete next.page;
-  for (const [key, value] of Object.entries(next)) {
-    if (Array.isArray(value)) next[key] = value.length ? value.join(",") : undefined;
-    if (next[key] === undefined || next[key] === "") delete next[key];
-  }
-  return next;
-}
-
-/** Writes part of the view to the URL. */
-function useWriteSearch(): Write {
-  const navigate = useNavigate();
-  return (patch, keepPage) =>
-    // The current path and its hash (a section the page scrolled to); only its search changes.
-    // Scroll stays where it is (pagination scrolls the table's own top into view).
-    void navigate({
-      search: (prev: Record<string, unknown>) => patched(prev, patch, keepPage),
-      hash: true,
-      replace: true,
-      resetScroll: false,
-    } as never);
-}
+export type {
+  ClientQuery,
+  DataTableModel,
+  DataTableOptions,
+  LocalDataTableOptions,
+  TableFilter,
+  TableParam,
+} from "./model/types";
 
 const columnId = <T extends RowData>(c: ColumnDef<T>): string | undefined =>
   c.id ?? ("accessorKey" in c && typeof c.accessorKey === "string" ? c.accessorKey : undefined);
 
 const NONE: readonly never[] = [];
-
-type Status = DataTableModel<RowData>["status"];
-
-/** Loaded, failed, or still on its way (no rows yet). */
-const statusOf = (data: unknown, isError: boolean | undefined): Status =>
-  data ? "ready" : isError ? "error" : "pending";
-
-/** The size as the URL writes it: left out at the default, so most links stay short. */
-const sizeParam = (size: PageSize) => (size === 20 ? undefined : size);
 
 /** Client mode: a facet column filters by "any of these values" unless it says otherwise. */
 function useTableColumns<T extends RowData>(
@@ -217,150 +77,12 @@ function useTableColumns<T extends RowData>(
   return { columns: shaped, columnIds: ids };
 }
 
-/** Server mode: the pages on either side, fetched while the reader looks at this one. */
-function usePrefetchNeighbours<T extends RowData>(
-  source: ServerSource<T> | undefined,
-  loaded: boolean,
-  page: number,
-  pageCount: number,
-  size: PageSize,
-) {
-  const client = useQueryClient();
-  const neighbours =
-    source && loaded
-      ? [page + 1, page - 1]
-          .filter((n) => n >= 1 && n <= pageCount)
-          .map((n) => pageQueryOptions(source, n, size))
-      : [];
-  const neighboursKey = JSON.stringify(neighbours.map((n) => n.queryKey));
-  const prefetch = useEffectEvent(() => {
-    for (const neighbour of neighbours) {
-      if (client.getQueryData(neighbour.queryKey) === undefined) {
-        void client.prefetchQuery(neighbour);
-      }
-    }
-  });
-  useEffect(() => {
-    if (neighboursKey !== "[]") prefetch();
-  }, [neighboursKey]);
-}
-
-/** A page past the end (rows went away, a hand-edited URL): show the last one instead. */
-function useClampPage(
-  ready: boolean,
-  page: number,
-  pageCount: number,
-  goTo: (page: number) => void,
-) {
-  const clamp = useEffectEvent(() => goTo(pageCount));
-  useEffect(() => {
-    if (ready && page > pageCount) clamp();
-  }, [ready, page, pageCount]);
-}
-
-/** The setters of the view: each writes the URL, and all but paging go back to page 1. */
-function viewSetters(
-  write: Write,
-  config: TableConfig,
-  size: PageSize,
-  filters: readonly TableFilter[],
-  params: readonly TableParam[],
-  qParam = "q",
-) {
-  const keep = sizeParam(size);
-  return {
-    setQ: (q: string | undefined) => write({ [qParam]: q, size: keep }, false),
-    setFilter: (id: string, values: readonly string[]) =>
-      write({ [id]: values.length ? values.join(",") : undefined, size: keep }, false),
-    setParam: (id: string, value: string | undefined) => write({ [id]: value, size: keep }, false),
-    clearFilters: () =>
-      write(
-        Object.fromEntries([
-          [qParam, undefined],
-          ...filters.map((f) => [f.id, undefined]),
-          ...params.map((p) => [p.id, undefined]),
-          ["size", keep],
-        ]),
-        false,
-      ),
-    setSize: (next: PageSize) => {
-      rememberSize(config, next);
-      write({ size: sizeParam(next) }, false);
-    },
-  };
-}
-
-/** Any filter (the search box included) narrows the list. */
-const isFiltered = (
-  values: Readonly<Record<string, unknown>>,
-  filters: readonly TableFilter[],
-  params: readonly TableParam[],
-) =>
-  Boolean(values.q) ||
-  filters.some((f) => valuesOf(values[f.id]).length > 0) ||
-  params.some((p) => values[p.id] !== undefined);
-
-/** Where the rows come from, the same shape in both modes. */
-interface Feed<T extends RowData> {
-  rows: readonly T[] | undefined;
-  status: Status;
-  error: unknown;
-  /** Rows of the previous view are shown while the new ones load. */
-  busy: boolean;
-  retry: () => unknown;
-}
-
-/** Server mode: one numbered page of the source (idle without one). */
-function useServerFeed<T extends RowData>(
-  source: ServerSource<T> | undefined,
-  page: number,
-  size: PageSize,
-) {
-  const query = useQuery({
-    ...pageQueryOptions((source ?? NO_SOURCE) as ServerSource<T>, page, size),
-    enabled: Boolean(source),
-  });
-  const feed: Feed<T> & { total: number | undefined; loaded: boolean } = {
-    rows: query.data?.rows,
-    total: query.data?.total,
-    status: statusOf(query.data, query.isError),
-    error: query.error ?? undefined,
-    busy: Boolean(query.isPlaceholderData),
-    retry: () => query.refetch(),
-    loaded: Boolean(query.data) && !query.isPlaceholderData,
-  };
-  return feed;
-}
-
-/** Client mode: the whole bounded list from one query. */
-const clientFeed = <T extends RowData>(query: ClientQuery<T> | undefined): Feed<T> => ({
-  rows: query?.data,
-  status: statusOf(query?.data, query?.isError),
-  error: query?.isError ? query.error : undefined,
-  busy: Boolean(query?.isPlaceholderData),
-  retry: () => query?.refetch(),
-});
-
-/** The sort as the API writes it, from the header the person pressed. */
-function sortWriter(write: Write, sorting: SortingState, defaultSort: string | undefined) {
-  return (updater: Updater<SortingState>) => {
-    const sort = sortOf(typeof updater === "function" ? updater(sorting) : updater);
-    write({ sort: sort === defaultSort ? undefined : sort }, false);
-  };
-}
-
 /**
  * Client mode sorts, filters, pages and counts facets in the browser (the row models in
  * `features`); server mode leaves all of it to the API and only says how many rows there are.
  */
 const rowCountOf = (server: boolean, total: number | undefined) =>
   server ? { rowCount: total ?? -1 } : {};
-
-/** A narrowing parameter's value from the URL, when it has one. */
-const paramOf = (values: Readonly<Record<string, unknown>>, id: string) => {
-  const value = values[id];
-  return typeof value === "string" && value ? value : undefined;
-};
 
 export function useDataTable<T extends RowData>(options: DataTableOptions<T>): DataTableModel<T> {
   return useTableModel(options, useWriteSearch());

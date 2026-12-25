@@ -7,10 +7,9 @@ from exactdocs.retrieval.models._search._cache._entries import (
 )
 from exactdocs.retrieval.models._search._cache._lookups import AgentCacheLookup
 from exactdocs.retrieval.models._search._cache._questions import question_terms
-from exactdocs.retrieval.models._search._cache._scopes import AgentCacheAudience, AgentCacheScope
+from exactdocs.retrieval.models._search._cache._scopes import AgentCacheScope
 
 __all__ = [
-    "AgentCacheAudience",
     "AgentCacheLookup",
     "AgentCacheScope",
     "CachedAgentAnswer",

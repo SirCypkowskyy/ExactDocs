@@ -8,6 +8,7 @@ content, so its text is never lost.
 from collections.abc import Iterator
 from xml.etree.ElementTree import Element  # ruff: ignore[suspicious-xml-etree-import] - a type
 
+from exactdocs.ingestion.adapters.driven.markup.docbook._attributes import fence_language
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.docbook._inline import (
     image,
@@ -16,6 +17,7 @@ from exactdocs.ingestion.adapters.driven.markup.docbook._inline import (
     piece,
     plain,
     raised,
+    see,
 )
 from exactdocs.ingestion.adapters.driven.markup.docbook._lists import items, terms
 from exactdocs.ingestion.adapters.driven.markup.docbook._tables import table
@@ -27,11 +29,13 @@ from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
 )
 from exactdocs.ingestion.constants._markup import (
     _ADMONITIONS,
+    _ALTERNATIVES,
     _DROPPED,
     _IMAGES,
     _LISTS,
     _PARAGRAPH_START,
     _QUOTES,
+    _SEES,
     _SPACE,
     _SYNOPSES,
     _SYNTAX_MARKS,
@@ -63,7 +67,7 @@ def blocks(element: Element, context: Context, skip: str = "") -> list[str]:
             written.extend(block(child, context))
             run = []
         else:
-            run.append(piece(child, context))
+            run.append(piece(child, context, element.tag))
         run.append(escape(child.tail or ""))
     written.extend(_paragraph(run))
     return written
@@ -83,7 +87,8 @@ def block(element: Element, context: Context) -> list[str]:
     if tag in _DROPPED:
         return []
     if tag in _VERBATIM:
-        return [fence("".join(_verbatim(element)).strip("\n"), element.get("language", ""))]
+        code = "".join(_verbatim(element)).strip("\n")
+        return [fence(code, fence_language(element.get("language", "")))]
     if tag in _SYNOPSES:
         return [fence(command_line(element) if tag == "cmdsynopsis" else plain(element), "")]
     if tag in _ADMONITIONS:
@@ -95,7 +100,7 @@ def block(element: Element, context: Context) -> list[str]:
 
 
 def _container(element: Element, context: Context) -> list[str]:
-    """Write a table, quote, image, bridge head, reference name or section-like element.
+    """Write a table, quote, image, one-line paragraph, reference name or section-like element.
 
     Args:
         element: The element.
@@ -111,10 +116,11 @@ def _container(element: Element, context: Context) -> list[str]:
         inner = "\n\n".join(blocks(element, context))
         return [prefixed(inner, "> ", "> ")] if inner else []
     if tag in _IMAGES:
-        written = image(element)
+        words = (b for c in element if c.tag in _ALTERNATIVES for b in blocks(c, context))
+        return [written] if (written := image(element)) else list(words)
+    if tag in _SEES or tag == "bridgehead":
+        written = see(element, context) if tag in _SEES else f"**{inline(element, context)}**"
         return [written] if written else []
-    if tag == "bridgehead":
-        return [f"**{inline(element, context)}**"]
     if tag == "refnamediv":
         return _names(element, context)
     return _section(element, context)
@@ -143,7 +149,7 @@ def _section(element: Element, context: Context) -> list[str]:
 
 
 def _titled(element: Element, context: Context, written: list[str]) -> list[str]:
-    """Put a block's own title, in bold, before its blocks.
+    """Put a block's own title (and subtitle), in bold, before its blocks.
 
     Args:
         element: The block.
@@ -153,8 +159,8 @@ def _titled(element: Element, context: Context, written: list[str]) -> list[str]
     Returns:
         The blocks, the title first when it has one.
     """
-    title = element.find("title")
-    text = inline(title, context) if title is not None else ""
+    titles = (inline(c, context) for c in element if c.tag in {"title", "subtitle"})
+    text = ". ".join(t for t in titles if t)
     return inline_first(written, f"**{text}**") if text else written
 
 

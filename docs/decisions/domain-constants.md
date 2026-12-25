@@ -56,16 +56,11 @@ none of these constants.
    `constants/` that defines the name (`constants/_queries.py`, or `constants/_indexes/` for one
    of retrieval's backends). That is how private names were already imported. Where the facade
    already holds a name, a module may read it there when that keeps its import block from
-   growing: retrieval's `libsql_index.py` reads the four FTS5 names from the facade on one line.
+   growing: retrieval's `libsql_index/_search.py` reads the four FTS5 names from the facade on one line.
 3. A module over the size limit that would grow if its import were split by topic module keeps
    its import from the facade, and the facade keeps the names it reads. A module with a
-   `module-size` row cannot grow. Today that is:
-    - retrieval's `adapters/driving/http.py`: 12 request limits and field descriptions
-      nothing else reads;
-    - ingestion's `adapters/driving/http.py` and `adapters/driving/dbos_worker.py`: 3 names;
-    - ingestion's `models/_unsplit.py` and `use_cases/_unsplit.py`, which #886 and #885 are
-      cutting into modules: 50 names. Their imports are left alone so that those cuts do not
-      conflict with this one.
+   `module-size` row cannot grow. The modules this rule was written for are split:
+   retrieval's `adapters/driving/http.py` (#1134) and ingestion's (#885, #886, #1135).
 
    When such a module is split under the limit, the names that only it read can leave the
    facade.

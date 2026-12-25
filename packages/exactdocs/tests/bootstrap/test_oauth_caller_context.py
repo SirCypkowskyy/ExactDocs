@@ -7,9 +7,9 @@ import pytest
 from fastapi import FastAPI, Request
 from fastmcp.server.auth import AccessToken
 
+from exactdocs.bootstrap._routes.identity import protected_router
 from exactdocs.bootstrap.access import caller
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.http import _protected_router
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.adapters.driving.mcp import ApiTokenVerifier
 from exactdocs.identity.dtos import AccountSummary, ApiTokenIdentity, ExternalTokenIdentity
@@ -151,7 +151,7 @@ async def test_protected_asgi_requests_restore_parent_caller_context(outcome: st
             else AccountSummary(id="session", username="session", role="user")
         )
 
-    router = _protected_router(container, authenticate)
+    router = protected_router(container, authenticate)
     entered = asyncio.Event()
     release = asyncio.Event()
 

@@ -16,6 +16,8 @@ What goes where:
 - ``_wire/``: how the container builds each domain module, how it starts the AI models, and
   the worker and release check it runs beside them. Private to bootstrap: each builder has
   one caller.
+- ``_routes/``: how ``http`` adds identity's and ingestion's routers and who may call them.
+  Private to bootstrap too.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
   domains it asks.
@@ -49,7 +51,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `cli/` | The ``exactdocs`` command line and what its commands do. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
 | `constants.py` | Constants of ``exactdocs.bootstrap`` that its root modules read. |
-| `container.py` | Compose the application's adapters, domain modules and background services. |
+| `container/` | Compose the application's adapters, domain modules and background services. |
 | `errors.py` | Errors any part of the composition root raises. |
 | `http.py` | Build the HTTP application and its REST, MCP and web routes. |
 | `_indexes.py` | Choose the database search and vector adapters. |
@@ -58,6 +60,8 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
+| `resource_listing.py` | ``ExactDocsMCP``: the MCP server class that pages ``resources/list`` stably. |
+| `_routes/` | How the HTTP application puts the domains' routers and MCP tools together. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
 | `serving/` | What REST and MCP need around the domains while they answer requests. |
 | `settings/` | Load and validate ExactDocs configuration from the environment and files. |

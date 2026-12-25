@@ -1,6 +1,7 @@
 """How an import reads one batch of files: their text, or the article another markup converts to."""
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from exactdocs.ingestion.models import (
 from exactdocs.ingestion.ports.driven import GitGateway, JobProgress
 from exactdocs.ingestion.use_cases._imports._markup import MarkupReaders
 from exactdocs.ingestion.use_cases._imports._parsing._batch_input import BatchInput
+from exactdocs.ingestion.use_cases._imports._reading._converters import VersionConverters
 from exactdocs.ingestion.use_cases._imports._reading._files import load_file
 from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFiles
 from exactdocs.ingestion.use_cases._imports._skips import Skip
@@ -35,6 +37,23 @@ class BatchReader:
     """The most bytes one article may have; a bigger one is skipped."""
     max_import_bytes: int
     """The most bytes of text the version's articles may add up to."""
+
+    def converters(self, paths: Sequence[str]) -> VersionConverters:
+        """Prepare the converters of a version; its files are read once a batch needs one.
+
+        Args:
+            paths: The version's selected files.
+
+        Returns:
+            The converters, for every batch.
+        """
+        return VersionConverters(
+            gateway=self.gateway,
+            markup=self.markup,
+            paths=paths,
+            max_article_bytes=self.max_article_bytes,
+            max_import_bytes=self.max_import_bytes,
+        )
 
     async def read(
         self, folder: Path, given: BatchInput, progress: JobProgress
@@ -73,7 +92,11 @@ class BatchReader:
         return read, used
 
     async def converted(
-        self, folder: Path, read: list[tuple[str, str, str] | Skip], used: int
+        self,
+        folder: Path,
+        converters: VersionConverters,
+        read: list[tuple[str, str, str] | Skip],
+        used: int,
     ) -> tuple[list[tuple[str, str, str | ParsedArticle] | Skip], int]:
         """Convert the files read in other markups into articles, keyed by what they depend on.
 
@@ -82,6 +105,7 @@ class BatchReader:
 
         Args:
             folder: The checkout's folder.
+            converters: The version's converters.
             read: Each file's ``(path, blob SHA, text)`` or skip.
             used: The bytes of text used so far.
 
@@ -99,7 +123,7 @@ class BatchReader:
             path, _, text = item
             lowered = path.lower()
             converter = next(
-                (c for c in self.markup.converters if lowered.endswith(c.suffixes)), None
+                (c for c in await converters.get(folder) if lowered.endswith(c.suffixes)), None
             )
             if converter is None:
                 reason = f"{markup_name(path)} is not converted here"
@@ -113,6 +137,6 @@ class BatchReader:
             if isinstance(converted, NotThisMarkup):
                 result.append(Skip(code=ProblemCode.UNPARSABLE, reason=converted.reason))
                 continue
-            key = converted_key(path, text, files.read_files, converter.version)
+            key = converted_key(path, text, files.read_files, converter.version, converted.used)
             result.append((path, key, converted_article(path, converted)))
         return result, used

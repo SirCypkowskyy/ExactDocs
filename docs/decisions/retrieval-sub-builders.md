@@ -27,7 +27,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
-| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
+| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container/`, `bootstrap/ai/stand_ins.py` |
 | **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) and #980 (record fields count) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
@@ -71,10 +71,9 @@ exported from `exactdocs.retrieval`:
 
 Every old argument is a field of exactly one record, under the same name and with the same
 default. `agent_cache_scope` keeps its default, `"library"`, but its type and description
-changed. Its type is now `AgentCacheAudience`, a `Literal["library", "caller"]` alias in
-`retrieval.models` that the settings (`[ai.agentic_cache] scope`) and
-`AgentAnswerCaching.audience` share. Its description was reworded to fit the field. `clock` and
-`tracer` stay loose: most tests pass one of them and nothing else.
+changed. Its type is now `AgentCacheAudience`, a `StrEnum` in `retrieval.kinds` that the settings
+(`[ai.agentic_cache] scope`) and `AgentAnswerCaching.audience` share. Its description was reworded
+to fit the field. `clock` and `tracer` stay loose: most tests pass one of them and nothing else.
 
 A record groups the adapters one caller supplies together. Grouping them was the only way to
 keep the build's signature from naming every port: the origins rule counts annotations. A
@@ -127,7 +126,7 @@ Both now take `retrieval: RetrievalStandIns | None`, a frozen record in
 were. `ReadSide.build` hands each field to the `_retrieval_inputs.py` function that took the
 parameter before, so every stand-in reaches the same place with the same meaning.
 
-- The record follows `SignInStandIns` (`bootstrap/access/sign_in.py`), which `Container.build`
+- The record follows `SignInStandIns` (`bootstrap/access/sign_in/`), which `Container.build`
   already took for the identity domain's stand-ins: the same shape, named for the domain it
   stands in for.
 - It lives in `bootstrap/ai/` because its five fields are retrieval's AI adapters. The packages
@@ -242,7 +241,7 @@ the ports they name now come from more than one module:
 | `built_pipelines` | 12 | 13 |
 | `model_providers` in `_retrieval_inputs.py` | 6 | 8 |
 | `Generation.build` in `bootstrap/_wire/generation.py` | 8 | 9 |
-| `AiModels`' methods in `bootstrap/ai/models.py` | 11 to 12 | 12 to 13 |
+| `AiModels`' methods in `bootstrap/ai/models/` | 11 to 12 | 12 to 13 |
 | `AiRuntime.model_factory` in `bootstrap/ai/runtime.py` | 4 | 5 |
 
 `RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and

@@ -14,7 +14,7 @@
 Everything ExactDocs stores lives in the **data directory**: `EXACTDOCS_DATA_DIR`, which the Docker
 image sets to `/data`, else the platform user-data directory (so `uvx` and stdio MCP share it).
 
-`bootstrap/storage/database.py`:
+`bootstrap/storage/database`:
 
 - creates it, and refuses to start if it is not writable;
 - opens one SQLite file in it (`EXACTDOCS_DATABASE_URL` overrides the path);
@@ -39,11 +39,11 @@ What changes:
 
 ### The same adapters
 
-- The SQLAlchemy Core adapters in `adapters/driven/sqlite.py` (identity's `sqlite/` package) run on
-  both dialects.
+- The SQLAlchemy Core adapters in `adapters/driven/sqlite.py` or its `sqlite/` package run on both
+  dialects.
 - The little that differs is chosen from the engine's dialect: `ON CONFLICT` inserts through the
   dialect's `insert`, JSON tag lists through `json_each` or `json_array_elements_text`.
-- Only search has adapters of its own (`postgres_fts.py` and `pg_search.py`, below).
+- Only search has adapters of its own (`postgres_fts` and `pg_search`, below).
 - The adapter contract tests run every SQL adapter on both.
 
 ### Turn-taking
@@ -295,7 +295,7 @@ databases that bootstrap owns. All processes must be stopped. No domain is invol
 ## Search index format and `exactdocs reindex` (E10-04)
 
 - `retrieval_search_format` holds the format the FTS5 table was built in (`FORMAT` in
-  `retrieval.adapters.driven.sqlite_fts`), read through the `SearchIndexMaintenance` port
+  `retrieval.constants._indexes._sqlite`), read through the `SearchIndexMaintenance` port
   (`GetSearchIndexState`, `RebuildSearchIndex`).
 - A change to how entries are made from chunks bumps `FORMAT`. The old index keeps answering, and
   `/api/health` reports `reindex_required` until the operator runs `exactdocs reindex` (local).
@@ -316,9 +316,9 @@ See *Upgrades* in [Releasing](../releasing/upgrades.md).
   `down_revision` to the current head if you rebased over another revision (a test fails if the
   history ever has two heads), then write the adapter.
 - **Adapters** live in `adapters/driven/sqlite.py`, or a `sqlite/` package of one module per
-  repository once that file outgrows the size limit (identity's), take the `AsyncEngine` and
-  describe their tables with Core `Table` objects (`catalog.adapters.driven.sqlite` is the
-  reference).
+  repository once that file outgrows the size limit (as in identity, catalog and retrieval), take
+  the `AsyncEngine` and describe their tables with Core `Table` objects
+  (`catalog.adapters.driven.sqlite` is the reference).
     - They run in the same adapter contract test as the in-memory adapter.
     - SQLAlchemy, Alembic and aiosqlite are imported only by driven adapters and `bootstrap`
       (architecture test).
@@ -331,8 +331,8 @@ See *Upgrades* in [Releasing](../releasing/upgrades.md).
 `EXACTDOCS_DATABASE_URL=libsql://host?authToken=...` puts the database on a libSQL server (`sqld`,
 or Turso) with no change to any adapter.
 
-- `bootstrap/storage/libsql.py` registers `sqlite+libsql`: SQLite's async dialect over Turso's
-  `turso-serverless` DB-API driver (SQL over HTTP; the `libsql-database` extra, imported only
+- `bootstrap/storage/libsql` is the dialect `sqlite+libsql`, which `bootstrap/storage/database`
+  registers: SQLite's async dialect over Turso's `turso-serverless` DB-API driver (SQL over HTTP; the `libsql-database` extra, imported only
   there), run on a thread per connection through aiosqlite's `Connection` as `sqlite3` is.
 - The engine's dialect is `sqlite`, so every SQLite adapter, revision and query applies.
 - `is_libsql(engine)` tells it apart where something differs:

@@ -9,11 +9,11 @@ analyzer that keeps identifiers searchable, the keyword fields every search filt
 native hybrid query with its fallback.
 """
 
+import pickle  # ruff: ignore[suspicious-pickle-import]  # what DBOS stores
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from http import HTTPMethod
 from pathlib import Path
-from typing import get_args
 
 import pytest
 
@@ -27,13 +27,8 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
     ElasticVectorBackend,
     parse_options,
 )
-from exactdocs.retrieval.constants import (
-    ELASTIC_MIN_MAJOR,
-    ELASTICSEARCH_BACKEND,
-    OPENSEARCH_BACKEND,
-    ElasticFlavour,
-)
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
+from exactdocs.retrieval.kinds import ELASTIC_MIN_MAJOR, ElasticFlavour
 from exactdocs.retrieval.models import (
     ChunkId,
     EmbeddingSpace,
@@ -169,13 +164,24 @@ def test_the_settings_build_the_backend_and_refuse_bad_options(name: str) -> Non
 
 
 def test_each_engine_is_a_flavour_with_a_minimum_version() -> None:
-    flavours = get_args(ElasticFlavour.__value__)
-
-    assert flavours == (ELASTICSEARCH_BACKEND, OPENSEARCH_BACKEND) == tuple(ENGINES)
-    assert set(ELASTIC_MIN_MAJOR) == set(flavours)
-    for name in flavours:
+    assert [flavour.value for flavour in ElasticFlavour] == list(ENGINES)
+    assert set(ELASTIC_MIN_MAJOR) == set(ElasticFlavour)
+    for name in ElasticFlavour:
         built = ENGINES[name].search_backend({"url": "http://cluster:9200"})
         assert (built.name, built.cluster.flavour) == (name, name)
+
+
+@pytest.mark.parametrize("name", list(ENGINES))
+async def test_a_backend_s_name_is_plain_text_in_messages_and_stored_errors(name: str) -> None:
+    # Messages quote the name with !r, and a job stores the error pickled: no enum in either.
+    options = {"url": "http://cluster:9200"}
+    for backend in (ENGINES[name].search_backend(options), ENGINES[name].vector_backend(options)):
+        assert repr(backend.name) == repr(name)
+        with pytest.raises(IndexBackendUnavailableError) as raised:
+            await backend.cluster.send(HTTPMethod.GET, "/")
+
+        assert str(raised.value) == f"the index backend '{name}' is unavailable: 'not opened'"
+        assert b"ElasticFlavour" not in pickle.dumps(raised.value)
 
 
 @pytest.mark.parametrize("name", list(ENGINES))

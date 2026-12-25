@@ -83,6 +83,7 @@ class ArticleBatches:
         chunks: dict[str, tuple[ArticleChunk, ...]] = {}
         stored: set[str] = set()
         used = taken = 0
+        converters = self.reader.converters(paths)
         for start in range(0, total, self.batch_files):
             files = paths[start : start + self.batch_files]
             batch = await self.checkpoints.step(
@@ -99,6 +100,7 @@ class ArticleBatches:
                         source=source,
                         config_hash=config_hash,
                         chunker=chunker,
+                        converters=converters,
                         library=library,
                         ref=ref,
                     ),
@@ -140,7 +142,7 @@ class ArticleBatches:
         """
         folder = await checkout.folder()
         read, used = await self.reader.converted(
-            folder, *await self.reader.read(folder, given, progress)
+            folder, given.converters, *await self.reader.read(folder, given, progress)
         )
         files = [
             (path, sha)

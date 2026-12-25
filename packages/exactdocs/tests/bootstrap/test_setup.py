@@ -7,8 +7,8 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from app_lifespan import without_lifespan
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 
@@ -22,10 +22,11 @@ def container() -> Container:
 
 @pytest.fixture
 async def client(container: Container) -> AsyncIterator[httpx.AsyncClient]:
-    transport = httpx.ASGITransport(app=create_app(container))
     async with (
-        container.running(),
-        httpx.AsyncClient(transport=transport, base_url="http://localhost") as client,
+        without_lifespan(container) as app,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
+        ) as client,
     ):
         yield client
 

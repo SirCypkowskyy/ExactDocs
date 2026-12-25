@@ -100,16 +100,32 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       `document-attributes.adoc`) are substituted for `{name}`; one the repository does not define
       stays as written. `ifdef` / `ifndef` / `ifeval` are evaluated on them. Nothing is run:
       Asciidoctor extensions and attributes set by a build (`-a name=value`) are not known.
+    - AsciiDoc and reStructuredText: a table whose spans, repeated cells or short rows would write
+      far more than its source holds is kept as its source text, with a `markup` problem. The
+      limit is the budget of 2,097,152 characters an article has for repeated text.
     - DocBook: each file is its own article, its titled sections (`chapter`, `sect1`...,
       `refentry`, `refsect1`...) the outline and the chunk boundaries. The entities its own
-      DOCTYPE declares and HTML's character entities (`&mdash;`) are expanded; any other entity
-      stays as written and is named in a `markup` problem. That covers PostgreSQL's `SYSTEM`
-      file entities and an entity a chapter uses but the book's DOCTYPE declares (`&zwsp;`,
-      `&version;`). Nothing is fetched, and XInclude is not followed. A cross reference to
-      another file shows its target's `id`. SGML that is not XML (PostgreSQL 10 and older) is
+      DOCTYPE declares, those the book's DOCTYPE declares (PostgreSQL's `&zwsp;`) and HTML's
+      character entities (`&mdash;`) are expanded. Any other entity stays as written and is
+      named in a `markup` problem. A `SYSTEM` entity (a chapter's file) stays as written too, and
+      is named only when its file is not among the selected ones.
+    - DocBook: files a DOCTYPE reads declarations from (`<!ENTITY % version SYSTEM "version.sgml">`)
+      must be inside the selected paths. Nothing is fetched, and a file that the project's
+      build makes is not in the repository: PostgreSQL's `&version;` stays as written.
+    - DocBook: a cross reference shows its target's title and links to its section, in the same
+      file or another selected one. One to an `id` that no selected file has shows the `id`.
+      An `id` and a DocBook 5 `xml:id` count alike. XInclude is not followed. SGML that is not XML (PostgreSQL 10 and older) is
       imported as plain text with a `markup` problem, and so is a file whose elements nest more
       than 32 deep or whose Markdown would pass 4,194,304 characters. The titles that entities and cross
       references repeat share one budget of 2,097,152 characters; past it a cross reference is not linked.
+    - DocBook: a table cell that spans columns or rows has its text in the first of them; the
+      others are empty, as Markdown tables have no merged cells. A table with more than 64 columns
+      is written as a list of its rows. A listing's `language` is kept when it is one word of
+      letters, digits and `_ + # . -`.
+    - A release that changes how DocBook is written changes stored articles at the next import that
+      reads them, which gives all DocBook articles of the version new chunks and vectors. Until
+      then they stay as they are. A branch is imported again when it has a new commit. For a tag,
+      change the library's paths or remove the version and add it again.
     - On upgrade to the release that reads DocBook, a library with no paths, or with paths that
       already cover `.sgml` files, gets those files as articles at its next import; until then
       they were not imported. `.xml` files arrive only once a path names `.xml`.

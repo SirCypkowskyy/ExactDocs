@@ -16,13 +16,25 @@ MAX_INCLUDES: Final[int] = 64
 root's ``conf.py`` counted; more are left out with a problem."""
 MAX_INCLUDE_DEPTH: Final[int] = 8
 """How deep ``include`` directives may nest (a file included by an included file is depth 2)."""
+_MAX_PARAMETER_REFERENCES: Final[int] = 100_000
+"""How many references to files of declarations (``%name;``) the DOCTYPEs of one version's DocBook
+files may have followed; each such file is read once, and all of them count as one article's
+includes."""
 _MAX_FRAGMENT_DEPTH: Final[int] = 8
 """How deep the content of unknown directives is parsed again inside each other."""
 _MAX_REPEATED: Final[int] = 2 * 2**20
 """How many characters one article may get from text it defines once and uses again (a title, a
-URL, a substitution, an attribute); past that the references stay as written."""
+URL, a substitution, an attribute); past that the references stay as written. What a table adds to
+its source (empty and repeated cells) counts too; past the budget the table is kept as text."""
 _SUBSTITUTION_COST: Final[int] = 256
 """What a substitution costs on top of its text: each use copies document nodes, however short."""
+_EMPTY_CELL_COST: Final[int] = 64
+"""What a table cell that is not in the source costs: docutils makes document nodes for each."""
+_USUAL_COLUMNS: Final[int] = 64
+"""The widest drawn table that costs nothing for its width."""
+_CHARACTERS_READ_PER_COST: Final[int] = 16
+"""docutils reads a drawn table's text once per column; this many reads past the usual width cost
+as much as one repeated character."""
 _MAX_SOURCE_ROOT_DEPTH: Final[int] = 16
 """Folders above an article looked in for the Sphinx ``conf.py`` that marks its source root."""
 MAX_MARKUP_REASON: Final[int] = 500

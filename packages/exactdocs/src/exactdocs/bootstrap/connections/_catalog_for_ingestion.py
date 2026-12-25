@@ -19,6 +19,13 @@ from exactdocs.bootstrap.bridges import (
     CatalogVersionCopier,
     CatalogVersionPublisher,
 )
+from exactdocs.bootstrap.connections._library_for_ingestion import (
+    library_ids,
+    library_logos,
+    library_settings,
+    library_sources,
+    library_texts,
+)
 from exactdocs.catalog import CatalogModule
 
 
@@ -66,9 +73,7 @@ class CatalogForIngestion:
             The bridges.
         """
         return cls(
-            sources=CatalogLibrarySources(
-                get_library=catalog.get_library, list_renames=catalog.list_renames
-            ),
+            sources=library_sources(catalog),
             versions=CatalogVersionPublisher(
                 store_manifest=catalog.store_manifest,
                 activate_manifest=catalog.activate_manifest,
@@ -83,10 +88,8 @@ class CatalogForIngestion:
                 set_imported_tags_of=catalog.set_imported_tags,
             ),
             copier=CatalogVersionCopier(copy_manifest=catalog.copy_manifest),
-            logos=CatalogLibraryLogos(
-                get_library=catalog.get_library, apply_logo=catalog.apply_logo
-            ),
-            library_ids=CatalogLibraryIds(get_library=catalog.get_library),
+            logos=library_logos(catalog),
+            library_ids=library_ids(catalog),
             creation_library_ids=CatalogCreationIds(
                 is_library_id_taken=catalog.is_library_id_taken
             ),
@@ -95,7 +98,7 @@ class CatalogForIngestion:
             ),
             collector=CatalogCollector(collect_garbage=catalog.collect_garbage),
             manual_tags=CatalogManualTags(set_manual_tags=catalog.set_manual_tags),
-            settings=CatalogLibrarySettings(set_library_settings=catalog.set_library_settings),
-            texts=CatalogLibraryTexts(update_library=catalog.update_library),
+            settings=library_settings(catalog),
+            texts=library_texts(catalog),
             known_libraries=CatalogKnownLibraries(list_libraries=catalog.list_libraries),
         )

@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TestRouter } from "@/shared/lib/test-router";
-import { type ArticleSummary, buildRows } from "../model/browse";
+import type { ArticleSummary } from "../model/browse";
+import { buildRows } from "../model/tree-rows";
 import { FileTree } from "./file-tree";
 
 const article = (path: string): ArticleSummary => ({ path, title: "", tags: [], size: 10 });

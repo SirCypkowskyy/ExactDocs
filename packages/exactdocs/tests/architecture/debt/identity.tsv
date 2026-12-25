@@ -2,48 +2,15 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/argon2id.py	extra-clas
 packages/exactdocs/src/exactdocs/identity/adapters/driven/cloudflare_access.py	class-helper	_read_capped	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/cloudflare_access.py	class-helper	_signing_keys	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/cloudflare_access.py	class-helper	_text	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.OAuth2Provider	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.request_json	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.text	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	_active_membership	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	_member	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	github_api_url	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	module-size	lines	159
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_apply_roles	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_current_accounts	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_revision	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_same_rule	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryAccessLog	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryExternalIdentityRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryFailedSignInLog	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryLibraryGrantRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryPreferencesRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryPrivateLibraries	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryRoleRuleRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemorySessionRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemorySignInAttemptRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	extra-class	InMemoryTokenRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	module-size	lines	991
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper	_read_capped	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper	claim	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper	claim_strings	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper	request_json	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper	text	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	extra-class	OAuth2Provider	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	module-size	lines	42
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	claim_strings	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	request_json	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	text	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.claim_strings	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_claim	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_error	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_signing_keys	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_text	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_verify	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	secure_url	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	OidcProvider	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	_Discovery	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	module-size	lines	484
+packages/exactdocs/src/exactdocs/identity/adapters/driven/github/_api.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.request_json	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/github/_provider.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.OAuth2Provider	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/github/_provider.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.text	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/github/_provider.py	class-helper	github_api_url	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/memory/_external/_identities.py	class-helper	_revision	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/memory/_role_rules.py	class-helper	_same_rule	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2/_provider.py	extra-class	OAuth2Provider	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc/_provider.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.claim_strings	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc/_provider.py	extra-class	OidcProvider	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_choice	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_conflict_insert	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_flag	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
@@ -58,15 +25,11 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_gra
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_grant	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_grant_values	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_role_rules.py	class-helper	_set_roles	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
-packages/exactdocs/src/exactdocs/identity/adapters/driving/http.py	module-size	lines	1110
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessAssertionAsBearer	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
-packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
-packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	59
-packages/exactdocs/src/exactdocs/identity/ports/driven.py	module-size	lines	772
-packages/exactdocs/src/exactdocs/identity/ports/driving.py	module-size	lines	533
+packages/exactdocs/src/exactdocs/identity/module/_identity.py	builder-inputs	IdentityModule.build	5
 packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_passwords.py	class-helper	_remember	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_passwords.py	extra-class	ChangePasswordUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_preferences.py	extra-class	FindLeaderboardPeopleUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py

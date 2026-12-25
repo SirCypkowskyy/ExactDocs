@@ -12,12 +12,11 @@ from exactdocs.retrieval.adapters.driven.elastic_index._requests import (
 from exactdocs.retrieval.adapters.driven.elastic_index._vectors._queries import ElasticVectorQueries
 from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_PAGE,
-    OPENSEARCH_BACKEND,
     OPENSEARCH_COMBINATION,
     OPENSEARCH_HYBRID_WEIGHTS,
     OPENSEARCH_NORMALIZATION,
-    ElasticFlavour,
 )
+from exactdocs.retrieval.kinds import ElasticFlavour
 from exactdocs.retrieval.models import (
     ChunkId,
     EmbeddingSpace,
@@ -36,14 +35,14 @@ class ElasticVectorBackend(ElasticVectorQueries):
     """The spaces whose index is known to exist."""
 
     @property
-    def name(self) -> ElasticFlavour:
-        """The registered name (``elasticsearch`` or ``opensearch``)."""
-        return self.cluster.name
+    def name(self) -> str:
+        """The cluster's registered name, as plain text: messages quote it with ``!r``."""
+        return self.cluster.name.value
 
     async def open(self) -> None:
         """Connect and check the cluster; on OpenSearch, create the hybrid search pipeline."""
         await self.cluster.open()
-        if self.cluster.flavour != OPENSEARCH_BACKEND:
+        if self.cluster.flavour != ElasticFlavour.OPENSEARCH:
             return
         weights = list(OPENSEARCH_HYBRID_WEIGHTS)
         body = {

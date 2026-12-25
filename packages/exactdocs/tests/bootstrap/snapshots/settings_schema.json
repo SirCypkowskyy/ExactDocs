@@ -1,5 +1,14 @@
 {
   "$defs": {
+    "AgentCacheAudience": {
+      "description": "Who shares cached agentic answers (``[ai.agentic_cache] scope``).",
+      "enum": [
+        "library",
+        "caller"
+      ],
+      "title": "AgentCacheAudience",
+      "type": "string"
+    },
     "AgenticCacheSettings": {
       "additionalProperties": false,
       "description": "The agentic answer cache (``EXACTDOCS_AI__AGENTIC_CACHE__<FIELD>``, ``[ai.agentic_cache]``).\n\nA question similar enough to one answered agentically before, for the same version (manifest),\ntag filter, `llm` model and agentic limits, is answered from the earlier answer (`cache_hit`),\nre-checked against the version and the filter. Questions are compared with the embedding\nmodel when one is configured (hybrid: embeddings and words), else by their words (#100).",
@@ -26,14 +35,9 @@
           "title": "Threshold"
         },
         "scope": {
+          "$ref": "#/$defs/AgentCacheAudience",
           "default": "library",
-          "description": "`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares\nthe cached answers (one caller's answer, the model's justifications included, can be served to\nanother); `caller`, each caller is answered from their own questions only.",
-          "enum": [
-            "library",
-            "caller"
-          ],
-          "title": "Scope",
-          "type": "string"
+          "description": "`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares\nthe cached answers (one caller's answer, the model's justifications included, can be served to\nanother); `caller`, each caller is answered from their own questions only."
         },
         "ttl": {
           "default": "P7D",

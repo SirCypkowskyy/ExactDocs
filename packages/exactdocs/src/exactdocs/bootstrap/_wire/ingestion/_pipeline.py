@@ -9,8 +9,9 @@ from exactdocs.bootstrap._wire.ingestion._inputs import (
     import_extras,
     import_limits,
 )
+from exactdocs.bootstrap._wire.ingestion._locks import library_locks
 from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
-from exactdocs.bootstrap._wire.ingestion._webhooks import webhook_stores
+from exactdocs.bootstrap._wire.ingestion._triggers import auto_sync_store, webhook_stores
 from exactdocs.bootstrap.access.caller import current_person
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
@@ -21,15 +22,13 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.bootstrap.telemetry.setup import traced_job, traced_jobs
 from exactdocs.catalog import CatalogModule
-from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
+from exactdocs.ingestion import IngestionModule, collect_job, import_job
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
     DbosScheduleSwitch,
 )
-from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
 from exactdocs.ingestion.adapters.driven.sqlite import (
-    SqliteAutoSyncStore,
     SqliteCredentialVault,
     SqliteJobRepository,
 )
@@ -37,6 +36,7 @@ from exactdocs.ingestion.constants import SCHEDULE
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.ports.driven import (
     Chunker,
+    CredentialVault,
     GitGateway,
     GitRemote,
     JobHandler,
@@ -50,28 +50,10 @@ from exactdocs.retrieval import RetrievalModule
 from exactdocs_kernel import SystemClock
 
 
-def _library_locks(engine: AsyncEngine, purpose: str) -> LibraryLocks:
-    """Return per-library locks for one purpose (``tags``, ``settings``).
-
-    On PostgreSQL they are advisory locks every process shares; on SQLite one process runs jobs
-    and serves the API, so ``asyncio`` locks are enough.
-
-    Args:
-        engine: The app's database.
-        purpose: What the locks order; each purpose has its own.
-
-    Returns:
-        The locks.
-    """
-    if is_postgres(engine):
-        return PostgresLibraryLocks(engine=engine, purpose=purpose)
-    return TagLocks()
-
-
 def _imports(
     settings: Settings,
     providers: CatalogAndRetrievalForIngestion,
-    vault: SqliteCredentialVault,
+    vault: CredentialVault,
     tag_locks: LibraryLocks,
     gateway: GitGateway,
     chunker: Chunker | None,
@@ -118,7 +100,7 @@ def build_ingestion(
     *,
     catalog: CatalogModule,
     retrieval: RetrievalModule,
-    vault: SqliteCredentialVault,
+    vault: CredentialVault,
     access: IdentityAccessPolicy,
     remote: GitRemote,
     gateway: GitGateway,
@@ -147,7 +129,7 @@ def build_ingestion(
         The wired ingestion module.
     """
     providers = CatalogAndRetrievalForIngestion.of(catalog=catalog, retrieval=retrieval)
-    tag_locks = _library_locks(engine, "tags")
+    tag_locks = library_locks(engine, "tags")
     handlers, recovery_hooks = _imports(
         settings, providers, vault, tag_locks, gateway, chunker, renames, files
     )
@@ -176,11 +158,11 @@ def build_ingestion(
         recovery_hooks=recovery_hooks,
         manual_tags=providers.catalog.manual_tags,
         tag_locks=tag_locks,
-        settings_locks=_library_locks(engine, "settings"),
+        settings_locks=library_locks(engine, "settings"),
         settings=providers.catalog.settings,
         texts=providers.catalog.texts,
         runner=DbosJobQueue(),
-        auto_syncs=SqliteAutoSyncStore(engine=engine),
+        auto_syncs=auto_sync_store(engine),
         schedule_switch=DbosScheduleSwitch(SCHEDULE),
         embedder=providers.retrieval.embedder,
         checkpoints=DbosCheckpoints(),

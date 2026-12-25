@@ -174,8 +174,10 @@ nav = [
       { "Closed value sets are types" = "decisions/closed-value-sets.md" },
       { "Bootstrap's constants live with their subpackage" = "decisions/bootstrap-constants.md" },
       { "A domain's constants facade re-exports what other packages read" = "decisions/domain-constants.md" },
+      { "Inheritance is an exception with named cases" = "decisions/inheritance.md" },
       { "Retrieval's build takes records and delegates to sub-builders" = "decisions/retrieval-sub-builders.md" },
       { "The server names every request" = "decisions/request-id.md" },
+      { "DocBook files are indexed before they are converted" = "decisions/docbook-index.md" },
     ] },
   ] },
   { "Engineering" = [

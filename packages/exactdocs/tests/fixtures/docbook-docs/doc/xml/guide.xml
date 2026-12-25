@@ -6,5 +6,11 @@
   <section xml:id="install">
     <title>Installing Acme</title>
     <para>Download it from <link xlink:href="https://example.invalid/acme">the Acme site</link>.</para>
+    <programlisting language="sh&#10;x">acme --install
+# then start it</programlisting>
+  </section>
+  <section>
+    <title>Next Steps</title>
+    <para>Not installed yet? See <xref linkend="install"/>.</para>
   </section>
 </article>

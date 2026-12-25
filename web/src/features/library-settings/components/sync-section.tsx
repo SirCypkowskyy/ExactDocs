@@ -10,21 +10,17 @@ import { FormAlert } from "@/shared/ui/form-alert";
 import { refreshLibraries, reimportVersion, syncLibrary } from "../api/settings";
 import { pageMessages } from "../messages/page";
 import { syncMessages } from "../messages/sync";
+import { explainReimport, explainSync } from "../model/explain";
 import {
   type Activity,
-  explainReimport,
-  explainSync,
-  failureWords,
   type JobViews,
   type Problem,
   type ReimportedVersion,
-  reimportedRow,
   type SyncedLibrary,
   type SyncedVersion,
   shortSha,
-  statusWords,
-  syncHeadline,
 } from "../model/settings";
+import { failureWords, reimportedRow, statusWords, syncHeadline } from "../model/sync";
 import { SettingsSection } from "./settings-section";
 
 interface Props {

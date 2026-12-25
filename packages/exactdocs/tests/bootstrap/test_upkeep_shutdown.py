@@ -16,8 +16,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.exc import PendingRollbackError
 
-from exactdocs.bootstrap import container as container_module
-from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.container import Container, _upkeep
 from exactdocs.bootstrap.operations.embedding import RequeueLeader, requeue_nightly
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.dtos import QueuedEmbedding, QueueEmbeddingCommand
@@ -245,7 +244,7 @@ async def test_the_server_stops_when_an_error_replaces_the_upkeep_cancellation(
 async def test_the_server_cancels_the_upkeep_again_after_its_bound(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(container_module, "UPKEEP_STOP_SECONDS", 0.2)
+    monkeypatch.setattr(_upkeep, "UPKEEP_STOP_SECONDS", 0.2)
     queueing = StopsOnSecondCancellation()
     container = _with_queueing(tmp_path, queueing)
 
@@ -264,8 +263,8 @@ async def test_the_server_cancels_the_upkeep_again_after_its_bound(
 async def test_the_server_stops_after_its_bounds_when_the_upkeep_does_not_stop(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(container_module, "UPKEEP_STOP_SECONDS", 0.2)
-    monkeypatch.setattr(container_module, "UPKEEP_RECANCEL_SECONDS", 0.1)
+    monkeypatch.setattr(_upkeep, "UPKEEP_STOP_SECONDS", 0.2)
+    monkeypatch.setattr(_upkeep, "UPKEEP_RECANCEL_SECONDS", 0.1)
     queueing = IgnoresCancellation(error=RuntimeError("the connection was closed late"))
     container = _with_queueing(tmp_path, queueing)
     unhandled: list[dict[str, object]] = []

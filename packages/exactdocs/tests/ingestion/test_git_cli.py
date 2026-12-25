@@ -15,8 +15,9 @@ from typing import cast
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven import git_cli
-from exactdocs.ingestion.adapters.driven.git_cli import GitCli
+from exactdocs.ingestion.adapters.driven.git_cli import GitCli, _adapter
+from exactdocs.ingestion.adapters.driven.git_cli._answers import pick_fingerprint
+from exactdocs.ingestion.adapters.driven.git_cli._process._pipes import kill_group
 from exactdocs.ingestion.constants._git import _DRAIN_SECONDS
 from exactdocs.ingestion.errors import (
     GitNotInstalledError,
@@ -258,7 +259,7 @@ async def test_a_hanging_ssh_keygen_is_killed_and_leaves_no_pipe_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cli = fake_keygen(tmp_path, monkeypatch)
-    monkeypatch.setattr(git_cli, "_KEYGEN_SECONDS", 0.5)
+    monkeypatch.setattr(_adapter, "_KEYGEN_SECONDS", 0.5)
     before = open_files()
 
     assert await cli.host_key_fingerprint(repository("ssh://git@git.example.com/a/b")) is None
@@ -341,7 +342,7 @@ async def test_the_host_key_fingerprint_is_read_from_real_ssh_keygen_output(
 def test_the_fingerprint_is_the_sha256_field_with_ed25519_first(
     output: str, expected: str | None
 ) -> None:
-    assert git_cli._pick_fingerprint(output) == expected  # ruff: ignore[private-member-access]
+    assert pick_fingerprint(output) == expected
 
 
 async def test_a_flood_of_refs_is_cut_off_at_once_and_reported(tmp_path: Path) -> None:
@@ -365,7 +366,7 @@ def test_killing_a_group_left_with_only_a_zombie_is_not_an_error() -> None:
     try:
         os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)  # exited, not reaped
 
-        git_cli._kill_group(cast("Process", process))  # ruff: ignore[private-member-access]
+        kill_group(cast("Process", process))
     finally:
         process.wait()
 

@@ -178,7 +178,7 @@ def test_a_result_its_caller_dictates_is_exempt_by_name() -> None:
     def other(self, url):
         return [], {'url': url}
 """
-    assert tuples(code, "bootstrap/storage/libsql.py") == [("LibsqlDialect.other", 5)]
+    assert tuples(code, "bootstrap/storage/libsql/_dialect.py") == [("LibsqlDialect.other", 5)]
     assert len(tuples(code, "bootstrap/_wire.py")) == 2
     errors = "def call_errors() -> tuple[type[Exception], ...]:\n    return KeyError, OSError"
     assert not tuples(errors, "bootstrap/ai/models_sdk/_checks.py")
@@ -187,7 +187,7 @@ def test_a_result_its_caller_dictates_is_exempt_by_name() -> None:
 
 PINNED_DICTATED = frozenset(
     {
-        "exactdocs.bootstrap.storage.libsql.LibsqlDialect.create_connect_args",
+        "exactdocs.bootstrap.storage.libsql._dialect.LibsqlDialect.create_connect_args",
         "exactdocs.bootstrap.ai.models_sdk._checks.call_errors",
     }
 )

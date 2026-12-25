@@ -1,12 +1,14 @@
-import { ImageOff, Square, SquareCheck } from "lucide-react";
+import { Square, SquareCheck } from "lucide-react";
 import type { Token } from "markdown-it";
-import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { messages } from "../messages";
 import { CodeBlock } from "./code-block";
-import { CALLOUT_ICONS } from "./constants/markdown";
 import { type Budget, createBudget } from "./limits";
-import { anchorsOf, inertMdx, md, type Variant, variantOf } from "./parse";
+import { anchorsOf, inertMdx, md } from "./parse";
+import { Callout } from "./parts/callout";
+import { Img } from "./parts/image";
+import { type Node, textOf, tree } from "./parts/node";
 import "./prose.css";
 import { classifyLink } from "./urls";
 
@@ -28,87 +30,12 @@ export interface Where {
   docLink: (repoPath: string, hash: string, children: ReactNode) => ReactNode;
 }
 
-interface Node {
-  key: number;
-  token: Token;
-  children: Node[];
-}
-
-/** Tokens to a tree. An admonition's body is parsed here too, once, with the rest of the document. */
-function tree(tokens: readonly Token[], count = { next: 0 }): Node[] {
-  const root: Node[] = [];
-  const stack: Node[][] = [root];
-  for (const token of tokens) {
-    if (token.nesting === -1) {
-      stack.pop();
-      continue;
-    }
-    const inner = token.children
-      ? token.children
-      : token.type === "admonition"
-        ? md.parse(token.content, {})
-        : [];
-    const node: Node = { key: count.next++, token, children: [] };
-    (stack.at(-1) ?? root).push(node);
-    node.children = tree(inner, count);
-    if (token.nesting === 1) stack.push(node.children);
-  }
-  return root;
-}
-
 /** The renderer's own words (labels around the text, never the text itself). */
 type Texts = (typeof messages)["en"]["render"];
 
-/** A callout without a title shows its kind as the file wrote it: that is the document's word. */
-const titled = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
-
-function Callout({
-  kind,
-  title,
-  children,
-  collapsible,
-  open,
-}: {
-  kind: string;
-  title?: string | undefined;
-  children: ReactNode;
-  collapsible?: boolean;
-  open?: boolean;
-}) {
-  const t = useMessages(messages).render;
-  const variant: Variant = variantOf(kind);
-  const Icon = CALLOUT_ICONS[variant];
-  const head = (
-    <>
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <span>
-        {/* A title replaces the type's name: screen readers still hear which kind of note it is. */}
-        {title ? <span className="sr-only">{t.variant[variant]}: </span> : null}
-        {title || titled(kind)}
-      </span>
-    </>
-  );
-  return collapsible ? (
-    <details className={`doc-callout doc-${variant}`} open={open}>
-      <summary>{head}</summary>
-      <div className="doc-callout-body">{children}</div>
-    </details>
-  ) : (
-    <div role="note" className={`doc-callout doc-${variant}`}>
-      <p className="doc-callout-title">{head}</p>
-      <div className="doc-callout-body">{children}</div>
-    </div>
-  );
-}
-
 const attr = (token: Token, name: string) => String(token.attrGet(name) ?? "");
-const fenceLanguage = (info: string) => /[\w+#-]+/.exec(info.split(/\s/, 1)[0] ?? "")?.[0];
 
-/** The text of a subtree, for a table's name. */
-const textOf = (node: Node): string =>
-  node.token.type === "text" || node.token.type === "code_inline"
-    ? node.token.content
-    : node.children.map(textOf).join("");
+const fenceLanguage = (info: string) => /[\w+#-]+/.exec(info.split(/\s/, 1)[0] ?? "")?.[0];
 
 /** Headings get `doc-<anchor>` ids: the anchor itself (the chunk's) is only ever a URL fragment. */
 const idOf = (anchor: string) => `doc-${anchor}`;
@@ -186,35 +113,6 @@ function link(node: Node, ctx: Ctx) {
     default:
       return kids;
   }
-}
-
-function NoImage({ alt }: { alt: string }) {
-  const t = useMessages(messages).render;
-  return (
-    <span className="doc-noimage">
-      <ImageOff aria-hidden="true" className="size-4 shrink-0" />
-      <span>{t.noImage(alt)}</span>
-    </span>
-  );
-}
-
-/** An image that tries each source in turn, then shows its alt text. Size is not known: CSS bounds it. */
-function Img({ sources, alt }: { sources: readonly string[]; alt: string }) {
-  // `failed` counts the sources that errored. The caller keys this by `sources`, so a changed list
-  // (a late access answer adding the host fallback) starts again at the first.
-  const [failed, setFailed] = useState(0);
-  const src = sources[failed];
-  if (!src) return <NoImage alt={alt} />;
-  return (
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed((n) => n + 1)}
-    />
-  );
 }
 
 function image(token: Token, { where }: Ctx) {

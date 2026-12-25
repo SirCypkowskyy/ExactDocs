@@ -26,7 +26,7 @@ from sqlalchemy.pool import StaticPool
 import integration
 import libsql_backends
 from exactdocs.bootstrap.storage.constants import MIGRATIONS
-from exactdocs.bootstrap.storage.database import _upgrade
+from exactdocs.bootstrap.storage.database._startup import _upgrade
 
 pytestmark = pytest.mark.skipif(
     importlib.util.find_spec("libsql") is None, reason="needs the libsql package"

@@ -1,7 +1,6 @@
 """The spend ledger, model prices and budgets (docs/decisions/ai-retrieval/cost.md)."""
 
 from exactdocs.retrieval.models._spend._budgets import Budgets
-from exactdocs.retrieval.models._spend._history import SpendHistorySpan
 from exactdocs.retrieval.models._spend._ledger import SpendEntry, SpendKey
 from exactdocs.retrieval.models._spend._limits import BudgetCeiling, BudgetLimit, ReachedBudget
 from exactdocs.retrieval.models._spend._prices import (
@@ -21,7 +20,6 @@ __all__ = [
     "ModelPrice",
     "ReachedBudget",
     "SpendEntry",
-    "SpendHistorySpan",
     "SpendKey",
     "SpendWindow",
     "model_key",

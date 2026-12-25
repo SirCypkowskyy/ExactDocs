@@ -7,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import _pragma, migrate, open_database
+from exactdocs.bootstrap.storage.database import migrate, open_database
+from exactdocs.bootstrap.storage.database._startup import _pragma
 from exactdocs.bootstrap.storage.revisions import alembic_config
 
 BEFORE, AFTER = "6a1e4c9b2d75", "6f1d3b8a2c47"

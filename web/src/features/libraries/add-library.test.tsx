@@ -9,10 +9,10 @@ import { AddLibraryPage, LibrariesPage } from "./index";
 import {
   explainAddError,
   explainCheckError,
-  summarizeProblems,
   validateLibraryId,
   validateUrl,
 } from "./model/add-library";
+import { summarizeProblems } from "./model/skipped";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 /** How often the import screen polls its job (`importJobQueryOptions`). */

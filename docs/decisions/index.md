@@ -34,6 +34,7 @@
 | [Closed value sets are types](closed-value-sets.md) | `StrEnum`, not a documented `str` |
 | [Bootstrap's constants live with their subpackage](bootstrap-constants.md) | One `constants.py` per bootstrap subpackage, no re-exports |
 | [A domain's constants facade re-exports what other packages read](domain-constants.md) | Which names `exactdocs.retrieval.constants` and `exactdocs.ingestion.constants` re-export, and where the domains' own modules import the rest from |
+| [Inheritance is an exception with named cases](inheritance.md) | Which classes may inherit, and the limits on one class cut across modules |
 | [Retrieval's build takes records and delegates to sub-builders](retrieval-sub-builders.md) | Why `RetrievalModule.build` takes six records, how to add a sub-builder, and how they count for builder-origins |
 
 ## All decisions
@@ -80,3 +81,4 @@
 | Retrieval mode rules ([details](retrieval-mode-rules.md)) | A mode rule per account role or group, kept by retrieval (identity only names the role and groups);<br/>matching rules add up, `bm25` always allowed, no rule means every mode, no exception for operators;<br/>the mode is the call's, the account's own, the library's, the instance's, the best available;<br/>a call for a mode that is not allowed is refused (`mode_not_allowed`), a default falls back. Built in #731 |
 | Hybrid fusion ([details](hybrid-fusion.md)) | Convex, not RRF; query instructions on queries only |
 | Request IDs ([details](request-id.md)) | The server gives every HTTP request a random ID (`X-Request-Id`, `request_id` in errors) and adds it to the logged traceback as an exception note;<br/>an ID from the client is ignored; the web client shows it for a 5xx. Built in #1118 |
+| DocBook index ([details](docbook-index.md)) | A version's DocBook files are read for their entities and `id`s before any is converted;<br/>only what an article took from other files joins its key, so a new title gives new vectors only to the articles that show it. Built in #1094 and #863 |

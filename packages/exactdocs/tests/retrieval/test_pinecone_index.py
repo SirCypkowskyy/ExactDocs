@@ -17,17 +17,19 @@ from typing import Any
 import pytest
 from pinecone import PineconeConnectionError
 
-from exactdocs.retrieval.adapters.driven import pinecone_index
 from exactdocs.retrieval.adapters.driven.pinecone_index import (
     PineconeHybridVectorBackend,
     PineconeVectorBackend,
-    _parse_id,
-    _sparse,
-    _vector_id,
-    _version_prefix,
+    _connection,
     entry_terms,
     pinecone_options,
     vector_backend,
+)
+from exactdocs.retrieval.adapters.driven.pinecone_index._rows import (
+    parse_record_id,
+    record_id,
+    sparse_vector,
+    version_prefix,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -45,6 +47,7 @@ from exactdocs.retrieval.models import (
     search_terms,
 )
 from exactdocs.retrieval.ports import NativeHybrid
+from exactdocs_kernel import OutboundNetwork
 
 T0 = datetime(2026, 11, 23, tzinfo=UTC)
 LIB = "/acme/payments"
@@ -128,6 +131,7 @@ class FakeIndex:
     records: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
     queries: list[dict[str, Any]] = field(default_factory=list)
     down: bool = False
+    closed: list[str] = field(default_factory=list)
 
     def _ns(self, namespace: str) -> dict[str, dict[str, Any]]:
         if self.down:
@@ -182,7 +186,7 @@ class FakeIndex:
         )
 
     async def close(self) -> None:
-        pass
+        self.closed.append("index")
 
 
 @dataclass
@@ -197,16 +201,19 @@ class FakeClient:
 
     async def index(self, name: str = "", *, host: str = "") -> FakeIndex:
         self.opened_with = {"name": name, "host": host}
+        if name == "missing":
+            reason = "no index of that name"
+            raise PineconeConnectionError(reason)
         return self.index_
 
     async def close(self) -> None:
-        pass
+        self.index_.closed.append("client")
 
 
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeIndex:
     index = FakeIndex()
-    monkeypatch.setattr(pinecone_index, "AsyncPinecone", lambda **_: FakeClient(index))
+    monkeypatch.setattr(_connection, "AsyncPinecone", lambda **_: FakeClient(index))
     return index
 
 
@@ -274,12 +281,12 @@ def test_hybrid_makes_a_native_hybrid_backend() -> None:
     [("0f3a9c", "c1"), ("m#1", "a#b/c"), ("ü/x y", "%41"), ("m1", "")],
 )
 def test_a_vector_id_names_its_version_space_and_chunk(manifest_id: str, chunk_id: str) -> None:
-    vector_id = _vector_id(manifest_id, EmbeddingSpaceId(7), chunk_id)
+    vector_id = record_id(manifest_id, EmbeddingSpaceId(7), chunk_id)
     assert vector_id.isascii()
-    assert _parse_id(vector_id) == (manifest_id, 7, chunk_id)
-    assert vector_id.startswith(_version_prefix(manifest_id))
-    assert not _vector_id("m1", EmbeddingSpaceId(1), "x").startswith(_version_prefix("m"))
-    assert _parse_id("not-ours") is None
+    assert parse_record_id(vector_id) == (manifest_id, 7, chunk_id)
+    assert vector_id.startswith(version_prefix(manifest_id))
+    assert not record_id("m1", EmbeddingSpaceId(1), "x").startswith(version_prefix("m"))
+    assert parse_record_id("not-ours") is None
 
 
 def test_a_chunks_terms_are_those_a_query_matches_with_headings_counting_more() -> None:
@@ -290,11 +297,11 @@ def test_a_chunks_terms_are_those_a_query_matches_with_headings_counting_more() 
 
 
 def test_a_sparse_vector_is_unit_length_and_scaled() -> None:
-    sparse = _sparse({"retry": 3.0, "policy": 4.0}, scale=0.5)
+    sparse = sparse_vector({"retry": 3.0, "policy": 4.0}, scale=0.5)
     assert sparse is not None
     assert math.isclose(math.hypot(*sparse["values"]), 0.5)
     assert sorted(sparse["indices"]) == sparse["indices"]
-    assert _sparse({}) is None
+    assert sparse_vector({}) is None
 
 
 # ---------------------------------------------------------------- against the stand-in
@@ -311,6 +318,62 @@ async def test_start_refuses_an_index_it_cannot_use(fake: FakeIndex) -> None:
     fake.down = True
     with pytest.raises(IndexBackendUnavailableError, match="connection refused"):
         await opened({})
+
+
+async def test_a_start_that_fails_closes_what_it_opened(fake: FakeIndex) -> None:
+    fake.dimension = 0
+    with pytest.raises(IndexBackendUnavailableError, match="holds no dense vectors"):
+        await opened({})
+    assert fake.closed == ["index", "client"]
+    with pytest.raises(IndexBackendUnavailableError, match="no index of that name"):
+        await opened({"host": None, "index": "missing"})
+    assert fake.closed == ["index", "client", "client"]
+
+
+async def test_the_client_is_closed_even_if_the_index_client_fails(
+    fake: FakeIndex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refuse() -> None:
+        reason = "connection lost"
+        raise PineconeConnectionError(reason)
+
+    monkeypatch.setattr(fake, "close", refuse)
+    backend = await opened({})
+
+    with pytest.raises(PineconeConnectionError):
+        await backend.close()
+    await backend.close()  # nothing left to close
+
+    assert fake.closed == ["client"]
+
+
+@pytest.mark.parametrize(
+    ("where", "no_proxy", "proxy"),
+    [
+        ({"host": "https://docs.svc.pinecone.io"}, (), "http://proxy.corp.example:3128"),
+        ({"host": "https://docs.svc.pinecone.io"}, ("docs.svc.pinecone.io",), None),
+        ({"index": "docs"}, ("docs.svc.pinecone.io",), "http://proxy.corp.example:3128"),
+        ({"index": "docs"}, ("api.pinecone.io",), None),
+    ],
+)
+async def test_the_client_gets_the_key_the_timeout_the_proxy_and_the_ca_bundle(
+    monkeypatch: pytest.MonkeyPatch,
+    where: dict[str, str],
+    no_proxy: tuple[str, ...],
+    proxy: str | None,
+) -> None:
+    given: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        _connection, "AsyncPinecone", lambda **kw: given.append(kw) or FakeClient(FakeIndex())
+    )
+    network = OutboundNetwork(
+        https_proxy="http://proxy.corp.example:3128", no_proxy=no_proxy, ca_bundle="/ca.pem"
+    )
+    backend = vector_backend({**where, "api_key": "k", "timeout": 7}, network=network)
+
+    await backend.open()
+
+    assert given == [{"api_key": "k", "timeout": 7, "proxy_url": proxy, "ssl_ca_certs": "/ca.pem"}]
 
 
 async def test_an_index_is_opened_by_name_too(fake: FakeIndex) -> None:
@@ -357,6 +420,37 @@ async def test_a_version_is_deleted_by_its_id_prefix_in_every_space(fake: FakeIn
     assert len(fake.records["exactdocs"]) == 300
     await backend.drop_space(EmbeddingSpaceId(1))
     assert {i.split("#")[1] for i in fake.records["exactdocs"]} == {"2"}
+
+
+async def test_chunks_are_stored_with_their_tags_and_removed_by_id(fake: FakeIndex) -> None:
+    backend = await opened({})
+    v1 = manifest("m1")
+    for s in (space(1), space(2)):
+        await backend.put(
+            s, v1, [entry(v1, c, "x", (1.0, 0, 0), tags=("api", c)) for c in ("a", "b")]
+        )
+    assert fake.records["exactdocs"]["m1#1#a"]["metadata"]["tags"] == ["api", "a"]
+
+    await backend.remove(EmbeddingSpaceId(1), "m1", [ChunkId("a"), ChunkId("unknown")])
+
+    assert sorted(fake.records["exactdocs"]) == ["m1#1#b", "m1#2#a", "m1#2#b"]
+
+
+async def test_vectors_that_are_not_exactdocs_are_left_out_and_kept(fake: FakeIndex) -> None:
+    backend = await opened({})
+    v1 = manifest("m1")
+    await backend.put(space(), v1, [entry(v1, "a", "x", (1.0, 0, 0))])
+    ours = fake.records["exactdocs"]["m1#1#a"]
+    fake.records["exactdocs"] |= {"not-ours": ours, "m2#1#x": ours | {"metadata": {}}}
+
+    near = await backend.nearest(space(), ["m1"], [1, 0, 0], TagFilter(), 5)
+    assert [h.chunk_id for h in near] == ["a"]
+    assert await backend.held(EmbeddingSpaceId(1), None) == [  # m2 names no library
+        HeldVersion(manifest_id="m1", library=LIB, entries=1)
+    ]
+    assert await backend.held(EmbeddingSpaceId(1), "/other/library") == []
+    await backend.drop_space(EmbeddingSpaceId(1))
+    assert sorted(fake.records["exactdocs"]) == ["not-ours"]
 
 
 async def test_searches_are_filtered_to_the_space_versions_and_tags(fake: FakeIndex) -> None:
@@ -413,6 +507,10 @@ async def test_hybrid_ranks_the_query_words_and_its_vector_in_one_query(fake: Fa
     )
     assert [h.chunk_id for h in no_words] == ["meaning"]
     assert fake.queries[-1]["sparse_vector"] is None
+    fake.queries.clear()
+    assert await backend.hybrid(s, [], query, [1, 0, 0], TagFilter(), 2) == []
+    assert await backend.hybrid(s, ["m1"], query, [1, 0, 0], TagFilter(), 0) == []
+    assert fake.queries == []
 
 
 async def test_a_backend_that_does_not_answer_says_so(fake: FakeIndex) -> None:

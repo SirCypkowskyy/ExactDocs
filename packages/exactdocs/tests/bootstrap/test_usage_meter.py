@@ -5,11 +5,11 @@ import asyncio
 import pytest
 
 from exactdocs.bootstrap.access.caller import bind_caller, reset_caller
-from exactdocs.bootstrap.serving import usage_meter
 from exactdocs.bootstrap.serving.usage_meter import (
     MeteredAnswer,
     MeteredSearchAll,
     UsageMeter,
+    _flushing,
     flushing,
 )
 from exactdocs.retrieval.dtos import (
@@ -154,7 +154,7 @@ async def test_the_counts_are_written_while_serving_and_once_more_at_the_stop() 
 async def test_a_last_write_that_hangs_does_not_hold_the_stop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(usage_meter, "USAGE_STOP_SECONDS", 0.05)
+    monkeypatch.setattr(_flushing, "USAGE_STOP_SECONDS", 0.05)
     stalled = asyncio.Event()
 
     async def hang(command: FlushUsageCommand) -> FlushedUsage:

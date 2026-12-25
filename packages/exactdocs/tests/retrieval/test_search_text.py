@@ -12,7 +12,8 @@ from exactdocs.retrieval.dtos import (
     SearchDocsTextResult,
     SearchResultOut,
 )
-from exactdocs.retrieval.models import Detail, default_token_budget
+from exactdocs.retrieval.kinds import Detail
+from exactdocs.retrieval.models import default_token_budget
 from exactdocs.retrieval.use_cases._response_size import text_budget
 from exactdocs.retrieval.use_cases._results import article_groups
 
@@ -45,7 +46,7 @@ def result(score: float, size: int, *, name: str, article: str = "docs/a.md") ->
 def search(
     *ranked: RankedChunkOut,
     reranked: int = 0,
-    detail: Detail = "concise",
+    detail: Detail = Detail.CONCISE,
     operator_budget: int | None = None,
 ) -> SearchDocsTextResult:
     """A search, its results in the search's rank; the structured content groups them."""
@@ -163,7 +164,7 @@ def test_detailed_carries_up_to_10000_tokens() -> None:
     chunks = [result(5.0 - i, 9_000, name=name) for i, name in enumerate("abcde")]
 
     concise = format_search(search(*chunks))
-    detailed = format_search(search(*chunks, detail="detailed"))
+    detailed = format_search(search(*chunks, detail=Detail.DETAILED))
 
     assert concise.count(" not shown, about") == 4  # 12,000 characters: one 9,000-character chunk
     assert detailed.count(" not shown, about") == 1  # 40,000 characters: four of them

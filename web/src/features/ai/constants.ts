@@ -1,6 +1,6 @@
 import { Layers, LibraryBig, type LucideIcon, Server, UserRound } from "lucide-react";
 import type { TableConfig } from "@/shared/ui/data-table/table-search";
-import type { Draft } from "./components/mode-settings";
+import type { Draft } from "./components/modes/subject";
 import type { ScopeKind } from "./model/usage-view";
 
 /** The roles the AI page lists, in the server's order, before it has answered. */

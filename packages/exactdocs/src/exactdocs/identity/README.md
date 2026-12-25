@@ -23,6 +23,6 @@ Docs: [Identity](https://sircypkowskyy.github.io/ExactDocs/architecture/identity
 | `dtos/` | Data crossing the identity boundary (into and out of driving ports). Immutable, validated. |
 | `errors/` | Errors raised by account, authentication and library-access operations. |
 | `models/` | Identity entities and value objects. Pure Python: no frameworks, no I/O. |
-| `module.py` | Wiring of the identity domain: driven adapters in, driving ports out. |
+| `module/` | Wiring of the identity domain: driven adapters in, driving ports out. |
 | `ports/` | Ports of the identity domain, the ``Protocol`` types its use cases are written against. |
 | `use_cases/` | Identity use cases. Each one satisfies a driving port structurally, without inheriting it. |

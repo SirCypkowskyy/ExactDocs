@@ -22,7 +22,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 
 from exactdocs.retrieval.adapters.driven.libsql_index import (
-    _HttpEngine,
+    HttpEngine,
     search_backend,
     vector_backend,
 )
@@ -50,11 +50,11 @@ def server_options(prefix: str) -> dict[str, object]:
     return found
 
 
-def admin() -> _HttpEngine:
+def admin() -> HttpEngine:
     """An engine of the test server, for the tests' own looks and clean-ups (open it)."""
     assert LIBSQL_URL is not None
     url = LIBSQL_URL.replace("libsql://", "https://", 1)
-    return _HttpEngine(url=url, token=LIBSQL_TOKEN)
+    return HttpEngine(url=url, token=LIBSQL_TOKEN)
 
 
 async def drop_tables(prefix: str) -> None:

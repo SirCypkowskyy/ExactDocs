@@ -57,11 +57,13 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/listing:parse_sort.raw": (
         "`field` and `-field` are the two spellings of any column"
     ),
-    "exactdocs_kernel/network:proxy_failure.target": "`host` and `host:port` are forms of any host",
-    "exactdocs_kernel/network:OutboundNetwork.proxy_for.return": (
+    "exactdocs_kernel/network/_proxies:proxy_failure.target": (
+        "`host` and `host:port` are forms of any host"
+    ),
+    "exactdocs_kernel/network/_outbound:OutboundNetwork.proxy_for.return": (
         "a proxy URL; the quoted pairs are the schemes that use one"
     ),
-    "exactdocs_kernel/network:_published.return": (
+    "exactdocs_kernel/network/_no_proxy:published_entry.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
     "bootstrap/cli/library/_catalog:removal_prompt.target": (
@@ -70,13 +72,13 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/cli/library/_catalog:remove.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),
-    "bootstrap/storage/database:shown_url.return": (
+    "bootstrap/storage/database/_location:shown_url.return": (
         "any URL; the quoted values are the keys it drops"
     ),
     "bootstrap/indexes/kinds:IndexBackendKind.name": (
         "any backend name; the quoted values are the settings that take it"
     ),
-    "bootstrap/storage/libsql:_Cursor.executemany.sql": (
+    "bootstrap/storage/libsql/_cursor:Cursor.executemany.sql": (
         "any SQL text; the docstring names the statement kinds"
     ),
     "bootstrap/serving/field_error:FieldError.loc": (
@@ -91,16 +93,16 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "identity/adapters/driven/_svg:_pixels.value": (
         "any attribute text; `width` and `height` name the attributes"
     ),
-    "identity/adapters/driven/oidc:OidcClaimNames.username": (
+    "identity/adapters/driven/oidc/_provider:OidcClaimNames.username": (
         "any claim name; the two from ADFS are examples"
     ),
     "identity/use_cases/_libraries/_sharing:Sharing.log_page.sort": (
         "`field` and `-field` are the two spellings of any column"
     ),
-    "ingestion/adapters/driven/git_cli:_anchored.return": (
+    "ingestion/adapters/driven/git_cli/_folder/_sparse:_anchored.return": (
         "sparse-checkout lines; `None` and `[]` are not text values"
     ),
-    "ingestion/adapters/driving/mcp:_repository.return": (
+    "ingestion/adapters/driving/mcp/_spelling:repository_key.return": (
         "any host and path; the quoted values are the suffixes it loses"
     ),
     "ingestion/dtos/_sources/_file:SourceLibrary.include_paths": (
@@ -109,10 +111,10 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "ingestion/models/_libraries/_sources_plan:_repository_key.return": (
         "any URL; the quoted values are the suffixes it loses"
     ),
-    "retrieval/adapters/driven/ai_answerer_sdk:article_outline.path": (
+    "retrieval/adapters/driven/ai_answerer_sdk/_agent:article_outline.path": (
         "an article path; the quoted names are the tools that give it"
     ),
-    "retrieval/adapters/driving/mcp:register_tools.read_chunk_tool.chunk_id": (
+    "retrieval/adapters/driving/mcp/_reading:register_reading_tools.read_chunk_tool.chunk_id": (
         "any chunk ID; the quoted names are the fields that carry one"
     ),
     "retrieval/dtos/_reads:ReadChunkQuery.chunk_id": (

@@ -1,0 +1,252 @@
+"""The vector index: writing and reading vectors, and the search that needs sqlite-vec."""
+
+import json
+import struct
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from itertools import batched
+
+from sqlalchemy import bindparam, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._coverage import SqliteVectorCoverage
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._extension import (
+    load_extension,
+    sqlite_vec_path,
+)
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._queries import for_space
+from exactdocs.retrieval.adapters.driven.sqlite_vectors._rows import pack
+from exactdocs.retrieval.adapters.driven.vector_tables import chunk_ids
+from exactdocs.retrieval.constants._indexes._sqlite import TAG_CONDITIONS
+from exactdocs.retrieval.constants._indexes._vectors import (
+    _DIMENSIONS,
+    _LIBSQL_VECTOR_NEAREST,
+    _LIBSQL_VECTOR_PROBE,
+    _LOADED,
+    _VECTOR_DELETE,
+    _VECTOR_NEAREST,
+    _VECTOR_READ,
+    _VECTOR_UPSERT,
+    VECTOR_BATCH,
+    VECTOR_MMAP_BYTES,
+)
+from exactdocs.retrieval.errors import VectorStoreUnavailableError
+from exactdocs.retrieval.kinds import VectorStoreRequirement
+from exactdocs.retrieval.models import (
+    ChunkId,
+    ChunkKey,
+    EmbeddingSpaceId,
+    TagFilter,
+    VectorHit,
+    checked_vector,
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SqliteVectorIndex(SqliteVectorCoverage):
+    """Implements ``ports.driven.VectorIndex`` with plain tables and sqlite-vec's distance.
+
+    Search is exact: ``vec_distance_cosine`` over the BLOBs of one manifest's chunks, ordered in
+    SQL. sqlite-vec is loaded into a connection the first time that connection searches (or
+    ``available`` is asked), never before: an instance without embeddings never loads it. That
+    connection also gets ``mmap_size`` (``VECTOR_MMAP_BYTES``), and remembers in its ``info`` that
+    it is loaded and the dimensions of the spaces it searched, so a search costs one query.
+
+    On a libSQL database (``native``, #474) nothing is loaded: libSQL's own
+    ``vector_distance_cos`` reads the same BLOBs, so the tables and the search are the same.
+    """
+
+    extension: Callable[[], str] = sqlite_vec_path
+    """Returns the path of sqlite-vec's loadable extension (raises when it is not installed)."""
+    native: bool = False
+    """The database is libSQL: search with its own vector functions, never load sqlite-vec."""
+    _loads: dict[str, bool] = field(default_factory=dict)
+    """Whether sqlite-vec loaded, once ``available`` found out (key ``"loads"``)."""
+
+    def requirement(self) -> VectorStoreRequirement:
+        """Name what searching needs.
+
+        Returns:
+            ``sqlite-vec``, or libSQL's vectors on a libSQL database.
+        """
+        return VectorStoreRequirement.LIBSQL if self.native else VectorStoreRequirement.SQLITE_VEC
+
+    async def available(self) -> bool:
+        """Load sqlite-vec into a connection once, and remember whether it worked.
+
+        Returns:
+            False when the ``[ai]`` extra is missing, or this Python cannot load extensions.
+        """
+        if "loads" not in self._loads:
+            try:
+                async with self.engine.connect() as connection:
+                    await self._load(connection)
+            except VectorStoreUnavailableError:
+                self._loads["loads"] = False
+            else:
+                self._loads["loads"] = True
+        return self._loads["loads"]
+
+    async def upsert(
+        self, space_id: EmbeddingSpaceId, vectors: Mapping[ChunkKey, Sequence[float]]
+    ) -> int:
+        """Store or replace the vectors of the chunks that exist, all in one transaction.
+
+        Args:
+            space_id: The space.
+            vectors: The vector of each chunk.
+
+        Returns:
+            How many were stored.
+        """
+        async with self._write() as connection:
+            space = await self._live(connection, space_id)
+            blobs = {k: pack(checked_vector(v, space.spec.dimensions)) for k, v in vectors.items()}
+            ids = await chunk_ids(connection, list(blobs))
+            rows = [{"key": ids[k], "embedding": blobs[k]} for k in blobs if k in ids]
+            if rows:
+                await connection.execute(text(for_space(_VECTOR_UPSERT, space_id)), rows)
+        return len(rows)
+
+    async def delete(self, space_id: EmbeddingSpaceId, keys: Collection[ChunkKey]) -> int:
+        """Delete the vectors of these chunks.
+
+        Args:
+            space_id: The space.
+            keys: The chunks.
+
+        Returns:
+            How many were deleted.
+        """
+        async with self._write() as connection:
+            await self._live(connection, space_id)
+            ids = list((await chunk_ids(connection, list(set(keys)))).values())
+            statement = text(for_space(_VECTOR_DELETE, space_id)).bindparams(
+                bindparam("keys", expanding=True)
+            )
+            gone = 0
+            for start in range(0, len(ids), VECTOR_BATCH):
+                batch = ids[start : start + VECTOR_BATCH]
+                gone += (await connection.execute(statement, {"keys": batch})).rowcount
+        return gone
+
+    async def stored(
+        self, space_id: EmbeddingSpaceId, keys: Collection[ChunkKey]
+    ) -> Mapping[ChunkKey, tuple[float, ...]]:
+        """Read back the vectors of these chunks (what an external copy is written from).
+
+        Args:
+            space_id: The space.
+            keys: The chunks.
+
+        Returns:
+            Each vector found, by chunk.
+        """
+        statement = text(for_space(_VECTOR_READ, space_id)).bindparams(
+            bindparam("keys", expanding=True)
+        )
+        async with self.engine.connect() as connection:
+            await self._live(connection, space_id)
+            ids = await chunk_ids(connection, list(set(keys)))
+            by_id = {row_id: key for key, row_id in ids.items()}
+            found: dict[ChunkKey, tuple[float, ...]] = {}
+            for batch in batched(list(by_id), VECTOR_BATCH, strict=False):
+                for row in await connection.execute(statement, {"keys": list(batch)}):
+                    blob: bytes = row.embedding
+                    found[by_id[row.chunk_key]] = struct.unpack(f"<{len(blob) // 4}f", blob)
+        return found
+
+    async def nearest(
+        self,
+        space_id: EmbeddingSpaceId,
+        manifest_id: str,
+        query: Sequence[float],
+        tag_filter: TagFilter,
+        limit: int,
+    ) -> Sequence[VectorHit]:
+        """Rank the manifest's chunks by cosine distance, in SQL.
+
+        Args:
+            space_id: The space.
+            manifest_id: The manifest.
+            query: The query's vector.
+            tag_filter: Which chunks may be returned.
+            limit: How many hits at most.
+
+        Returns:
+            The nearest chunks, nearest first, ties by chunk ID.
+
+        Raises:
+            OperationalError: The query failed although the space is not retired (a retired space
+                raises ``RetiredEmbeddingSpaceError`` instead).
+        """
+        tags = TAG_CONDITIONS[tag_filter.match if tag_filter.tags else None]
+        nearest = _LIBSQL_VECTOR_NEAREST if self.native else _VECTOR_NEAREST
+        statement = text(for_space(nearest, space_id, tags=tags))
+        async with self.engine.connect() as connection:
+            dimensions = await self._dimensions(connection, space_id)
+            params: dict[str, object] = {
+                "query": pack(checked_vector(query, dimensions)),
+                "manifest": manifest_id,
+                "limit": limit,
+            }
+            if tag_filter.tags:
+                params["tags"] = json.dumps(list(tag_filter.tags))
+            await self._load(connection)
+            try:
+                rows = (await connection.execute(statement, params)).all()
+            except OperationalError:  # the table is gone: the space was retired meanwhile
+                connection.info.get(_DIMENSIONS, {}).pop(space_id, None)
+                await self._live(connection, space_id)
+                raise
+        return [VectorHit(chunk_id=ChunkId(r.chunk_id), distance=r.distance) for r in rows]
+
+    async def _load(self, connection: AsyncConnection) -> None:
+        """Load sqlite-vec into this pooled connection, unless it already has it.
+
+        On libSQL (``native``) there is nothing to load: one query proves its vector functions.
+
+        Extension loading is switched on only for the call and off again right after.
+
+        Args:
+            connection: The connection that is about to search.
+
+        Raises:
+            VectorStoreUnavailableError: The package is missing, this Python cannot load
+                extensions, or the extension does not load.
+        """
+        if connection.info.get(_LOADED):
+            return
+        if self.native:
+            try:
+                await connection.exec_driver_sql(_LIBSQL_VECTOR_PROBE)
+            except OperationalError as exc:  # not libSQL after all
+                raise VectorStoreUnavailableError from exc
+            connection.info[_LOADED] = True
+            return
+        try:
+            path = self.extension()
+        except ImportError as exc:  # the [ai] extra is not installed
+            raise VectorStoreUnavailableError from exc
+        raw = await connection.get_raw_connection()
+        await load_extension(raw.driver_connection, path)
+        # Searches read every vector of a manifest: map the file instead of copying its pages.
+        # Per connection, and only on connections that search.
+        await connection.exec_driver_sql(f"PRAGMA mmap_size={VECTOR_MMAP_BYTES:d}")
+        connection.info[_LOADED] = True
+
+    async def _dimensions(self, connection: AsyncConnection, space_id: EmbeddingSpaceId) -> int:
+        """Return a space's dimensions, read once per pooled connection (a spec never changes).
+
+        Args:
+            connection: The connection that is about to search.
+            space_id: The space.
+
+        Returns:
+            Its dimensions.
+        """
+        known: dict[EmbeddingSpaceId, int] = connection.info.setdefault(_DIMENSIONS, {})
+        if space_id not in known:
+            known[space_id] = (await self._live(connection, space_id)).spec.dimensions
+        return known[space_id]

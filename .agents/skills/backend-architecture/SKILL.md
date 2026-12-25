@@ -10,7 +10,11 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 ## Non-negotiables
 
 - A domain never imports another domain or `bootstrap`. Only `exactdocs_kernel` is shared.
-- Ports are `typing.Protocol`. Nothing inherits from a port (no `abc.ABC`, ruff bans it).
+- Ports are `typing.Protocol`. No adapter or use case inherits from a port (no `abc.ABC`, ruff
+  bans it).
+- Compose classes. Cutting one long class into a line of private base dataclasses in its own
+  package is the last resort: no overrides, only the last class is exported, and past three
+  classes the PR says why (`docs/decisions/inheritance.md`).
 - The core (`kinds`, `errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) imports no
   framework. `kinds`/`models`/`errors` don't import Pydantic.
 - Driving adapters depend on driving ports; driven adapters implement driven ports. Adapters
@@ -80,7 +84,7 @@ Then build it in bootstrap (pick its driven adapters) and expose it in `bootstra
 `bootstrap/connections/`. Bootstrap has no flat `_x.py` modules: every other module goes into
 the subpackage whose docstring names its job (`access/`, `ai/`, `cli/`, `indexes/`, `network/`,
 `operations/`, `secrets/`, `serving/`, `storage/`, `telemetry/`), each with at most nine modules.
-A use case that needs two domains goes into `bootstrap/operations/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
+A use case that needs two domains goes into `bootstrap/operations/`. Keep `bootstrap/container/` to composing those pieces: the debt check
 fails a PR that adds imports to it. The architecture tests pick the new folder up
 automatically.
 

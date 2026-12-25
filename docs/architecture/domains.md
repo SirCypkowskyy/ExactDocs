@@ -197,7 +197,6 @@ only use cases read sits in `use_cases/` instead, in the module or package named
 `_spend.py` prices model calls, `_results/` builds and reranks hits, `_providers/_binding/`
 resolves a role's model. Name a package after what its code is about, not after its callers or a
 word its contents share.
-One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
 Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. It has
 five parts:
 
@@ -248,11 +247,11 @@ Ask which side starts the call.
 
 - **Driving** adapters start it. A request, a tool call, a CLI command or a queued job arrives
   from outside, and the adapter turns it into a call on a driving port. Example:
-  `retrieval/adapters/driving/mcp.py` registers the `search_docs` tool and calls the
+  `retrieval/adapters/driving/mcp/` registers the `search_docs` tool and calls the
   `SearchDocsText` port.
 - **Driven** adapters are called by the domain. A use case needs to store, fetch or compute
   something outside itself, so it calls a driven port, and an adapter implements that port on a
-  real technology. Example: `retrieval/adapters/driven/lancedb_index.py` implements the
+  real technology. Example: `retrieval/adapters/driven/lancedb_index/` implements the
   `SearchBackend` and `VectorBackend` ports on LanceDB.
 - A bridge in `bootstrap/bridges/` is both at once: it implements one domain's driven port by
   calling another domain's driving port.

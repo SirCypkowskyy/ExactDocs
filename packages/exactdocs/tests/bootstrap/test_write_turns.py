@@ -1,7 +1,7 @@
 """How long a writing transaction waits for the shared write turn, and holds it (#700).
 
 The turn is SQLite's ``BEGIN IMMEDIATE`` or PostgreSQL's ``WRITE_LOCK``; both are timed where they
-are taken (``bootstrap/storage/database.py``), as histograms and as a span per turn.
+are taken (``bootstrap/storage/database``), as histograms and as a span per turn.
 PostgreSQL's cases are integration tests (``SQL_BACKENDS``).
 """
 
@@ -22,8 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 import integration
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.database import WriteTurnTimeoutError, open_database
+from exactdocs.bootstrap.storage.database._engines import _postgres
 from exactdocs.bootstrap.storage.write_turns import WriteTurns
 
 HOLD = 0.3
@@ -208,7 +208,7 @@ async def test_a_turn_that_times_out_records_its_wait_with_the_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Only PostgreSQL's wait is short enough to run out in a test (SQLite waits 30 s).
-    monkeypatch.setattr(database, "WRITE_LOCK_TIMEOUT_MS", 200)
+    monkeypatch.setattr(_postgres, "WRITE_LOCK_TIMEOUT_MS", 200)
     reader = InMemoryMetricReader()
     turns = WriteTurns(meter_provider=MeterProvider(metric_readers=[reader]))
     first = open_database(Settings(), turns=turns)

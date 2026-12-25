@@ -13,7 +13,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import SESSION_COOKIE
-from exactdocs.ingestion.constants import MAX_WEBHOOK_BYTES
+from exactdocs.ingestion.constants._webhooks import MAX_WEBHOOK_BYTES
 from request_ids import same_but_for_id
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")

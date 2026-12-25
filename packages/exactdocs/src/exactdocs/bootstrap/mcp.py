@@ -1,6 +1,5 @@
 """Build the MCP server and expose the domain tools and resources."""
 
-import base64
 import functools
 import json
 from typing import Any
@@ -9,14 +8,13 @@ from urllib.parse import parse_qs, urlsplit
 from fastmcp import FastMCP
 from fastmcp.apps.config import AppConfig
 from fastmcp.exceptions import ResourceError, ToolError
-from fastmcp.server.auth import AuthContext, AuthProvider
+from fastmcp.server.auth import AuthProvider
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from mcp.server.context import ServerRequestContext
 from mcp.shared.exceptions import MCPError
-from mcp.types import INVALID_PARAMS, ListResourcesResult, PaginatedRequestParams
 from prefab_ui.renderer import get_renderer_html
 
 from exactdocs import __version__
+from exactdocs.bootstrap._routes.mcp_adding import register_adding
 from exactdocs.bootstrap.access.caller import (
     current_account_id,
     current_api_identity,
@@ -25,16 +23,13 @@ from exactdocs.bootstrap.access.caller import (
 from exactdocs.bootstrap.access.mcp_oauth import build_mcp_auth
 from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND, SKILL_PATH
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
+from exactdocs.bootstrap.resource_listing import ExactDocsMCP
 from exactdocs.bootstrap.serving.tool_arguments import LenientArguments
 from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.adapters.driving import mcp as catalog_mcp
-from exactdocs.catalog.constants import MAX_LISTED_RESOURCES, RESOURCE_PAGE_SIZE
-from exactdocs.catalog.dtos import GetLibraryQuery
-from exactdocs.ingestion.adapters.driving import mcp as ingestion_mcp
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driving import mcp as retrieval_mcp
-from exactdocs.retrieval.dtos import ResolveLibraryNameQuery
 from exactdocs_kernel import NOTICE_IN_FULL, BusyError, DomainError, NotFoundError
 
 
@@ -107,56 +102,6 @@ class DomainErrorsAsToolErrors(Middleware):
             raise ResourceError(message) from cause
 
 
-class ExactDocsMCP(FastMCP):
-    """FastMCP with a stable ``resources/list``: a keyset cursor and a ``truncated`` marker.
-
-    FastMCP's own cursor is an offset into a list rebuilt per request, so an insert between two
-    pages repeats items. Here the cursor is the URI of the last item sent; the next page is the
-    items sorted after it. ``_on_list_resources`` is FastMCP's private handler hook.
-    """
-
-    listing: catalog_mcp.ArticleResources
-
-    async def _on_list_resources(
-        self, ctx: ServerRequestContext, params: PaginatedRequestParams | None
-    ) -> ListResourcesResult:
-        """List one page of resources, sorted by URI, after the URI the cursor holds.
-
-        Args:
-            ctx: The MCP request context.
-            params: The request's parameters, with the cursor from the previous page, if any.
-
-        Returns:
-            The page, the next page's cursor if there is one, and ``truncated`` in ``_meta``.
-
-        Raises:
-            MCPError: The cursor is not one this server gave out (``INVALID_PARAMS``).
-        """
-        full = await super()._on_list_resources(ctx, None)  # unpaged: no list_page_size is set
-        after = None
-        if params and params.cursor:
-            try:
-                after = base64.urlsafe_b64decode(params.cursor.encode()).decode()
-            except ValueError as exc:
-                raise MCPError(code=INVALID_PARAMS, message="invalid cursor") from exc
-        items = sorted(
-            (r for r in full.resources if after is None or str(r.uri) > after),
-            key=lambda r: str(r.uri),
-        )
-        page = items[:RESOURCE_PAGE_SIZE]
-        more = len(items) > len(page)
-        return ListResourcesResult(
-            resources=page,
-            next_cursor=base64.urlsafe_b64encode(str(page[-1].uri).encode()).decode()
-            if more
-            else None,
-            meta={
-                "truncated": self.listing.truncated,
-                "max_resources": MAX_LISTED_RESOURCES,
-            },
-        )
-
-
 @functools.cache
 def app_renderer_html() -> str:
     """Read Prefab's self-contained renderer page once per process.
@@ -185,86 +130,8 @@ def build_mcp(container: Container) -> FastMCP:
     auth = build_mcp_auth(container.settings, container.identity)
     meter = UsageMeter(record_usage=container.usage.record_usage)
     mcp = _build(container.catalog, container.retrieval, auth, meter=meter)
-    _register_adding(mcp, container)
+    register_adding(mcp, container)
     return mcp
-
-
-def _register_adding(mcp: FastMCP, container: Container) -> None:
-    """Register ``add_docs`` and ``import_status`` for those who may create libraries (#613).
-
-    Their ``auth`` runs the same ``can_create`` as ``POST /libraries`` on every request, so they
-    are listed only to a caller who may create libraries now, and never to a token limited to
-    some libraries. A request without a token (an in-process client) is not shown them either.
-
-    Args:
-        mcp: The HTTP MCP server.
-        container: The wired application.
-    """
-
-    async def may_create(context: AuthContext) -> bool:
-        """Whether the request's caller may create libraries.
-
-        Args:
-            context: The request's token and the tool.
-
-        Returns:
-            True for an authenticated caller ``can_create`` admits.
-        """
-        return context.token is not None and await container.access.can_create()
-
-    async def find_library(library: str) -> ingestion_mcp.KnownLibrary | None:
-        """Read a library the caller may read, as ``add_docs`` needs it.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            The library, or ``None`` when there is none the caller may read.
-        """
-        try:
-            found = await container.catalog.get_library(GetLibraryQuery(id=library))
-        except NotFoundError:
-            return None
-        return ingestion_mcp.KnownLibrary(
-            id=found.id,
-            source_url=found.source_url,
-            versions={v.ref: v.commit_sha for v in found.versions},
-            include_paths=tuple(found.settings.include_paths),
-            exclude_paths=tuple(found.settings.exclude_paths),
-            tag_rules=tuple((r.pattern, r.tag) for r in found.settings.tag_rules),
-        )
-
-    async def resolve_name(name: str) -> str:
-        """Resolve a library name to the one library it means.
-
-        Args:
-            name: The name.
-
-        Returns:
-            The library ID.
-        """
-        resolved = await container.retrieval.resolve_library_name(
-            ResolveLibraryNameQuery(name=name)
-        )
-        return resolved.id
-
-    ingestion = container.ingestion
-    ingestion_mcp.register_tools(
-        mcp,
-        add_library=ingestion.add_library,
-        add_version=ingestion.add_version,
-        sync_library=ingestion.sync_library,
-        update_library_settings=ingestion.update_library_settings,
-        get_job=ingestion.get_job,
-        list_jobs=ingestion.list_jobs,
-        list_library_jobs=ingestion.list_library_jobs,
-        find_library=find_library,
-        resolve_library_name=resolve_name,
-        hosts=container.settings.mcp_import_hosts,
-        resolve_host=container.resolve_host,
-        caller=current_account_id,
-        auth=may_create,
-    )
 
 
 def build_stdio_mcp(container: ReadOnlyContainer) -> FastMCP:

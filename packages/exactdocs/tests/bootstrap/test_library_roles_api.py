@@ -29,6 +29,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
+from exactdocs.catalog.adapters.driving.mcp import ArticleResources
 from exactdocs.catalog.constants import RESOURCE_LIST_TTL
 from exactdocs.catalog.dtos import (
     ActivateManifestCommand,
@@ -520,7 +521,7 @@ async def test_the_resource_list_is_kept_per_caller_not_shared_through_its_cache
     # The list the server built while starting is stale now: let it expire, so that the first
     # caller below builds a list that the 30 s cache then holds for the next ones.
     expired = SimpleNamespace(monotonic=lambda: time.monotonic() + RESOURCE_LIST_TTL + 1)
-    monkeypatch.setattr("exactdocs.catalog.adapters.driving.mcp.time", expired)
+    monkeypatch.setattr(f"{ArticleResources.__module__}.time", expired)
     wanted = "exactdocs://acme/payments/plan.md?ref=v1.3.0"
     # The cache lives 30 s: the operator lists first, so a shared one would hand it to carol.
     async with mcp_client(instance.app, await instance.token("ada")) as operator:

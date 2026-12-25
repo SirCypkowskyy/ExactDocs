@@ -26,7 +26,7 @@ from pydantic import SecretStr
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.serving.release_check import logger as release_logger
+from exactdocs.bootstrap.serving.release_check._check import logger as release_logger
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.identity.dtos import CreateFirstAdminCommand

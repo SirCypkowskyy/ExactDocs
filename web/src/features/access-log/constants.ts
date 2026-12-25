@@ -9,7 +9,7 @@ import {
   UserPen,
 } from "lucide-react";
 import type { TableConfig } from "@/shared/ui/data-table/table-search";
-import type { ChangeLook } from "./components/access-log-list";
+import type { ChangeLook } from "./components/table/columns";
 import type { Change } from "./model/access-log";
 
 export const accessLogKey = ["access-log"] as const;

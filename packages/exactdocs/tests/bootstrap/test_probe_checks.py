@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import pytest
 from fastapi import APIRouter
 
-from exactdocs.bootstrap.serving.probes import Probes, _OneCheckAtATime
+from exactdocs.bootstrap.serving.probes import OneCheckAtATime, Probes
 
 BUDGET_SECONDS = 0.05
 """How long a call waits for the fake check."""
@@ -67,7 +67,7 @@ class GatedCheck:
         return number
 
 
-def _runner(check: GatedCheck) -> _OneCheckAtATime[int]:
+def _runner(check: GatedCheck) -> OneCheckAtATime[int]:
     """Run the fake check with the test budget.
 
     Args:
@@ -76,7 +76,7 @@ def _runner(check: GatedCheck) -> _OneCheckAtATime[int]:
     Returns:
         The runner.
     """
-    return _OneCheckAtATime(check=check, budget=BUDGET_SECONDS)
+    return OneCheckAtATime(check=check, budget=BUDGET_SECONDS)
 
 
 async def test_calls_while_a_check_is_stuck_wait_for_that_one_check() -> None:

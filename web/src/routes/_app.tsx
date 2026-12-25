@@ -15,8 +15,9 @@ export const Route = createFileRoute("/_app")({
     const pathname = useLocation({ select: (l) => l.pathname });
     // The guard only runs on navigation; a session that ends while the page is open lands here.
     const target = session ? resolveGuard(session.state, "app", href) : null;
-    // Mid-transition this layout still renders once at the destination; do not redirect twice.
-    if (target && target.to !== pathname) return <Navigate {...target} replace />;
+    // Mid-transition this layout still renders once at the destination: do not redirect twice, nor
+    // bring the page back, which would ask again for what was just refused.
+    if (target) return target.to === pathname ? null : <Navigate {...target} replace />;
     return (
       <AppShell
         search={<GlobalSearchBox />}

@@ -42,7 +42,7 @@ working.
    purpose in `secrets`, the `LOCAL_*` model constants in `ai`, `DEFAULT_PORTS` in
    `network`, `INDEX_BACKENDS` in `indexes`, `V1_PREFIX` in `serving`.
 3. `bootstrap/constants.py` is a flat module with no re-exports. It holds what only the root
-   modules read (`container.py`, `mcp.py`, `settings.py`), and what `_wire` reads apart from the
+   modules read (`container/`, `mcp.py`, `settings.py`), and what `_wire` reads apart from the
    HKDF purposes and the local model profile: `_wire` already holds nine modules and has no
    room for a tenth. The container's files (`KNOWN_HOSTS_FILE`, `JOBS_FILE`) and the skill
    (`SKILL_PATH`) stay here too, though the CLI reads them, because the root defines them.
