@@ -6,13 +6,13 @@
     - A converted article lists what it took from other files. That list is part of its key, so a
       changed title or entity gives new chunks and vectors only to the articles that use it.
     - An article that takes nothing from other files keeps the key it had. The converter's version
-      stays at 1.
+      stayed at 1 for this change; #1107 raised it to 2 ([below](#amendment-the-converters-version)).
     - The index is not a durable step. A resumed import builds it again if it still has files to
       convert.
 
 | | |
 |---|---|
-| **Status** | Accepted, 2026-12-24 |
+| **Status** | Accepted, 2026-12-24; amended 2026-12-25 (#1107) |
 | **Scope** | The `MarkupIndexer` port, `VersionConverters` in the import, `markup/docbook/_index` |
 | **Issue** | Closes #1094 and #863 |
 
@@ -73,3 +73,15 @@ the files that follow are not indexed, and an article with an unknown `id` says 
   across releases, to save about half a second when an import resumes.
 - **Raise the converter's version.** Not needed. It would also give new keys to the articles whose
   text stays the same.
+
+## Amendment: the converter's version
+
+#1107 changes how the converter writes table spans, footnote references, glossaries, bibliographies
+and images without a file. That comes from the article's own text, so `used` says nothing about it,
+and without a new key an import would find the old chunks. `_DOCBOOK_VERSION` is therefore 2.
+
+Every DocBook article gets a new key, chunks and vectors at its next import. In PostgreSQL that is
+386 articles, 18 of which read differently. The index already gave 365 of them new keys, and no
+release came between the two changes, so an upgrade costs 21 more articles. Marking only the
+articles that hold one of these constructs would save those, but a missed one would keep its old
+chunks without a sign.

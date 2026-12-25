@@ -102,7 +102,7 @@
   `Field(description=...)` is only for descriptions shared through a constant.
 - **Use cases are callables.** `await catalog.list_libraries()` reads like the port name, and any
   `async def` with the same signature is a valid test double.
-- **Explicit composition root, no DI container.** `bootstrap/container.py` builds everything
+- **Explicit composition root, no DI container.** `bootstrap/container/` builds everything
   once, in plain code. Tests build modules directly with in-memory adapters.
 - **Python 3.14 idioms.** Lazy annotations (PEP 649, no `from __future__` and no
   `TYPE_CHECKING` blocks), `type` aliases (PEP 695), `typing.Self`, `NewType` for identifiers.

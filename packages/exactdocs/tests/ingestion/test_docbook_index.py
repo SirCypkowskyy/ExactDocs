@@ -304,6 +304,33 @@ def test_an_element_of_the_file_itself_is_linked_by_its_section() -> None:
     assert article.used == ("reference [Mine](#s)",)
 
 
+def test_an_xml_id_is_found_from_another_file() -> None:
+    files = {
+        "doc/ch.sgml": chapter('<xref linkend="s"/>, <link linkend="t">here</link>'),
+        "doc/five.sgml": '<article xmlns="http://docbook.org/ns/docbook"><title>Five</title>'
+        '<section xml:id="s"><title>Set Up</title><para xml:id="t">x</para></section></article>',
+    }
+
+    assert "[Set Up](five.sgml#set-up), [here](five.sgml#set-up)" in body(files)
+
+
+def test_a_glossary_s_see_entry_links_the_term_it_names() -> None:
+    entries = (
+        '<glossentry><glossterm>Data area</glossterm><glosssee otherterm="dir"/></glossentry>'
+        '<glossentry id="dir"><glossterm>Data directory</glossterm><glossdef><para>Files.</para>'
+        '<glossseealso otherterm="chapter-t"/></glossdef></glossentry>'
+    )
+    files = {
+        "doc/glossary.sgml": f"<glossary><title>Glossary</title>{entries}</glossary>",
+        "doc/ch.sgml": '<chapter id="chapter-t"><title>Storage</title></chapter>',
+    }
+
+    written = body(files, "doc/glossary.sgml")
+
+    assert "- **Data area**: See [Data directory](#glossary)." in written
+    assert "See also [Storage](ch.sgml#storage)." in written
+
+
 def test_an_id_in_several_files_is_the_nearest_one() -> None:
     files = {
         f"{lang}/{name}.sgml": f'<chapter id="{name}"><title>{lang} {name}</title>'
@@ -378,7 +405,8 @@ def test_an_article_that_takes_nothing_has_the_key_it_had() -> None:
 
     assert converted_key("a.rst", "text", [("b.rst", "x")], "v1") == digest.hexdigest()
     assert converted_key("a.rst", "text", [("b.rst", "x")], "v1", ["used"]) != digest.hexdigest()
-    assert DocBookConverter().version == "docbook 1"
+    # 3: a carriage return in a listing ends its line (#1186)
+    assert DocBookConverter().version == "docbook 3"
 
 
 # The index's own limits

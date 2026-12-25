@@ -23,7 +23,8 @@ The block parser then writes CommonMark (plus tables and GitHub alerts):
 - admonitions (``NOTE:``, ``[WARNING]``, ``====`` blocks) become GitHub alerts; example,
   sidebar and open blocks their content, quote and verse blocks Markdown quotes;
 - ``*`` / ``-`` / ``.`` lists (nested by marker), checklists and description lists;
-- ``|===`` tables (and CSV ``,===`` / DSV ``:===``) become pipe tables, spanned cells empty;
+- ``|===`` tables (and CSV ``,===`` / DSV ``:===``) become pipe tables, spanned cells empty; one
+  that would grow far beyond its source is kept as text, with a problem;
 - inline markup: bold, italic, monospace, highlights, passthroughs, links, ``<<xref>>`` and
   ``xref:`` (a link to a section of the article, or to the other ``.adoc`` file), images
   (``imagesdir``), keyboard, button and menu macros, footnotes; index terms and anchors drop.

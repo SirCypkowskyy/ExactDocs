@@ -4,10 +4,13 @@ The reading, outline and search steps are the reStructuredText ones (``restructu
 """
 
 import shutil
+from http import HTTPStatus
 from pathlib import Path
 
 from behave import given, then
 from behave.runner import Context
+
+from steps.import_steps import LIBRARY
 
 DOCBOOK = Path(__file__).parents[2] / "tests" / "fixtures" / "docbook-docs"
 """The fixture DocBook documentation; its ``doc/`` folder is copied into the branch."""
@@ -38,3 +41,13 @@ def step_skipped_because(context: Context, path: str, reason: str) -> None:
 def step_no_problem_names(context: Context, name: str) -> None:
     listed = [(p["path"], p["reason"]) for p in context.job["problems"] if p["code"] == "markup"]
     assert not [reason for _, reason in listed if name in reason], listed
+
+
+@then('the code block of "{path}" of "{ref}" is, whole:')
+def step_code_block(context: Context, path: str, ref: str) -> None:
+    response = context.client.get(
+        f"/api/v1/libraries{LIBRARY}/article", params={"path": path, "ref": ref}
+    )
+    assert response.status_code == HTTPStatus.OK, response.text
+    content = response.json()["content"]
+    assert f"\n```\n{context.text}\n```\n" in content, content

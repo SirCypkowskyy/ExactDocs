@@ -21,6 +21,10 @@ from exactdocs.ingestion.adapters.driven.markup.restructuredtext._roles import (
     object_role,
     text_role,
 )
+from exactdocs.ingestion.adapters.driven.markup.restructuredtext._tables import (
+    CsvTable,
+    limit_drawn_tables,
+)
 from exactdocs.ingestion.constants._restructuredtext import (
     _ADMONITION_TITLES,
     _CODE_DIRECTIVES,
@@ -62,6 +66,8 @@ def register() -> None:
         for names, directive in classes:
             for name in names:
                 directives.register_directive(name, directive)
+        directives.register_directive("csv-table", CsvTable)
+        limit_drawn_tables()
         directives.register_directive("highlight", Highlight)
         directives.register_directive("include", Include)
         directives.register_directive("literalinclude", LiteralInclude)

@@ -24,16 +24,25 @@ _MAX_FRAGMENT_DEPTH: Final[int] = 8
 """How deep the content of unknown directives is parsed again inside each other."""
 _MAX_REPEATED: Final[int] = 2 * 2**20
 """How many characters one article may get from text it defines once and uses again (a title, a
-URL, a substitution, an attribute); past that the references stay as written."""
+URL, a substitution, an attribute); past that the references stay as written. What a table adds to
+its source (empty and repeated cells) counts too; past the budget the table is kept as text."""
 _SUBSTITUTION_COST: Final[int] = 256
 """What a substitution costs on top of its text: each use copies document nodes, however short."""
+_EMPTY_CELL_COST: Final[int] = 64
+"""What a table cell that is not in the source costs: docutils makes document nodes for each."""
+_USUAL_COLUMNS: Final[int] = 64
+"""The widest drawn table that costs nothing for its width."""
+_CHARACTERS_READ_PER_COST: Final[int] = 16
+"""docutils reads a drawn table's text once per column; this many reads past the usual width cost
+as much as one repeated character."""
 _MAX_SOURCE_ROOT_DEPTH: Final[int] = 16
 """Folders above an article looked in for the Sphinx ``conf.py`` that marks its source root."""
 MAX_MARKUP_REASON: Final[int] = 500
 """Longest text of an article's markup problem, in characters."""
 _CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
-article's key, so every such article is converted and chunked again at its next import."""
+article's key, so every such article is converted and chunked again at its next import. Still 3
+after #1185 and #1186: ordinary articles read the same, so the stored ones stay valid."""
 _CONF: Final[str] = "conf.py"
 """The Sphinx configuration file: its folder is the source root (``/x`` paths start there)."""
 _HIGHLIGHT_CONF: Final[re.Pattern[str]] = re.compile(

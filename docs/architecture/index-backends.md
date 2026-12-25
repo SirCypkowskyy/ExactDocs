@@ -203,7 +203,7 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
       of the space).
     - A server over its HTTP API, or a local file ([Configuration](../configuration/index-backends/libsql.md)).
 
-??? info "`milvus`: `milvus_index.py`"
+??? info "`milvus`: the `milvus_index` package"
 
     - A collection per space (cosine, `AUTOINDEX`).
     - Scalar fields `manifest_id` / `library` / `version_id` with inverted indexes and an array of
@@ -211,7 +211,7 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
     - A server or Zilliz Cloud, or Milvus Lite on a local `.db` directory; the synchronous client, in
       worker threads ([Configuration](../configuration/index-backends/milvus.md)).
 
-??? info "`mongodb`: `mongodb_index.py`"
+??? info "`mongodb`: the `mongodb_index` package"
 
     - A document per chunk and version, in `<collection>` and one `<collection>.space<id>` per
       space.
@@ -228,19 +228,19 @@ Each adapter is a module or a package in `retrieval/adapters/driven/`.
       (serverless indexes cannot delete by filter).
     - The SDK's HTTP client, no gRPC or protobuf ([Configuration](../configuration/index-backends/pinecone.md)).
 
-??? info "`qdrant`: `qdrant_index.py`"
+??? info "`qdrant`: the `qdrant_index` package"
 
     A collection per space, payload-indexed `manifest_id` / `library` / `tags`
     ([Configuration](../configuration/index-backends/qdrant.md)).
 
-??? info "`redis`: `redis_index.py`"
+??? info "`redis`: the `redis_index` package"
 
     - Redis 8's Query Engine, a hash per chunk and version.
     - Indexes made with `FT.CREATE` (`<prefix>:search`, `<prefix>:space<id>`).
     - `manifest_id` / `library` / `version_id` / `tags` as `TAG` fields
       ([Configuration](../configuration/index-backends/redis.md)).
 
-??? info "`weaviate`: `weaviate_index.py`"
+??? info "`weaviate`: the `weaviate_index` package"
 
     - A `<collection>_search` collection and one per space, ExactDocs' own vectors (no vectorizer).
     - Objects filtered by `manifest_id` / `tags` in every query.

@@ -5,11 +5,12 @@ from collections import UserDict
 import pytest
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker._sections import _anchor
+from exactdocs.ingestion.adapters.driven.markup import docbook, restructuredtext
 from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
-from exactdocs.ingestion.adapters.driven.markup.markdown_writer import slug
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import escape, fence, prefixed, slug
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_MARKUP_REASON
-from exactdocs.ingestion.models import IncludeRefused
+from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused
 
 
 def test_paths_are_trimmed_before_choosing_the_root() -> None:
@@ -105,3 +106,43 @@ def test_repeated_headings_take_linear_work(issue) -> None:
     for _ in range(20_000):
         last = issue("a", used)
     assert last == "a-19999"
+
+
+@pytest.mark.parametrize("end", ["\r", "\r\n", "\n"])
+def test_every_line_of_quoted_code_stays_in_the_quote(end: str) -> None:
+    quoted = prefixed(fence(f"a{end}# out", ""), "> ", "> ")
+    assert quoted == "> ```\n> a\n> # out\n> ```"
+    assert escape(f"a{end}b") == "a b"
+
+
+class NoFiles:
+    """An ``IncludedFiles`` that has none."""
+
+    def read(self, path: str) -> IncludeRefused:
+        del path
+        return IncludeRefused(reason="not among the imported files")
+
+
+@pytest.mark.parametrize(
+    ("converter", "source"),
+    [
+        (
+            docbook.DocBookConverter(),
+            "<sect1><title>T</title><note><screen>a&#13;# out</screen></note></sect1>",
+        ),
+        (
+            restructuredtext.RestructuredTextConverter(),
+            (
+                "T\n=\n\n.. |cr| unicode:: a U+000D #\n\n"
+                ".. note::\n\n   .. parsed-literal::\n\n      |cr| out\n"
+            ),
+        ),
+    ],
+    ids=["docbook", "restructuredtext"],
+)
+def test_a_written_carriage_return_ends_a_line_of_the_listing(
+    converter: docbook.DocBookConverter | restructuredtext.RestructuredTextConverter, source: str
+) -> None:
+    converted = converter.convert("a.x", source, NoFiles())
+    assert isinstance(converted, ConvertedArticle)
+    assert converted.body == ("# T\n\n> [!NOTE]\n> ```\n> a\n> # out\n> ```\n")

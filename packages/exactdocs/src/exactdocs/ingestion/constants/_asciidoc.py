@@ -7,7 +7,7 @@ from typing import Any, Final, Literal
 
 ASCIIDOC_SUFFIXES: Final[tuple[str, ...]] = (".adoc", ".asciidoc")
 """File suffixes of AsciiDoc articles."""
-_CONVERTER_VERSION: Final[int] = 5
+_CONVERTER_VERSION: Final[int] = 6
 """Bump on any change to how AsciiDoc is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6
@@ -121,9 +121,10 @@ _BLOCK_MACRO: Final[re.Pattern[str]] = re.compile(r"^(image|video|audio|toc)::(.
 _BREAK: Final[re.Pattern[str]] = re.compile(r"^(?:'{3,}|-{3}|\*{3}|<{3,})$")
 """A thematic break (``'''``; Markdown's ``---``, ``***``) or a page break (``<<<``)."""
 _CELL_SPECIFIER: Final[re.Pattern[str]] = re.compile(
-    r"(?:^|(?<=\s))(?:(\d+)\*)?(?:(\d+)?(?:\.(\d+))?\+)?[<^>]?(?:\.[<^>])?[adehlmsv]?$"
+    r"(?<=[ \t\n])(?:(\d+)\*)?(?:(?=[\d.])(\d+)?(?:\.(\d+))?\+)?[<^>]?(?:\.[<^>])?[adehlmsv]?\Z"
 )
-"""The specifier before a table cell's separator: ``2+``, ``3*``, ``a``, ``.2+^.^``..."""
+"""The specifier before a table cell's separator: ``2+``, ``3*``, ``a``, ``.2+^.^``... As in
+Asciidoctor it follows a space or a tab, or starts its line, and ends at the separator."""
 _ATTRIBUTE_ITEM: Final[re.Pattern[str]] = re.compile(
     r"((?:[^,\"']|\"[^\"]*\"|'[^']*')*(?:\"[^\"]*|'[^']*)?),"
 )

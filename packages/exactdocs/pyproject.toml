@@ -51,7 +51,7 @@ local = [
     "onnxruntime==1.32.0",
 ]
 # Qdrant as the vector backend (#355, EXACTDOCS_VECTOR_BACKEND=qdrant): imported only by
-# `retrieval/adapters/driven/qdrant_index.py`, and only once an operator names the backend. Not in
+# `retrieval/adapters/driven/qdrant_index/`, and only once an operator names the backend. Not in
 # the image. Exact pin, tested against the `qdrant/qdrant` server of the same minor (CI service).
 qdrant = ["qdrant-client==1.20.1"]
 # External index backends (#354): imported only by their adapter module, and only when
@@ -87,12 +87,12 @@ duckdb = ["duckdb>=2.0.0", "duckdb-extension-fts==2.0.0"]
 chroma = ["chromadb-client==1.5.9"]
 chroma-local = ["chromadb==1.5.9"]
 # Redis (Query Engine) as the search and vector backend (#364, EXACTDOCS_SEARCH_BACKEND /
-# EXACTDOCS_VECTOR_BACKEND=redis): imported only by `retrieval/adapters/driven/redis_index.py`,
+# EXACTDOCS_VECTOR_BACKEND=redis): imported only by `retrieval/adapters/driven/redis_index/`,
 # and only once an operator names the backend. Not in the image. Exact pin, tested against the
 # official `redis` 8 server image (CI service).
 redis = ["redis==8.2.0"]
 # Milvus as the vector backend (#360, EXACTDOCS_VECTOR_BACKEND=milvus): imported only by
-# `retrieval/adapters/driven/milvus_index.py`, and only once an operator names the backend. Not in
+# `retrieval/adapters/driven/milvus_index/`, and only once an operator names the backend. Not in
 # any image. `milvus` is the client alone (a Milvus server or Zilliz Cloud); `milvus-lite` adds
 # Milvus Lite, the embedded engine on a local `.db` directory (pure Python with faiss-cpu: wheels
 # for Linux x86_64 and ARM64, macOS). Exact pins (pymilvus 3.0.3 of 2026-11-10, milvus-lite 3.2.2
@@ -102,7 +102,7 @@ milvus = ["pymilvus==3.0.3"]
 milvus-lite = ["pymilvus==3.0.3", "milvus-lite==3.2.2"]
 # MongoDB (Atlas Search and Atlas Vector Search, or MongoDB Community with `mongot`) as the search
 # and vector backend (#363, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND=mongodb): pymongo's
-# own async API, imported only by `retrieval/adapters/driven/mongodb_index.py`, and only once an
+# own async API, imported only by `retrieval/adapters/driven/mongodb_index/`, and only once an
 # operator names the backend. Not in the image. Exact pin, tested against the
 # `mongodb/mongodb-atlas-local` image (CI service).
 mongodb = ["pymongo==4.20.1"]
@@ -130,7 +130,7 @@ pinecone = ["pinecone==10.3.0"]
 # credentials (the same pin as the `ai` extra). Exact pins: 12.0.0 speaks the 2026-04-01 API.
 azure-search = ["azure-search-documents==12.0.0", "azure-identity==1.27.1"]
 # Weaviate as the search and vector backend (#359, EXACTDOCS_SEARCH_BACKEND / VECTOR_BACKEND =
-# weaviate): imported only by `retrieval/adapters/driven/weaviate_index.py`, and only once an
+# weaviate): imported only by `retrieval/adapters/driven/weaviate_index/`, and only once an
 # operator names the backend. Not in the image. Exact pin: 4.25.0 is the first release that allows
 # protobuf 7 (4.24.x wanted `protobuf<7`), tested against the
 # `cr.weaviate.io/semitechnologies/weaviate` server in CI.
