@@ -17339,8 +17339,14 @@
           "leaderboard_opt_in": {
             "type": "boolean",
             "title": "Leaderboard Opt In",
-            "description": "Whether the person agrees to be shown by name on the people leaderboard while the operator\nhas it on (`GET /stats/settings`). Without it they are on no people leaderboard, and nobody\nsees their usage except as part of totals. Default `false`. The one setting a save may leave\nout: a client that does not know it keeps the choice already saved (`false` if none).",
+            "description": "Whether the person agrees to be shown by name on the people leaderboard while the operator\nhas it on (`GET /stats/settings`). Without it they are on no people leaderboard, and nobody\nsees their usage except as part of totals. Default `false`. A save may leave this one\nsetting out: a client that does not know it keeps the choice already saved (`false` if none).",
             "default": false
+          },
+          "code_colours": {
+            "type": "boolean",
+            "title": "Code Colours",
+            "description": "Whether code, and the commands and configs to copy, have syntax colours; `false` shows them\nin the colour of the text. Default `true`. A save may leave it out: a client that does not know\nit keeps the choice already saved (`true` if none).",
+            "default": true
           }
         },
         "additionalProperties": false,
@@ -17358,7 +17364,7 @@
           "library_logos"
         ],
         "title": "InterfacePreferences",
-        "description": "How a person wants the interface to look and behave.\n\nEvery setting is required but `leaderboard_opt_in` (#510), which a client written before it\nexisted does not send."
+        "description": "How a person wants the interface to look and behave.\n\nEvery setting is required but `leaderboard_opt_in` (#510) and `code_colours` (#1192): a client\nwritten before one existed does not send it, and keeps the choice already saved."
       },
       "JobDayStats": {
         "properties": {

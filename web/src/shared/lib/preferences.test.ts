@@ -38,4 +38,12 @@ describe("interface preferences", () => {
     );
     expect(readPreferences()).toEqual({ ...DEFAULT_PREFERENCES, theme: "dark" });
   });
+
+  it("keeps syntax colours on in choices stored before #1192, and off only when turned off", () => {
+    const { code_colours: _, ...older } = { ...DEFAULT_PREFERENCES, theme: "dark" };
+    localStorage.setItem("exactdocs-preferences", JSON.stringify(older));
+    expect(readPreferences()).toEqual({ ...DEFAULT_PREFERENCES, theme: "dark" });
+    expect(normalizePreferences({ code_colours: 0 }).code_colours).toBe(true);
+    expect(normalizePreferences({ code_colours: false }).code_colours).toBe(false);
+  });
 });

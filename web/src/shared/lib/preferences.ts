@@ -30,6 +30,7 @@ import {
  *   large_targets  data-targets="large" (44 px controls with a mouse too)
  *   language       lang="en" | "pl" (the strings themselves come from shared/lib/i18n.ts)
  *   library_logos  read by the components that show a library's logo or generic icon (#504)
+ *   code_colours   read by `Code` (shared/ui/code), which shows code in one colour without it (#1192)
  *   leaderboard_opt_in  not applied to the page: the person's consent to be shown by name on the
  *                  people leaderboard (#510). It belongs to the account, so the UI offers it only
  *                  while signed in, and the sync always takes the account's copy of it.
@@ -60,6 +61,8 @@ export type Preferences = {
   library_logos: boolean;
   /** Agrees to be shown by name on the people leaderboard while the operator has it on (#510). */
   leaderboard_opt_in: boolean;
+  /** Code, and the commands and configs to copy, have syntax colours (#1192). */
+  code_colours: boolean;
 };
 
 export type TextScale = (typeof TEXT_SCALES)[number];
@@ -84,6 +87,7 @@ export function normalizePreferences(raw: unknown): Preferences {
     library_logos: typeof v.library_logos === "boolean" ? v.library_logos : d.library_logos,
     // Only an explicit `true` is consent; anything else is no.
     leaderboard_opt_in: v.leaderboard_opt_in === true,
+    code_colours: typeof v.code_colours === "boolean" ? v.code_colours : d.code_colours,
   };
 }
 

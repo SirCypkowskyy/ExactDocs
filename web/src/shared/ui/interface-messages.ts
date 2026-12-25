@@ -60,6 +60,9 @@ export const interfaceMessages = defineMessages(
     libraryLogos: "Library logos",
     libraryLogosDescription:
       "A library's project logo beside its name, or a generic icon when it has none.",
+    codeColours: "Syntax colours",
+    codeColoursDescription:
+      "Colours in code, and in commands and configs to copy. When off, they have the colour of the text.",
   },
   {
     textSize: (scale) => `Rozmiar tekstu, ${scale}%`,
@@ -122,5 +125,8 @@ export const interfaceMessages = defineMessages(
     libraryLogos: "Logo bibliotek",
     libraryLogosDescription:
       "Logo projektu obok nazwy biblioteki albo ogólna ikona, gdy biblioteka go nie ma.",
+    codeColours: "Kolorowanie składni",
+    codeColoursDescription:
+      "Kod oraz polecenia i konfiguracje do skopiowania są kolorowane. Po wyłączeniu mają kolor zwykłego tekstu.",
   },
 );

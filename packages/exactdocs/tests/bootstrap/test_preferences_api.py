@@ -27,8 +27,9 @@ CHOSEN = {
     "language": "en",
     "library_logos": False,
     "leaderboard_opt_in": True,
+    "code_colours": False,
 }
-OPTIONAL = {"leaderboard_opt_in"}  # a client older than #510 leaves it out
+OPTIONAL = {"leaderboard_opt_in", "code_colours"}  # clients older than #510 or #1192 leave them out
 
 
 @pytest.fixture
@@ -109,6 +110,8 @@ def without(field: str) -> dict[str, Any]:
         ("library_logos", without("library_logos")),
         ("leaderboard_opt_in", {**CHOSEN, "leaderboard_opt_in": "true"}),
         ("leaderboard_opt_in", {**CHOSEN, "leaderboard_opt_in": None}),
+        ("code_colours", {**CHOSEN, "code_colours": "false"}),
+        ("code_colours", {**CHOSEN, "code_colours": None}),
     ],
 )
 async def test_a_choice_the_interface_does_not_offer_is_refused(
@@ -124,14 +127,15 @@ async def test_a_choice_the_interface_does_not_offer_is_refused(
     assert (await client.get(PATH, headers=session)).json()["saved"] is False
 
 
-async def test_a_client_that_does_not_know_the_leaderboard_opt_in_keeps_it(
-    client: httpx.AsyncClient,
+@pytest.mark.parametrize("field", sorted(OPTIONAL))
+async def test_a_client_that_does_not_know_a_setting_keeps_it(
+    client: httpx.AsyncClient, field: str
 ) -> None:
     session = await _session(client)
     opted = await client.put(PATH, json=CHOSEN, headers=session)
     assert opted.status_code == 200, opted.text
 
-    older = {**without("leaderboard_opt_in"), "theme": "light"}
+    older = {**without(field), "theme": "light"}
     saved = await client.put(PATH, json=older, headers=session)
 
     assert saved.status_code == 200, saved.text

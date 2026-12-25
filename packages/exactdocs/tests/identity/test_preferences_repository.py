@@ -47,6 +47,7 @@ CHOSEN = Preferences(
     language=Language.PL,
     library_logos=False,
     leaderboard_opt_in=True,
+    code_colours=False,
 )
 
 
@@ -138,6 +139,13 @@ async def test_every_language_is_kept(repository: PreferencesRepository) -> None
         ({"leaderboard_opt_in": "yes"}, Preferences()),
         ({"leaderboard_opt_in": 1}, Preferences()),
         ({"leaderboard_opt_in": True}, Preferences(leaderboard_opt_in=True)),
+        # A row from before the syntax colours setting (#1192) has them; `false` turns them off.
+        (
+            {"theme": "dark", "library_logos": False},
+            Preferences(theme=Theme.DARK, library_logos=False),
+        ),
+        ({"code_colours": 0}, Preferences()),
+        ({"code_colours": False}, Preferences(code_colours=False)),
         (["not", "an", "object"], Preferences()),
     ],
 )
