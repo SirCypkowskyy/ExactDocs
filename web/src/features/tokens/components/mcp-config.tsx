@@ -5,6 +5,7 @@ import { codeWell } from "@/shared/config/recipes";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Code } from "@/shared/ui/code/code";
 import { messages } from "../messages";
 
 /** The MCP client config for this server, with a placeholder where the token goes. */
@@ -74,7 +75,7 @@ export function McpConfig({ className }: { className?: string }) {
         className="mt-3 overflow-x-auto rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <pre className={cn(codeWell, "w-max min-w-full whitespace-pre")}>
-          <code>{config}</code>
+          <Code code={config} language="json" />
         </pre>
       </section>
     </div>

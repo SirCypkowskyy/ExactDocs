@@ -428,11 +428,11 @@ describe("libraries slice", () => {
     serve([]);
     renderPage();
 
-    expect(
-      await screen.findByText(
-        "exactdocs add https://github.com/SirCypkowskyy/acme-payments --path docs/",
-      ),
-    ).toBeInTheDocument();
+    const program = await screen.findByText("exactdocs add");
+    expect(program).toHaveClass("hljs-built_in");
+    expect(program.closest("code")?.textContent).toBe(
+      "exactdocs add https://github.com/SirCypkowskyy/acme-payments --path docs/",
+    );
   });
 
   it("says when a failed sync's skipped files cannot be loaded, and loads them on Try again", async () => {

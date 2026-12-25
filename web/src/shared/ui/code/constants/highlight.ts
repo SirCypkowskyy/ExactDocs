@@ -2,10 +2,11 @@ import type { LanguageFn } from "highlight.js";
 
 // Each grammar is its own chunk, fetched the first time a block of that language is shown.
 export const GRAMMARS: Record<string, () => Promise<{ default: LanguageFn }>> = {
-  bash: () => import("highlight.js/lib/languages/bash"),
+  bash: () => import("../shell"),
   c: () => import("highlight.js/lib/languages/c"),
   cpp: () => import("highlight.js/lib/languages/cpp"),
   csharp: () => import("highlight.js/lib/languages/csharp"),
+  console: () => import("../shell").then((m) => ({ default: m.session })),
   css: () => import("highlight.js/lib/languages/css"),
   diff: () => import("highlight.js/lib/languages/diff"),
   dockerfile: () => import("highlight.js/lib/languages/dockerfile"),
