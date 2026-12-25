@@ -20,7 +20,8 @@ paths, anchors, code languages, search, the outline and ``read_article`` work as
 
 The directives and roles are registered with docutils once, process-wide (docutils keeps them in
 module registries); they read the conversion's context from the document's settings, so
-conversions in several threads do not share state.
+conversions in several threads do not share state. The limit on tables is set there too: a table
+that would grow far beyond its source is kept as text, with a problem.
 """
 
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext.converter import (

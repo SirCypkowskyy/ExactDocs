@@ -100,6 +100,9 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       `document-attributes.adoc`) are substituted for `{name}`; one the repository does not define
       stays as written. `ifdef` / `ifndef` / `ifeval` are evaluated on them. Nothing is run:
       Asciidoctor extensions and attributes set by a build (`-a name=value`) are not known.
+    - AsciiDoc and reStructuredText: a table whose spans, repeated cells or short rows would write
+      far more than its source holds is kept as its source text, with a `markup` problem. The
+      limit is the budget of 2,097,152 characters an article has for repeated text.
     - DocBook: each file is its own article, its titled sections (`chapter`, `sect1`...,
       `refentry`, `refsect1`...) the outline and the chunk boundaries. The entities its own
       DOCTYPE declares, those the book's DOCTYPE declares (PostgreSQL's `&zwsp;`) and HTML's
