@@ -22,8 +22,8 @@ from exactdocs.identity.models import (
 class InterfacePreferences(Dto):
     """How a person wants the interface to look and behave.
 
-    Every setting is required but `leaderboard_opt_in` (#510), which a client written before it
-    existed does not send.
+    Every setting is required but `leaderboard_opt_in` (#510) and `code_colours` (#1192): a client
+    written before one existed does not send it, and keeps the choice already saved.
     """
 
     theme: Literal["light", "dark", "system"]
@@ -55,8 +55,12 @@ class InterfacePreferences(Dto):
     leaderboard_opt_in: StrictBool = False
     """Whether the person agrees to be shown by name on the people leaderboard while the operator
     has it on (`GET /stats/settings`). Without it they are on no people leaderboard, and nobody
-    sees their usage except as part of totals. Default `false`. The one setting a save may leave
-    out: a client that does not know it keeps the choice already saved (`false` if none)."""
+    sees their usage except as part of totals. Default `false`. A save may leave this one
+    setting out: a client that does not know it keeps the choice already saved (`false` if none)."""
+    code_colours: StrictBool = True
+    """Whether code, and the commands and configs to copy, have syntax colours; `false` shows them
+    in the colour of the text. Default `true`. A save may leave it out: a client that does not know
+    it keeps the choice already saved (`true` if none)."""
 
     @classmethod
     def from_model(cls, preferences: Preferences) -> Self:
@@ -80,6 +84,7 @@ class InterfacePreferences(Dto):
             language=preferences.language.value,
             library_logos=preferences.library_logos,
             leaderboard_opt_in=preferences.leaderboard_opt_in,
+            code_colours=preferences.code_colours,
         )
 
     def to_model(self) -> Preferences:
@@ -100,6 +105,7 @@ class InterfacePreferences(Dto):
             language=Language(self.language),
             library_logos=self.library_logos,
             leaderboard_opt_in=self.leaderboard_opt_in,
+            code_colours=self.code_colours,
         )
 
 
@@ -116,7 +122,7 @@ class SavePreferencesCommand(Dto):
     account_id: str
     """The account, as the caller is signed in."""
     preferences: InterfacePreferences
-    """Its new preferences, every setting given."""
+    """Its new preferences; a setting left out keeps the choice already saved."""
 
 
 class AccountPreferences(Dto):

@@ -46,9 +46,9 @@ class SavePreferencesUseCase:
         """Save the account's preferences, replacing the ones it had.
 
         Saving the defaults saves them too: the account then has preferences of its own, which
-        win over a browser's on the next sign-in. A save that leaves ``leaderboard_opt_in`` out
-        (a client older than it) keeps the account's saved choice, so it neither opts the person
-        in nor drops an opt-in it never showed.
+        win over a browser's on the next sign-in. A save that leaves a setting out (a client older
+        than it) keeps the account's saved choice, so it neither opts the person in to the
+        leaderboard nor drops a choice it never showed.
 
         Args:
             command: The account and its new preferences.
@@ -58,11 +58,11 @@ class SavePreferencesUseCase:
         """
         account_id = AccountId(command.account_id)
         chosen = command.preferences.to_model()
-        if "leaderboard_opt_in" not in command.preferences.model_fields_set:
-            saved = await self.preferences.get(account_id)
-            chosen = replace(
-                chosen, leaderboard_opt_in=saved is not None and saved.leaderboard_opt_in
-            )
+        left_out = type(command.preferences).model_fields.keys() - (
+            command.preferences.model_fields_set
+        )
+        if left_out and (saved := await self.preferences.get(account_id)) is not None:
+            chosen = replace(chosen, **{name: getattr(saved, name) for name in left_out})
         await self.preferences.put(account_id, chosen)
         return AccountPreferences.from_model(chosen)
 

@@ -4047,8 +4047,8 @@ export interface components {
          * InterfacePreferences
          * @description How a person wants the interface to look and behave.
          *
-         *     Every setting is required but `leaderboard_opt_in` (#510), which a client written before it
-         *     existed does not send.
+         *     Every setting is required but `leaderboard_opt_in` (#510) and `code_colours` (#1192): a client
+         *     written before one existed does not send it, and keeps the choice already saved.
          */
         readonly InterfacePreferences: {
             /**
@@ -4118,11 +4118,19 @@ export interface components {
              * Leaderboard Opt In
              * @description Whether the person agrees to be shown by name on the people leaderboard while the operator
              *     has it on (`GET /stats/settings`). Without it they are on no people leaderboard, and nobody
-             *     sees their usage except as part of totals. Default `false`. The one setting a save may leave
-             *     out: a client that does not know it keeps the choice already saved (`false` if none).
+             *     sees their usage except as part of totals. Default `false`. A save may leave this one
+             *     setting out: a client that does not know it keeps the choice already saved (`false` if none).
              * @default false
              */
             readonly leaderboard_opt_in: boolean;
+            /**
+             * Code Colours
+             * @description Whether code, and the commands and configs to copy, have syntax colours; `false` shows them
+             *     in the colour of the text. Default `true`. A save may leave it out: a client that does not know
+             *     it keeps the choice already saved (`true` if none).
+             * @default true
+             */
+            readonly code_colours: boolean;
         };
         /**
          * JobDayStats
