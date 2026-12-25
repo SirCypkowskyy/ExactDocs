@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from exactdocs.ingestion.adapters.driven.markup.asciidoc._blocks._grid import (
+    cell_places,
     cell_rows,
     column_count,
 )
@@ -57,20 +58,44 @@ class TableWriter:
             width = max((len(r) for r in rows), default=0)
         else:
             width = column_count(named.get("cols", "")) or len(
-                self._cells(inner[first], separator, depth)
+                self._cells(inner[first], separator, depth)[0]
             )
         if width > _MAX_COLUMNS:
             self.context.notes.append(f"table wider than {_MAX_COLUMNS} columns, kept as text")
             return [fence("\n".join(inner), "asciidoc")]
         if form in {"csv", "tsv", "dsv"}:
-            grid = [[*r, *[""] * (width - len(r))] for r in rows]
+            fits = self._fits(inner, len(rows), width)
+            grid = [[*r, *[""] * (width - len(r))] for r in rows] if fits else []
         else:
-            grid = cell_rows(self._cells("\n".join(inner[first:]), separator, depth), width or 1)
+            width = width or 1
+            cells, repeated = self._cells("\n".join(inner[first:]), separator, depth)
+            places = cell_places(cells, width)
+            fits = self._fits(inner, places[-1][0] + 1 if places else 0, width, repeated)
+            grid = cell_rows(cells, places, width) if fits else []
+        if not fits:
+            return [fence("\n".join(inner), "asciidoc")]
         if not grid:
             return []
         width = len(grid[0])
         lines = [table_row(grid[0]), table_row(["---"] * width), *(table_row(r) for r in grid[1:])]
         return ["\n".join(lines)]
+
+    def _fits(self, inner: list[str], height: int, width: int, repeated: int = 0) -> bool:
+        """Take what a table writes beyond its source off the article's budget.
+
+        Args:
+            inner: The lines between the delimiters.
+            height: How many rows the table has.
+            width: How many columns the table has.
+            repeated: How many characters its repeated cells add.
+
+        Returns:
+            Whether the table may be written.
+        """
+        empty = height * (len(table_row([""] * width)) + 1) - sum(map(len, inner))
+        return self.context.spend(repeated, "repeated table cells") and self.context.spend(
+            max(empty, 0), "empty table cells"
+        )
 
     def _delimited_rows(
         self, inner: list[str], form: Literal["csv", "tsv", "dsv"], separator: str
@@ -92,7 +117,9 @@ class TableWriter:
             rows = list(csv.reader(text, delimiter=separator[:1] or ","))
         return [[self.inline.write(c.strip()).replace("|", "\\|") for c in r] for r in rows]
 
-    def _cells(self, text: str, separator: str, depth: int) -> list[tuple[str, int, int]]:
+    def _cells(
+        self, text: str, separator: str, depth: int
+    ) -> tuple[list[tuple[str, int, int]], int]:
         """Read a table's cells, with their spans.
 
         Args:
@@ -102,10 +129,12 @@ class TableWriter:
             depth: How deep in delimited blocks and lists this is.
 
         Returns:
-            Each cell's Markdown, columns spanned and rows spanned.
+            Each cell's Markdown, columns spanned and rows spanned; then how many characters the
+            repeated ones add.
         """
         parts = re.split(rf"(?<!\\){re.escape(separator)}", text)
         cells: list[tuple[str, int, int]] = []
+        repeated = 0
         specifier: re.Match[str] | None = None
         for n, part in enumerate(parts):
             following = _CELL_SPECIFIER.search(part) if n < len(parts) - 1 else None
@@ -117,8 +146,9 @@ class TableWriter:
                 across = int(specifier[2]) if specifier and specifier[2] else 1
                 down = int(specifier[3]) if specifier and specifier[3] else 1
                 cells.extend([(written, across, down)] * repeat)
+                repeated += len(table_row([written])) * (repeat - 1)
             specifier = following
-        return cells
+        return cells, repeated
 
     def _cell(self, text: str, style: str, depth: int) -> str:
         """Write a table cell on one line.

@@ -26,25 +26,45 @@ def column_count(columns: str) -> int:
     return count
 
 
-def cell_rows(cells: Sequence[tuple[str, int, int]], width: int) -> list[list[str]]:
-    """Lay cells out on rows of ``width`` columns, honouring their spans.
+def cell_places(cells: Sequence[tuple[str, int, int]], width: int) -> list[tuple[int, int]]:
+    """Find each cell's place on rows of ``width`` columns, honouring the spans.
 
     Args:
         cells: Each cell's Markdown, columns spanned and rows spanned.
         width: How many columns the table has.
 
     Returns:
+        Each cell's row and column, in order.
+    """
+    places: list[tuple[int, int]] = []
+    free = [0] * width  # each column's first row that no span covers
+    row = column = 0
+    for _, across, down in cells:
+        while free[column] > row:
+            column += 1
+            if column == width:
+                row, column = max(row + 1, min(free)), 0
+        places.append((row, column))
+        until = row + min(down, len(cells))  # the rest is outside
+        for covered in range(column, min(column + across, width)):
+            free[covered] = max(free[covered], until)
+    return places
+
+
+def cell_rows(
+    cells: Sequence[tuple[str, int, int]], places: Sequence[tuple[int, int]], width: int
+) -> list[list[str]]:
+    """Write cells on rows of ``width`` columns; what a span covers stays empty.
+
+    Args:
+        cells: Each cell's Markdown, columns spanned and rows spanned.
+        places: Each cell's row and column, in order.
+        width: How many columns the table has.
+
+    Returns:
         The rows.
     """
-    grid: list[list[str]] = []
-    spanned: set[tuple[int, int]] = set()
-    row = column = 0
-    for text, across, down in cells:
-        while (row, column) in spanned or column >= width:
-            row, column = (row + 1, 0) if column + 1 >= width else (row, column + 1)
-        while len(grid) <= row:
-            grid.append([""] * width)
+    grid = [[""] * width for _ in range(places[-1][0] + 1 if places else 0)]
+    for (text, _, _), (row, column) in zip(cells, places, strict=True):
         grid[row][column] = text
-        wide, tall = min(across, width - column), min(down, len(cells))  # the rest is outside
-        spanned |= {(row + r, column + c) for r in range(tall) for c in range(wide)}
     return grid
