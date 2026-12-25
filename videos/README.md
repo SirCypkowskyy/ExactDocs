@@ -108,8 +108,9 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
 
 ## The promotional film
 
-`intro-film` in Studio is a film of 55 seconds without a voice (#1180). Its files are
-`src/intro-*.ts*`. `src/intro-time.ts` has a row for each move, and `intro.test.ts` fails if more than
+`intro-film` in Studio is a film of 55 seconds without a voice (#1180). It is
+[on YouTube](https://www.youtube.com/watch?v=seKV5oIq9Is); the links in the README and on the docs
+home page are written by hand, so `pnpm links` leaves them alone. Its files are `src/intro-*.ts*`. `src/intro-time.ts` has a row for each move, and `intro.test.ts` fails if more than
 two of them overlap or if nothing moves for 2.5 seconds.
 
 ```bash
