@@ -2,7 +2,7 @@
 // passed is there, and the light is the last full stop.
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { INK, type, wide } from "./intro-look.ts";
-import { ease, fade, mix } from "./intro-time.ts";
+import { ease, mix } from "./intro-time.ts";
 
 const BIG = 124;
 /** The light is the full stop, so the words leave room for it. */
@@ -16,7 +16,7 @@ export interface Words {
   /** The light starts to write it here, and goes on with the second sentence there. */
   at: number;
   next: number;
-  /** The camera goes through it. */
+  /** The light goes back over it from here on, and takes it. */
   until: number;
 }
 
@@ -26,13 +26,13 @@ export function lineAt({ first, second, at, next, until }: Words, frame: number)
   const all = one + GAP + wide(second, BIG) + STOP;
   const go = ease(frame, next, 58);
   const left = 960 - mix(one, all, go) / 2;
-  const near = 1 + 0.02 * ease(frame, at, 1.6 * (until - at)) + 0.16 * ease(frame, until - 14, 90);
+  const near = 1 + 0.02 * ease(frame, at, 1.6 * (until - at));
   const high = BASE - 0.085 * BIG;
   return {
     left,
     second: left + one + GAP,
     near,
-    start: { x: left - 0.3 * BIG, y: high },
+    start: { x: 960 + (left - 0.3 * BIG - 960) * near, y: 540 + (high - 540) * near },
     stop: {
       x: 960 + (left + mix(one, all, go) - 0.13 * BIG - 960) * near,
       y: 540 + (high - 540) * near,
@@ -41,10 +41,13 @@ export function lineAt({ first, second, at, next, until }: Words, frame: number)
   };
 }
 
-/** The place of the light while it writes the line. */
+/** So long it takes to go back over a line. */
+export const ERASE = 40;
+
+/** The place of the light while it writes the line, and while it takes it back. */
 const writtenTo = (words: Words, frame: number) => {
   const { start, stop } = lineAt(words, frame);
-  return mix(start.x, stop.x, ease(frame, words.at - 2, 58));
+  return mix(start.x, stop.x, ease(frame, words.at - 2, 58) - ease(frame, words.until, ERASE));
 };
 
 export function Line({ words }: { words: Words }) {
@@ -54,11 +57,10 @@ export function Line({ words }: { words: Words }) {
   const light = writtenTo(words, frame);
   /** The letters behind the light are softer when it is fast. */
   const soft = Math.min(90, 5 * Math.abs(light - writtenTo(words, frame - 1)));
-  const passed = frame > words.next + 70 ? 2000 : 960 + (light - 960) / near;
+  const passed = frame > words.next + 70 && frame < words.until ? 2000 : 960 + (light - 960) / near;
   return (
     <AbsoluteFill
       style={{
-        opacity: 1 - fade(frame, words.until, 18),
         scale: String(near),
         maskImage: `linear-gradient(90deg, #000 ${passed - soft - 1}px, transparent ${passed}px)`,
       }}

@@ -9,34 +9,27 @@ import { Light, lightAt, OPENING } from "./intro-light.tsx";
 import { Line } from "./intro-line.tsx";
 import { BRIGHT } from "./intro-look.ts";
 import { Ending, Opening } from "./intro-mole.tsx";
-import { Drawn, Question } from "./intro-open.tsx";
+import { Chips, Drawn, Question } from "./intro-open.tsx";
 import { World } from "./intro-parts.tsx";
+import { loudness } from "./intro-sounds.ts";
 import {
-  ANSWER,
   CLOSE,
   COMMAND,
   DROP,
-  fade,
   HOME,
   LAST,
   MENU,
   PICK,
   QUESTION,
   SAYS,
-  TURN,
   WORDS_IN,
 } from "./intro-time.ts";
 import { AgentsWindow } from "./intro-window.tsx";
-import { ON } from "./mole.ts";
-import { Sound } from "./sound.tsx";
+import type { Box } from "./recording.ts";
 
-/** The music comes with the light. Its last notes are quieter than the rest of it. */
-const loudness = (frame: number) =>
-  0.6 * fade(frame, 10, 100) * (1 + 0.9 * fade(frame, HOME - 14, 10));
-
-function Agents() {
+function Agents({ code }: { code: Box }) {
   const { row, glass, color } = lightAt(useCurrentFrame());
-  return <AgentsWindow light={{ row, there: glass, color }} />;
+  return <AgentsWindow light={{ row, there: glass, color }} code={code} />;
 }
 
 /** `children` from frame `from` to `to`; they count the frames of the film. */
@@ -54,45 +47,42 @@ export function IntroFilm({ music }: { music: string }) {
   const lifts = useLifts("intro-light");
   if (!lifts) return null;
   const { older, newer, menu } = lifts.menu;
+  const { code } = lifts["v1.3.0"];
   return (
     <AbsoluteFill style={{ background: BRIGHT }}>
       <Scene name="The mole and his light" from={0} to={WORDS_IN + 30}>
         <Opening />
       </Scene>
-      <Scene name="One question. Two versions." from={WORDS_IN - 10} to={QUESTION}>
+      <Scene name="One question. Two versions." from={WORDS_IN - 10} to={QUESTION + 40}>
         <Line words={OPENING} />
       </Scene>
       <Scene name="The app and the agents" from={MENU} to={CLOSE + 80}>
         {/* Each has its own depth, or the browser cuts one along the planes of the other. */}
         <World>
-          <Agents />
-        </World>
-        <World>
           <App />
         </World>
+        <Agents code={code} />
       </Scene>
-      <Scene name="The question" from={QUESTION - 10} to={MENU + 130}>
+      <Scene name="The colours of the versions" from={QUESTION} to={PICK + 44}>
+        <Chips />
+      </Scene>
+      <Scene name="The question" from={QUESTION} to={MENU + 130}>
         <Question rows={{ older, newer }} />
       </Scene>
       <Scene name="The menu in lines" from={MENU + 44} to={DROP}>
         <Drawn menu={menu} />
-      </Scene>
-      <Scene name="Your version. Word for word." from={SAYS - 10} to={COMMAND + 10}>
-        <Line words={CLOSING} />
       </Scene>
       <Scene name="The command, and the mole" from={COMMAND} to={LAST + 200}>
         <Ending>
           <Command />
         </Ending>
       </Scene>
-      <Scene name="The light" from={0} to={HOME + 60}>
+      <Scene name="Your version. Word for word." from={SAYS - 10} to={COMMAND + 16}>
+        <Line words={CLOSING} />
+      </Scene>
+      <Scene name="The light" from={0} to={HOME + 160}>
         <Light />
       </Scene>
-      <Sound name="lamp" at={ON} softer={-4} />
-      <Sound name="tick" at={PICK} softer={-6} />
-      <Sound name="tick" at={TURN + 12} softer={-4} />
-      <Sound name="arrive" at={ANSWER + 6} softer={-4} />
-      <Sound name="lamp" at={LAST} softer={-4} />
       {music && <Audio name="Music" src={staticFile(music)} volume={loudness} />}
     </AbsoluteFill>
   );

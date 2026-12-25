@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appAt, cameraAt, windowTurn } from "./src/intro-space.ts";
-import { END } from "./src/intro-time.ts";
+import { MOMENTS } from "./src/intro-sounds.ts";
+import { cameraAt, windowTurn } from "./src/intro-space.ts";
+import { DROP, END, PICK } from "./src/intro-time.ts";
 
 test("the camera and the things of the intro film change their speed without a kink", () => {
-  const values = { ...cameraAt(0), window: 0, turn: 0, aside: 0 };
+  const values = { ...cameraAt(0), window: 0 };
   const at = (frame: number): typeof values => ({
     ...cameraAt(frame),
     window: windowTurn(frame),
-    ...appAt(frame),
   });
   const film = Array.from({ length: END }, (_, frame) => at(frame));
   for (const name of Object.keys(values) as (keyof typeof values)[]) {
@@ -18,4 +18,16 @@ test("the camera and the things of the intro film change their speed without a k
     // A move that starts at once, or a cut, gets its whole speed in a frame.
     assert.ok(Math.max(...changes(speed).map(Math.abs)) < 0.15 * most, name);
   }
+});
+
+test("the intro film has only the pick in the silence of its music, and no two keys at once", () => {
+  const silence = [DROP - 55, DROP - 1];
+  for (const [name, { at }] of Object.entries(MOMENTS)) {
+    for (const frame of at) {
+      assert.ok(frame >= 0 && frame < END, name);
+      if (frame !== PICK) assert.ok(frame < silence[0] || frame > silence[1], name);
+    }
+  }
+  const { at } = MOMENTS.keys;
+  assert.ok(at.every((frame, i) => i === 0 || frame - at[i - 1] >= 6));
 });

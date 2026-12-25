@@ -5,16 +5,16 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
 import { BRIGHT } from "./intro-look.ts";
 import { ease, fade, HOME, LAST, WORDS_IN } from "./intro-time.ts";
-import { ALL, headlamp, Lockup, type Place } from "./logo.tsx";
+import { MOLE } from "./intro-word.tsx";
+import { ALL, headlamp, Lockup } from "./logo.tsx";
 import { introPose, OFF, ON, outroPose } from "./mole.ts";
 
-export const MOLE: Place = { x: 410, y: 389, width: 1100 };
 const DARK = "#0e0e10";
 /** The bright ground with what stands on it, as far as the light goes: `radius` pixels. */
 function Bright({ radius, children }: { radius: number; children?: ReactNode }) {
   const { x, y } = headlamp(MOLE);
   if (radius < 6) return null;
-  const mask = `radial-gradient(circle at ${x}px ${y}px, #000 ${radius * 0.8}px, transparent ${radius}px)`;
+  const mask = `radial-gradient(circle at ${x}px ${y}px, #000 ${radius * 0.94}px, transparent ${radius}px)`;
   return (
     <AbsoluteFill style={{ background: BRIGHT, maskImage: radius < 2400 ? mask : undefined }}>
       {children}
@@ -51,11 +51,7 @@ export function Ending({ children }: { children: ReactNode }) {
   return (
     <>
       <AbsoluteFill style={{ background: DARK }}>
-        <Lockup
-          place={MOLE}
-          pose={outroPose(frame - LAST + OFF)}
-          lit={{ ...ALL, on, word: ease(frame, HOME + 22, 70) }}
-        />
+        <Lockup place={MOLE} pose={outroPose(frame - LAST + OFF)} lit={{ ...ALL, on }} />
         <div
           style={{
             position: "absolute",
@@ -63,17 +59,17 @@ export function Ending({ children }: { children: ReactNode }) {
             right: 0,
             top: 764,
             textAlign: "center",
-            font: `400 40px/56px ${MONO}`,
+            font: `400 46px/60px ${MONO}`,
             color: "#c9c6bf",
-            opacity: on * ease(frame, HOME + 62, 50),
-            translate: `0 ${16 * (1 - ease(frame, HOME + 62, 50))}px`,
+            opacity: on * ease(frame, HOME + 140, 50),
+            translate: `0 ${16 * (1 - ease(frame, HOME + 140, 50))}px`,
             willChange: "transform",
           }}
         >
           sircypkowskyy.github.io/ExactDocs
         </div>
       </AbsoluteFill>
-      <Bright radius={WIDE * (1 - ease(frame, HOME - 26, 84))}>{children}</Bright>
+      <Bright radius={WIDE * (1 - ease(frame, HOME + 78, 96))}>{children}</Bright>
     </>
   );
 }

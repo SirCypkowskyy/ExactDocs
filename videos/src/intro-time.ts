@@ -9,22 +9,26 @@ export const DROP = Math.round(6 * BAR);
 const bar = (count: number) => Math.round((6 + count) * BAR);
 
 export const WORDS_IN = 150;
-export const QUESTION = 300;
-export const MENU = DROP - 144;
+/** The light takes the first line back, and types the question. */
+export const QUESTION = 292;
+export const MENU = DROP - 130;
 /** The light is on v1.3.0. */
 export const PICK = DROP - 44;
-/** The parts come out of the page, and go back. */
-export const OUT = DROP + 100;
+/** The parts come out of the page. */
+export const OUT = DROP + 160;
 /** The control changes first, and that is seen before the answer follows, on a beat. */
-export const ANSWER = bar(2.75);
-export const TURN = ANSWER - 50;
-export const BACK = ANSWER + 92;
-/** The app goes, and behind it is Claude Code. Its other side is Codex, which lands on a bar. */
-export const AWAY = DROP + 496;
+export const ANSWER = bar(3.5);
+export const TURN = ANSWER - 28;
+/** The code block becomes the window of Claude Code. Its other side is Codex, which lands on a bar. */
+export const DARK = ANSWER + 80;
 export const FLIP = bar(8) - 92;
-export const CLOSE = bar(9.25);
-export const SAYS = CLOSE + 66;
-export const COMMAND = SAYS + 116;
+/** The light goes to the other command: to the older one in Claude Code, to the newer one in Codex. */
+export const CLAUDE_NEXT = DARK + 168;
+export const CODEX_NEXT = FLIP + 124;
+/** The window closes around the light, which writes the last line, takes it back and types. */
+export const CLOSE = bar(9);
+export const SAYS = CLOSE + 56;
+export const COMMAND = SAYS + 130;
 /** The first of the four last notes. The light goes home. */
 export const HOME = bar(12);
 /** The mole turns his lamp off with the last note. */

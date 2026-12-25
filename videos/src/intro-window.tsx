@@ -1,110 +1,177 @@
 // The window of the two agents in the promotional film: Claude Code on one side, Codex on the other.
-// The rows are the ones their programs wrote (e2e/videos.ts).
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useCurrentFrame } from "remotion";
-import { MONO, useTerminal, WORDS } from "./assets.ts";
-import { INK } from "./intro-look.ts";
-import { Edge, Shadow, Stand } from "./intro-parts.tsx";
-import { type Point, WINDOW, windowTurn } from "./intro-space.ts";
-import { AWAY, CLOSE, ease, mix } from "./intro-time.ts";
-import type { Line } from "./recording.ts";
-import { chat, codex, SYNTAX, type Token } from "./syntax.ts";
+import {
+  Cut,
+  Edge,
+  Hairline,
+  PAPER,
+  Picture,
+  RASTER,
+  Shadow,
+  Stand,
+  World,
+} from "./intro-parts.tsx";
+import { CLAUDE, CODEX, disc, LIGHT, type OnGlass, Rows, versionAt } from "./intro-rows.tsx";
+import { COMMAND_IN_CODE, COMMAND_IN_WINDOW, HANGS, WINDOW, windowTurn } from "./intro-space.ts";
+import { CLOSE, DARK, ease, fade, mix } from "./intro-time.ts";
+import type { Box } from "./recording.ts";
 
-const LETTER = 16.6;
-const LEFT = 64;
-const HEAD = 62;
+const { width, height, deep, scale } = WINDOW;
 
-interface Side {
-  name: string;
-  session: string;
-  /** The first row of the answer, and how many of its rows there is room for. */
-  rows: [first: RegExp, count: number];
-  /** The rows with the two commands, from the first row on. */
-  commands: [older: number, newer: number];
-  colors: (lines: Line[]) => Token[][];
-  leading: number;
-}
-const CLAUDE: Side = {
-  name: "Claude Code",
-  session: "agent-session",
-  rows: [/^ {2}v1\.3\.0$/, 13],
-  commands: [3, 12],
-  colors: (lines) => chat([{ text: "⏺" }, ...lines]).slice(1),
-  leading: 50,
+/** The code block of the page, in the window: the last command of both is in the same place. */
+const CODE: Box = {
+  x: COMMAND_IN_WINDOW.x - COMMAND_IN_CODE.x / scale,
+  y: COMMAND_IN_WINDOW.y - COMMAND_IN_CODE.y / scale,
+  width: 704.25 / scale,
+  height: 100.1875 / scale,
 };
-const CODEX: Side = {
-  name: "Codex",
-  session: "codex-session",
-  rows: [/^• ## v1\.3\.0$/, 16],
-  commands: [3, 15],
-  colors: codex,
-  leading: 42,
-};
-/** The letters of a command and its indent before the last one: `  docker run ... payments:1.` */
-const BEFORE = 64;
+const WHOLE: Box = { x: -width / 2, y: -height / 2, width, height };
+const LAST = versionAt("codex", 1);
+/** At the end it closes around the light, as large as the cursor. */
+const CURSOR: Box = { x: LAST.x - 3, y: LAST.y - 48, width: 6, height: 96 };
 
-const { width, height, deep } = WINDOW;
-const top = (side: Side) => HEAD + (height - HEAD - side.rows[1] * side.leading) / 2;
+const between = (from: Box, to: Box, go: number): Box => ({
+  x: mix(from.x, to.x, go),
+  y: mix(from.y, to.y, go),
+  width: mix(from.width, to.width, go),
+  height: mix(from.height, to.height, go),
+});
 
-/** The middle of the version in a command, from the middle of the window. */
-export function versionAt(agent: "claude" | "codex", command: 0 | 1): Point {
-  const side = agent === "claude" ? CLAUDE : CODEX;
-  const x = LEFT + (BEFORE - 0.5) * LETTER - width / 2;
-  const y = top(side) + (side.commands[command] + 0.5) * side.leading - height / 2;
-  return agent === "claude" ? { x, y, z: 0 } : { x: -x, y, z: -deep };
-}
-
-export function AgentsWindow({ light }: { light: { row: number; there: number; color: string } }) {
+export function AgentsWindow({ light, code }: { light: OnGlass; code: Box }) {
   const frame = useCurrentFrame();
-  /** At the end it closes into the light, and is gone when it is as small as that. */
-  const away = 1 - ease(frame, CLOSE, 54);
-  if (frame < AWAY || away < 0.05) return null;
+  if (frame < DARK || frame > CLOSE + 40) return null;
   const turn = windowTurn(frame);
-  const face: CSSProperties = {
-    position: "absolute",
-    left: -width / 2,
-    top: -height / 2,
-    width,
-    height,
-    borderRadius: 20,
-    backfaceVisibility: "hidden",
-    overflow: "hidden",
-    background: "#141417",
-    boxShadow: "inset 0 0 0 1.5px rgb(255 255 255 / 0.09)",
-  };
-  const box = { x: -width / 2, y: -height / 2, width, height };
+  const grown = ease(frame, DARK + 4, 104);
+  const box = between(between(CODE, WHOLE, grown), CURSOR, ease(frame, CLOSE - 4, 38));
+  const thick = deep * (1 - ease(frame, CLOSE - 4, 30));
+  const radius = Math.min(mix(8 / scale, 20, grown), box.width / 2);
   /** On the wall behind it is a shadow, as wide as the window is from there. */
-  const across = Math.abs(Math.cos((turn * Math.PI) / 180)) * width * away;
-  const shadow = { x: -across / 2, y: (-height / 2) * away, width: across, height: height * away };
+  const cos = Math.cos((turn * Math.PI) / 180);
+  const across = box.width * Math.abs(cos);
+  const thrown = { ...box, x: (box.x + box.width / 2) * cos - across / 2, width: across };
   return (
     <>
-      <Stand at={WINDOW}>
-        <Shadow box={shadow} high={360} dark={0.34 * away * ease(frame, AWAY, 50)} />
-      </Stand>
-      <Stand at={WINDOW} turn={turn}>
-        <div
-          style={{ transformStyle: "preserve-3d", transform: `scale3d(${away}, ${away}, ${away})` }}
-        >
-          <Edge
-            box={box}
-            deep={deep}
-            radius={20}
-            color="#2b2b31"
-            side="linear-gradient(#3a3a41, #6b5a2a 50%, #3a3a41)"
-          />
-          {turn < 100 ? (
-            <div style={face}>
-              <Rows side={CLAUDE} light={light} />
-              <Sheen turn={turn} />
-            </div>
-          ) : (
-            <div style={{ ...face, transform: `translateZ(${-deep}px) rotateY(180deg)` }}>
-              <Rows side={CODEX} light={light} />
-              <Sheen turn={turn - 180} />
+      {/* In a space of its own, or half of the window goes behind its shadow while it turns. */}
+      <Hung>
+        <Shadow
+          box={thrown}
+          high={mix(430, 360, grown)}
+          dark={mix(0.15, 0.34, grown) * (1 - ease(frame, CLOSE + 10, 40))}
+        />
+      </Hung>
+      <Hung>
+        <div style={{ transformStyle: "preserve-3d", transform: `rotateY(${turn}deg)` }}>
+          {/* It gets thin as it closes: seen from here, its body is beside the light. */}
+          {grown > 0.02 && (
+            <div
+              style={{
+                transformStyle: "preserve-3d",
+                transform: `translateZ(${thick - deep}px)`,
+              }}
+            >
+              <Edge
+                box={box}
+                deep={thick}
+                radius={radius}
+                color={`color-mix(in srgb, #2b2b31 ${100 * fade(frame, DARK + 6, 26)}%, #d9d6cd)`}
+                side="linear-gradient(#2b2b31, #3a3a41 12%, #6b5a2a 50%, #3a3a41 88%, #2b2b31)"
+              />
             </div>
           )}
+          {turn < 100 ? (
+            <Cut box={box} radius={radius} finer={2.5} style={FACE}>
+              <Side>
+                <Turning code={code} color={light.color}>
+                  <Rows side={CLAUDE} light={light} />
+                  <Sheen turn={turn} />
+                </Turning>
+              </Side>
+            </Cut>
+          ) : (
+            // The other side is seen from behind.
+            <Cut
+              box={{ ...box, x: -box.x - box.width }}
+              radius={radius}
+              finer={2.5}
+              turned={`translateZ(${-deep}px) rotateY(180deg)`}
+              style={FACE}
+            >
+              <Side>
+                <Rows side={CODEX} light={light} />
+                <Sheen turn={turn - 180} />
+              </Side>
+            </Cut>
+          )}
         </div>
-      </Stand>
+      </Hung>
+    </>
+  );
+}
+
+/** Where the window hangs, and how large it is there. */
+const Hung = ({ children }: { children: ReactNode }) => (
+  <World>
+    <Stand at={HANGS}>
+      <div
+        style={{
+          transformStyle: "preserve-3d",
+          transform: `scale3d(${scale}, ${scale}, ${scale})`,
+        }}
+      >
+        {children}
+      </div>
+    </Stand>
+  </World>
+);
+
+const DARK_GLASS = "#141417";
+const FACE: CSSProperties = { backfaceVisibility: "hidden", background: DARK_GLASS };
+const Side = ({ children }: { children: ReactNode }) => (
+  <div style={{ position: "absolute", left: -width / 2, top: -height / 2, width, height }}>
+    {children}
+  </div>
+);
+
+/** The code block turns dark around the light that is on its last command. The command is the same on
+ * both, letter for letter. */
+function Turning(props: { code: Box; color: string; children: ReactNode }) {
+  const { code, color, children } = props;
+  const frame = useCurrentFrame();
+  const go = ease(frame, DARK, 96);
+  if (go > 0.995) return children;
+  const { x, y } = versionAt("claude", 1);
+  const at = { x: x + width / 2, y: y + height / 2 };
+  return (
+    <>
+      <div style={{ position: "absolute", inset: 0, background: PAPER }} />
+      <div
+        style={{
+          position: "absolute",
+          left: CODE.x + width / 2,
+          top: CODE.y + height / 2,
+          width: code.width * RASTER,
+          height: code.height * RASTER,
+          borderRadius: 8 * RASTER,
+          overflow: "hidden",
+          transformOrigin: "0 0",
+          transform: `scale(${1 / RASTER / scale})`,
+        }}
+      >
+        <Picture file="v1.4.0" box={code} />
+        <Hairline />
+      </div>
+      <div style={{ ...disc(at), background: color, mixBlendMode: "multiply" }} />
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: DARK_GLASS,
+          clipPath: `circle(${mix(LIGHT / 2 - 2, 1500, go)}px at ${at.x}px ${at.y}px)`,
+        }}
+      >
+        {children}
+      </div>
     </>
   );
 }
@@ -119,101 +186,3 @@ const Sheen = ({ turn }: { turn: number }) => (
     }}
   />
 );
-
-function Rows({
-  side,
-  light,
-}: {
-  side: Side;
-  light: { row: number; there: number; color: string };
-}) {
-  const lines = useTerminal(side.session);
-  if (!lines) return null;
-  const first = lines.findLastIndex(({ text }) => side.rows[0].test(text));
-  const own = lines.slice(first, first + side.rows[1]);
-  const colors = side.colors(own);
-  const rowY = (row: number) => top(side) + row * side.leading;
-  const at = mix(side.commands[0], side.commands[1], light.row);
-  const near = (row: number) =>
-    side.commands.includes(row) ? light.there * Math.max(0, 1 - Math.abs(row - at)) : 0;
-  return (
-    <>
-      <div
-        style={{
-          position: "absolute",
-          inset: `0 0 auto 0`,
-          height: HEAD,
-          textAlign: "center",
-          font: `600 27px/${HEAD}px ${WORDS}`,
-          color: "#d9d6cf",
-          background: "#1f1f24",
-        }}
-      >
-        {side.name}
-      </div>
-      {light.there > 0 && (
-        <div
-          style={{
-            position: "absolute",
-            left: LEFT + (BEFORE - 0.5) * LETTER - 450,
-            top: rowY(at) + side.leading / 2 - 450,
-            width: 900,
-            height: 900,
-            background: `radial-gradient(closest-side, color-mix(in srgb, ${light.color} 20%, transparent), transparent)`,
-            opacity: light.there,
-          }}
-        />
-      )}
-      {light.there > 0 && (
-        <div
-          style={{
-            position: "absolute",
-            left: LEFT + (BEFORE - 0.5) * LETTER - 36,
-            top: rowY(at) + side.leading / 2 - 36,
-            width: 72,
-            height: 72,
-            borderRadius: 36,
-            background: light.color,
-          }}
-        />
-      )}
-      {own.map((_, row) => (
-        <div
-          key={row}
-          style={{
-            position: "absolute",
-            left: LEFT,
-            top: rowY(row),
-            font: `400 ${LETTER / 0.6}px/${side.leading}px ${MONO}`,
-            fontVariantLigatures: "none",
-            whiteSpace: "pre",
-            color: "#f3f1ec",
-          }}
-        >
-          {colors[row].flatMap(({ role, from, text: word }) =>
-            // The version is dark on the light, as print is.
-            [
-              word.slice(0, Math.max(0, BEFORE - 2 - from)),
-              word.slice(Math.max(0, BEFORE - 2 - from)),
-            ].map(
-              (piece, i) =>
-                piece && (
-                  <span
-                    key={`${from} ${i}`}
-                    style={{
-                      color:
-                        i && near(row) > 0
-                          ? `color-mix(in srgb, ${INK} ${100 * near(row)}%, ${role ? SYNTAX[role] : "#f3f1ec"})`
-                          : role && SYNTAX[role],
-                    }}
-                  >
-                    {piece}
-                  </span>
-                ),
-            ),
-          )}
-        </div>
-      ))}
-    </>
-  );
-}

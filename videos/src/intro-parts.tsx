@@ -86,7 +86,48 @@ export const Shadow = ({ box, high, dark }: { box: Box; high: number; dark: numb
   );
 };
 
+/** What of `children` is in `box`, on a plate of its size. Their places don't depend on the box, and it is
+ * moved by a transform: a `left` that changes goes from pixel to pixel, with all that is in it. It is
+ * drawn `finer` times as large and then made smaller, for what is sharp close to the camera. */
+export function Cut(props: {
+  box: Box;
+  radius: number;
+  turned?: string;
+  finer?: number;
+  style: CSSProperties;
+  children: ReactNode;
+}) {
+  const { box, radius, turned = "", finer = 1, style, children } = props;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        width: box.width * finer,
+        height: box.height * finer,
+        borderRadius: radius * finer,
+        overflow: "hidden",
+        transformOrigin: "0 0",
+        transform: `${turned} translate3d(${box.x}px, ${box.y}px, 0) scale(${1 / finer})`,
+        ...style,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          transform: `scale(${finer}) translate(${-box.x}px, ${-box.y}px)`,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 const LAYER = 3;
+/** The sides of its round corners, as short flat pieces: where the middle of each is, and its turn. */
+const BENDS = [0, 1, 2, 3].flatMap((corner) =>
+  [7.5, 22.5, 37.5, 52.5, 67.5, 82.5].map((angle) => 90 * corner + angle),
+);
 /** The body behind a face at depth 0: `deep` units of `color`, with straight sides between its round
  * corners, or it would be gone when it is seen from the side. */
 export function Edge(props: {
@@ -124,6 +165,23 @@ export function Edge(props: {
           }}
         />
       ))}
+      {BENDS.map((angle) => {
+        const [cos, sin] = [Math.cos, Math.sin].map((of) => of((angle * Math.PI) / 180));
+        const x = box.x + box.width / 2 + Math.sign(cos) * (box.width / 2 - radius) + radius * cos;
+        const y =
+          box.y + box.height / 2 + Math.sign(sin) * (box.height / 2 - radius) + radius * sin;
+        const long = 0.36 * radius + 1;
+        return (
+          <div
+            key={angle}
+            style={{
+              ...place({ x: x - deep / 2, y: y - long / 2, width: deep, height: long }),
+              background: color,
+              transform: `translateZ(${-deep / 2}px) rotateZ(${angle}deg) rotateY(90deg)`,
+            }}
+          />
+        );
+      })}
     </>
   );
 }
@@ -145,6 +203,21 @@ export function Picture({ file, box }: { file: string; box: Box }) {
     />
   );
 }
+
+/** The colour of the code block. */
+export const PAPER = "#f7f6f4";
+/** The edges of its scroll area leave a line there, which shows at this size. This covers it. */
+export const Hairline = () => (
+  <div
+    style={{
+      position: "absolute",
+      top: 33.5 * RASTER,
+      width: "100%",
+      height: 4 * RASTER,
+      background: PAPER,
+    }}
+  />
+);
 
 /** A piece of the recorded page, with its left top corner at `at`, `high` above what is behind it. */
 export function Part(props: {

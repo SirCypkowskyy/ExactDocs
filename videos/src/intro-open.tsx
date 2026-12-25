@@ -1,27 +1,26 @@
 // The question of the promotional film in large type, and how its two versions become the menu of the app.
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
-import { DOT, RING } from "./intro-app.tsx";
-import { DRAWN, LAMP, NEWER, type, wide } from "./intro-look.ts";
+import { alone, DOT, RING } from "./intro-app.tsx";
+import { DRAWN, DRAWS, HOVER, NEWER, type, wide } from "./intro-look.ts";
 import { cameraAt, project } from "./intro-space.ts";
-import { ease, fade, MENU, mix, QUESTION } from "./intro-time.ts";
+import { ease, fade, MENU, mix, PICK, QUESTION } from "./intro-time.ts";
+import {
+  ASKED,
+  QUESTION_LINES,
+  QUESTION_PRESSES,
+  type TypedLine,
+  typed,
+  typedMask,
+} from "./intro-typed.ts";
 import type { Box } from "./recording.ts";
 
 const SIZE = 104;
-/** The question of the recorded sessions, word for word. */
-const LINES = [
-  "How do I start the Acme Payments",
-  "sandbox with Docker",
-  "in v1.3.0, and in v1.4.0?",
-];
 const ROW = 1.24 * SIZE;
 const TOP = 540 - 1.5 * ROW;
 /** The versions are as wide as in the app, where a letter is 0.6 of its size. */
 const CODE = 0.94 * SIZE;
 const VERSION = 6 * 0.6 * CODE;
-/** It comes phrase by phrase, as fast as it is read. */
-const PHRASE = 40;
-
 /** Where the last line has its pieces. */
 function last() {
   const [a, b, c] = [wide("in ", SIZE), wide(", and in ", SIZE), wide("?", SIZE)];
@@ -37,21 +36,60 @@ function last() {
 
 /** The question comes closer while it is read, and stands still for its numbers to leave. */
 const near = (frame: number) =>
-  1 + 0.025 * ease(frame, QUESTION - 10, 300) * (1 - ease(frame, MENU - 10, 60));
+  1 + 0.025 * ease(frame, QUESTION, 300) * (1 - ease(frame, MENU - 10, 60));
 
-/** The middle of the question mark's dot: the light waits there. */
-export function mark(frame: number) {
-  const at = { x: last().c + 0.275 * SIZE, y: TOP + 2 * ROW + 0.778 * SIZE };
-  return { x: 960 + (at.x - 960) * near(frame), y: 540 + (at.y - 540) * near(frame) };
+/** Where the cursor is after each letter of the lines. */
+function typedLines(): TypedLine[] {
+  const at = last();
+  const middle = (i: number) => TOP + (i + 0.52) * ROW - 0.12 * SIZE;
+  const words = (text: string, left: number) =>
+    Array.from({ length: text.length + 1 }, (_, i) => left + wide(text.slice(0, i), SIZE));
+  const version = (left: number) => Array.from({ length: 6 }, (_, i) => left + (i * VERSION) / 6);
+  return QUESTION_LINES.map((text, i) => ({
+    y: middle(i),
+    stops:
+      i < 2
+        ? words(text, 960 - wide(text, SIZE) / 2)
+        : [
+            ...words("in", at.a),
+            ...version(at.older),
+            ...words(", and in", at.b),
+            ...version(at.newer),
+            ...words("?", at.c),
+          ],
+  }));
 }
+const written = (frame: number) => typed(typedLines(), QUESTION_PRESSES, frame);
+
+const closer = (frame: number, x: number, y: number) => ({
+  x: 960 + (x - 960) * near(frame),
+  y: 540 + (y - 540) * near(frame),
+});
+/** The cursor of the question. */
+export function askedAt(frame: number) {
+  const { x, y, tall } = written(frame);
+  return {
+    ...closer(frame, x + 9, y),
+    width: mix(20, 11, tall),
+    height: mix(20, 1.06 * SIZE, tall),
+  };
+}
+/** The middle of the question mark's dot: the light waits there. */
+export const mark = (frame: number) =>
+  closer(frame, last().c + 0.275 * SIZE, TOP + 2 * ROW + 0.778 * SIZE);
+
+/** A version of the question is on a piece of its colour, which becomes the row of the menu. */
+const CHIPS = {
+  older: { at: ASKED - 35, row: { x: 17.2, y: 151, width: 341.6, height: 36 } },
+  newer: { at: ASKED - 7, row: { x: 17.2, y: 115, width: 341.6, height: 36 } },
+} as const;
 
 /** The two versions fly to `rows`, their places in the menu, where they are 13 units high. */
 export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
   const frame = useCurrentFrame();
   const camera = cameraAt(frame);
-  const out = 1 - fade(frame, MENU - 20, 18);
   const at = last();
-  const words = { ...type(SIZE), top: TOP + 2 * ROW, opacity: out } as const;
+  const words = { ...type(SIZE), top: TOP + 2 * ROW } as const;
   const fly = (name: "older" | "newer") => {
     // The upper one leaves a little earlier, so they don't move as one.
     const go = ease(frame, MENU - (name === "newer" ? 14 : 4), 76);
@@ -71,47 +109,86 @@ export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
           opacity: 1 - fade(frame, MENU + 112, 6),
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            inset: "4px -24px",
-            borderRadius: 36,
-            background: name === "older" ? LAMP : NEWER,
-            opacity: 0.42 * (1 - ease(frame, MENU - 10, 60)),
-            transformOrigin: "0 50%",
-            scale: `${ease(frame, QUESTION + 2 * PHRASE + (name === "older" ? 16 : 34), 50)} 1`,
-          }}
-        />
-        <span style={{ position: "relative" }}>{name === "older" ? "v1.3.0" : "v1.4.0"}</span>
+        {name === "older" ? "v1.3.0" : "v1.4.0"}
       </div>
     );
   };
-  const line = (i: number) => ease(frame, QUESTION - 8 + PHRASE * i, 50);
+  const lines = typedLines();
+  const { reached } = written(frame);
+  /** The light goes from the question mark to the menu, and takes the words between the numbers. */
+  const wiped = mix(1900, -240, ease(frame, MENU - 20, 54));
+  const taken = `linear-gradient(90deg, #000 ${wiped}px, transparent ${wiped + 200}px)`;
+  const line = (i: number) => (frame > ASKED ? taken : typedMask(reached[i], lines[i].stops[0]));
   return (
     <AbsoluteFill style={{ scale: String(near(frame)) }}>
-      {LINES.slice(0, 2).map((text, i) => (
-        <div
-          key={text}
-          style={{
-            ...type(SIZE),
-            left: 960 - wide(text, SIZE) / 2,
-            top: TOP + i * ROW,
-            opacity: line(i) * out,
-            translate: `0 ${30 * (1 - line(i))}px`,
-          }}
-        >
-          {text}
-        </div>
+      {QUESTION_LINES.slice(0, 2).map((text, i) => (
+        <AbsoluteFill key={text} style={{ maskImage: line(i) }}>
+          <div
+            style={{
+              ...type(SIZE),
+              left: 960 - wide(text, SIZE) / 2,
+              top: TOP + i * ROW,
+            }}
+          >
+            {text}
+          </div>
+        </AbsoluteFill>
       ))}
-      <AbsoluteFill style={{ opacity: line(2), translate: `0 ${30 * (1 - line(2))}px` }}>
+      <AbsoluteFill style={{ maskImage: frame > ASKED ? undefined : line(2) }}>
         {fly("older")}
         {fly("newer")}
+      </AbsoluteFill>
+      <AbsoluteFill style={{ maskImage: line(2) }}>
         <div style={{ ...words, left: at.a }}>in</div>
         <div style={{ ...words, left: at.b }}>, and in</div>
         {/* Without its dot: that is the light. */}
         <div style={{ ...words, left: at.c, clipPath: "inset(-20% -20% 34.5% -20%)" }}>?</div>
       </AbsoluteFill>
     </AbsoluteFill>
+  );
+}
+
+/** The colours of the two versions: behind their numbers in the question, and then the two rows of the
+ * menu. The app marks the row under the pointer with the first one. */
+export function Chips() {
+  const frame = useCurrentFrame();
+  const camera = cameraAt(frame);
+  const at = last();
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 1920 1080"
+      style={{
+        position: "absolute",
+        inset: 0,
+        mixBlendMode: "multiply",
+        scale: String(near(frame)),
+      }}
+    >
+      {(["older", "newer"] as const).map((name) => {
+        const { at: typedAt, row } = CHIPS[name];
+        const go = ease(frame, MENU - (name === "newer" ? 14 : 4), 80);
+        const to = project(camera, { x: row.x, y: row.y, z: DOT.z });
+        const wipe = ease(frame, typedAt, 40);
+        return (
+          <rect
+            key={name}
+            x={mix(at[name] - 12, to.x, go)}
+            y={mix(TOP + 2 * ROW + 2, to.y, go)}
+            width={mix((VERSION + 24) * wipe, row.width * to.size, go)}
+            height={mix(SIZE - 4, row.height * to.size, go)}
+            rx={mix(18, 6 * to.size, go)}
+            fill={name === "older" ? HOVER : NEWER}
+            // The menu has marked the row itself when it is there.
+            opacity={
+              name === "older"
+                ? 1 - alone(frame)
+                : mix(0.42, 0.34, go) * (1 - ease(frame, PICK, 40))
+            }
+          />
+        );
+      })}
+    </svg>
   );
 }
 
@@ -134,20 +211,21 @@ export function Drawn({ menu }: { menu: Box }) {
   const round = ease(frame, MENU + 50, 74);
   return (
     <svg
+      aria-hidden="true"
       viewBox="0 0 1920 1080"
       style={{ position: "absolute", inset: 0, opacity: 1 - fade(frame, MENU + 104, 20) }}
     >
       <title>The menu</title>
       <path
         d={`M ${ring.x} ${ring.y} V ${mix(ring.y, dot.y, go)}`}
-        stroke={LAMP}
+        stroke={DRAWS}
         strokeWidth={2 * size}
         opacity={go > 0.002 ? 1 : 0}
       />
       <g
         transform={`translate(${x} ${y})`}
         fill="none"
-        stroke={LAMP}
+        stroke={DRAWS}
         strokeWidth={4}
         strokeLinecap="round"
       >

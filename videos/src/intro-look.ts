@@ -5,6 +5,10 @@ export const INK = "#17171a";
 /** The light of the mole's lamp. On v1.3.0 it stays as it is, and on v1.4.0 it is green: each version
  * has one colour, in the question, in the app and in the answers of both agents. */
 export const LAMP = "#f5c542";
+/** The app marks the row under the pointer with it. */
+export const HOVER = "#fcefc4";
+/** What is drawn is grey, as the lines of the app are: gold is a version. */
+export const DRAWS = "#aaa79f";
 export const NEWER = "#93d6ab";
 /** The bright ground: the app's own, with a little more light in the middle. */
 export const BRIGHT = "radial-gradient(ellipse at 50% 42%, #fbfaf8, #f3f2ef 55%, #e6e4df)";

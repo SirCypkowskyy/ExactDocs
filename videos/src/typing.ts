@@ -10,15 +10,15 @@ export interface Press {
 export const PROMPT = /^[$>❯] /; // the program writes it
 
 /** The command in `lines`, typed in `duration` frames: in short runs of letters, with a longer
- * breath where a word or a line ends. */
-export function typing(lines: Line[], from: number, duration: number): Press[] {
+ * breath where a word or a line ends. A run has up to `most` letters. */
+export function typing(lines: Line[], from: number, duration: number, most = 6): Press[] {
   const presses: { letters: number; weight: number; enter: boolean }[] = [];
   for (const [row, { text }] of lines.entries()) {
     const typed = text.replace(PROMPT, "");
     for (const word of typed.match(/\s*\S+/g) ?? []) {
       let rest = word.length;
       for (let i = presses.length; rest > 0; i++) {
-        const letters = rest <= 6 ? rest : 4 + ((i * 7) % 3);
+        const letters = rest <= most ? rest : Math.max(1, most - 2 + ((i * 7) % 3));
         rest -= letters;
         presses.push({ letters, weight: rest ? 0.7 : 1.2, enter: false });
       }
