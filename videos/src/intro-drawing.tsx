@@ -148,8 +148,15 @@ const PACE = 26;
 const LETTERS = 16;
 
 /** The drawing of `plan` from frame `at` on, which starts at `from`: the mask that uncovers the
- * picture, and what is seen before that. */
-export function useDrawing(plan: Plan, frame: number, at: number, from: { x: number; y: number }) {
+ * picture, and what is seen before that. It is drawn `fast` times as fast as a hand would. */
+export function useDrawing(
+  plan: Plan,
+  film: number,
+  at: number,
+  from: { x: number; y: number },
+  fast: number,
+) {
+  const frame = at + (film - at) * fast;
   const id = `drawing${useId().replace(/\W/g, "")}`;
   const [left, top, width, height] = plan.area;
   const reached = (x: number, y: number) => {

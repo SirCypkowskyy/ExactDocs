@@ -1,8 +1,18 @@
-// Puts the music and the sounds under the picture of the promotional film, once for each set of
-// sounds, without rendering it again: `node intro-mix.ts <picture> <music> <sounds> <out>`.
+// Puts the music and the sounds under the picture of the promotional film, with the chosen
+// sounds and without any, without rendering it again: `node intro-mix.ts <picture> <music> <sounds> <out>`.
 // The picture is the film rendered with --muted. The choice of sounds is in src/intro-sounds.ts.
 import { execFileSync, spawnSync } from "node:child_process";
-import { type Choice, LEAD, loudness, MOMENTS, type Name, SETS, TAPS } from "./src/intro-sounds.ts";
+import { readFileSync } from "node:fs";
+import {
+  type Choice,
+  LEAD,
+  loudness,
+  MOMENTS,
+  type Name,
+  pressesOf,
+  SETS,
+  TAPS,
+} from "./src/intro-sounds.ts";
 import { END } from "./src/intro-time.ts";
 
 export const RATE = 48_000;
@@ -26,11 +36,22 @@ export function bed(music: string): Float32Array {
   return mix;
 }
 
+/** When `name` is heard. Keys are also heard in the recordings of the agents, where they were pressed. */
+export function timesOf(name: Name): number[] {
+  const own = MOMENTS[name].at;
+  if (name !== "keys") return own;
+  const recorded = (["claude", "codex"] as const).flatMap((agent) => {
+    const file = `${import.meta.dirname}/public/terminals/${agent}-screens.json`;
+    return pressesOf(agent, JSON.parse(readFileSync(file, "utf-8")));
+  });
+  return [...own, ...recorded].sort((a, b) => a - b);
+}
+
 /** Adds the sound `name` to `mix` at all of its frames. */
 export function place(mix: Float32Array, name: Name, version: number, sounds: string) {
   const file = load(`${sounds}/${name}-${version}.wav`);
-  const { at, level } = MOMENTS[name];
-  for (const [i, frame] of at.entries()) {
+  const { level } = MOMENTS[name];
+  for (const [i, frame] of timesOf(name).entries()) {
     let [part, loud] = [file, gain(level)];
     if (name === "keys") {
       // Never the same press twice in a row, and no two of them equally loud.
@@ -77,8 +98,6 @@ if (import.meta.main) {
   const master = mastering(only);
   const films: [name: string, choice: Partial<Choice>][] = [
     ["intro", SETS.a],
-    ["intro-sounds-b", SETS.b],
-    ["intro-sounds-c", SETS.c],
     ["intro-music-only", {}],
   ];
   for (const [name, choice] of films) {

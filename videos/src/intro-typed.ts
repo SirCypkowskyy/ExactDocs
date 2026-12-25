@@ -20,7 +20,7 @@ function withBreaths(presses: Press[]): Press[] {
     return { ...press, at: press.at + late - (press.enter ? BREATH : 0) };
   });
 }
-const BREATH = 8;
+const BREATH = 6;
 
 /** The question of the recorded sessions, word for word. */
 export const QUESTION_LINES = [
@@ -32,16 +32,26 @@ export const QUESTION_LINES = [
 export const QUESTION_PRESSES = withBreaths(
   typing(
     QUESTION_LINES.map((text) => ({ text })),
-    QUESTION + 26,
-    110,
+    QUESTION + 20,
+    80,
     3,
   ),
 );
 /** The light has typed it all here. */
-export const ASKED = QUESTION + 176;
+export const ASKED = QUESTION + 134;
 
 export const COMMAND_LINE = "uvx exactdocs serve";
-export const COMMAND_PRESSES = typing([{ text: COMMAND_LINE }], COMMAND, 78, 1);
+export const COMMAND_PRESSES = typing([{ text: COMMAND_LINE }], COMMAND, 58, 1);
+
+/** The frame in which each letter of each line is typed. */
+export function pressed(presses: Press[]): number[][] {
+  const lines: number[][] = [[]];
+  for (const { at, letters, enter } of presses) {
+    if (enter) lines.push([]);
+    else lines[lines.length - 1].push(...Array<number>(letters).fill(at));
+  }
+  return lines;
+}
 
 /** What of each of `lines` is there, as a place on it, and where the cursor is. `tall` is 1 for the
  * bar and 0 for the dot. */

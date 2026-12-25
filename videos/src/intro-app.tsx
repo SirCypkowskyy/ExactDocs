@@ -1,12 +1,14 @@
 // The real app in the promotional film: its version menu alone, which grows into the whole page, and
 // the two parts that come out of the page with the answer. Places are CSS pixels of the recorded window.
-import { Img, interpolateColors, staticFile, useCurrentFrame } from "remotion";
+import type { ReactNode } from "react";
+import { interpolateColors, useCurrentFrame } from "remotion";
 import { useLifts } from "./assets.ts";
 import { MENU_PLAN, PAGE_PLAN, useDrawing } from "./intro-drawing.tsx";
 import { HOVER } from "./intro-look.ts";
-import { Cut, Edge, Hairline, Part, Picture, RASTER, Roll, Shadow, Stand } from "./intro-parts.tsx";
-import { CODE_FRONT, CONTROL_FRONT, FRONT, PAGE, type Point } from "./intro-space.ts";
-import { ANSWER, DARK, DROP, ease, fade, MENU, mix, OUT, TURN } from "./intro-time.ts";
+import { Cut, Edge, Hairline, PAPER, Part, Picture, RASTER, Roll, Shadow, Stand } from "./intro-parts.tsx";
+import { Title } from "./intro-title.tsx";
+import { FRONT, PAGE, type Point, seenAt } from "./intro-space.ts";
+import { ANSWER, CONFIG, DARK, DROP, ease, fade, MENU, mix, OUT } from "./intro-time.ts";
 import type { Box } from "./recording.ts";
 
 /** The menu is this high above the page. */
@@ -24,29 +26,51 @@ const CODE_LETTERS: Box[] = [
 const CONTROL_LETTERS: Box[] = [{ x: 97.2, y: 77, width: 8, height: 18 }];
 
 /** The menu comes around its two numbers, which are there first. */
-export const alone = (frame: number) => fade(frame, MENU + 72, 30);
+export const alone = (frame: number) => fade(frame, MENU + 24, 20);
 /** The row under the pointer. */
 const MARKED: Box = { x: 17.2, y: 151, width: 341.6, height: 36 };
 
 /** The version in the control. */
 const VERSION: Box = { x: 68, y: 74, width: 58, height: 24 };
+const CONTROL_FRONT = seenAt(186, 176);
+const CODE_FRONT = seenAt(186, 640);
+/** The config has the place of both. */
+const CONFIG_FRONT = seenAt(133, 420);
+/** The control changes first, and the command follows. */
+const first = (frame: number) => ease(frame, ANSWER - 20, 30);
+const then = (frame: number) => ease(frame, ANSWER, 36);
+/** How far the config is in the place of the command. */
+const configured = (frame: number) => ease(frame, CONFIG, 44);
 
 /** How far the parts are out of the page. */
-const outAt = (frame: number) => ease(frame, OUT, 112);
+const outAt = (frame: number) => ease(frame, OUT, 84);
 const between = (from: Point, to: Point, go: number): Point => ({
   x: mix(from.x, to.x, go),
   y: mix(from.y, to.y, go),
   z: mix(from.z, to.z, go),
 });
 const PICKER_HOME: Point = { x: 41, y: 68, z: 0 };
-const pickerAt = (frame: number) => between(PICKER_HOME, CONTROL_FRONT, outAt(frame));
+const pickerAt = (frame: number) => ({
+  ...between(PICKER_HOME, CONTROL_FRONT, outAt(frame)),
+  ...(frame > CONFIG && { y: CONTROL_FRONT.y - 160 * ease(frame, CONFIG - 6, 44) }),
+});
 /** The dot of the version control. */
 export function controlAt(frame: number): Point {
   const { x, y, z } = pickerAt(frame);
   return { x: x + 19, y: y + 18, z };
 }
 const CODE_HOME: Point = { x: 417, y: 390.234375, z: 0 };
-const codeAt = (frame: number) => between(CODE_HOME, CODE_FRONT, outAt(frame));
+const codeAt = (frame: number) => 
+  between(between(CODE_HOME, CODE_FRONT, outAt(frame)), CONFIG_FRONT, configured(frame));
+/** The block on the page, in its own size and place. */
+export function blockAt(frame: number, code: Box, config: Box) {
+  const go = configured(frame);
+  return {
+    at: codeAt(frame),
+    width: mix(code.width, config.width, go),
+    height: mix(code.height, config.height, go),
+  };
+}
 /** The version in the command, on the page. */
 export function digitsAt(frame: number): Point {
   const { x, y, z } = codeAt(frame);
@@ -56,13 +80,13 @@ export function digitsAt(frame: number): Point {
 export function App() {
   const frame = useCurrentFrame();
   const lifts = useLifts("intro-light");
-  const menuDrawing = useDrawing(MENU_PLAN, frame, MENU + 70, DOT);
-  if (!lifts || frame > DARK + 110) return null;
+  const menuDrawing = useDrawing(MENU_PLAN, frame, MENU + 20, DOT, 1.7);
+  if (!lifts || frame > DARK + 60) return null;
   const { picker, code } = lifts["v1.3.0"];
   const { menu } = lifts["menu-hover"];
-  const file = frame < ANSWER ? "v1.3.0" : "v1.4.0";
+  const { config } = lifts.config;
 
-  const grow = ease(frame, DROP, 116);
+  const grow = ease(frame, DROP, 84);
   const out = outAt(frame);
   /** What of the page is there: the menu's place, and then all of it. */
   const seen: Box = {
@@ -71,69 +95,75 @@ export function App() {
     width: mix(menu.width, PAGE.width, grow),
     height: mix(menu.height, PAGE.height, grow),
   };
-  const radius = 12;
   const there = alone(frame);
   /** It folds up into the control above it. */
-  const closed = ease(frame, DROP + 66, 46);
-  const [first, then] = [ease(frame, TURN, 40), ease(frame, ANSWER - 10, 50)];
-  /** The window of the agents grows in front of it, and it sinks into the light of the ground. */
-  const sinks = ease(frame, DARK + 6, 100);
+  const closed = ease(frame, DROP + 40, 38);
+  /** The page goes down and away when its two parts have left it. */
+  const leaves = ease(frame, OUT + 4, 96);
+  const block = blockAt(frame, code, config);
+  const swap = configured(frame);
+  const turn = then(frame);
 
   return (
-    <Stand at={{ x: 0, y: 0, z: -1500 * sinks }}>
-      {frame >= DROP - 2 && (
-        <>
-          <Shadow box={seen} high={260} dark={0.13 * grow * (1 - sinks)} />
-          <Edge box={seen} deep={18} radius={radius} color="#d9d6cd" side="#cfccc2" />
-          <Cut box={seen} radius={radius} style={{ background: "#fff" }}>
+    <>
+      {frame >= DROP - 2 && leaves < 0.995 && (
+        <Stand at={{ x: 0, y: 1500 * leaves, z: -500 * leaves }}>
+          <Shadow box={seen} high={260} dark={0.16 * grow} />
+          <Edge box={seen} deep={18} radius={12} color="#d9d6cd" side="#cfccc2" />
+          <Cut box={seen} radius={12} style={{ background: "#fff" }}>
             <div
               style={{ position: "absolute", width: PAGE.width, height: 56, background: "#f3f2ef" }}
             />
-            <Page file={file} out={out} parts={[picker, code]} />
-            {sinks > 0 && (
-              <div
-                style={{
-                  position: "absolute",
-                  width: PAGE.width,
-                  height: PAGE.height,
-                  background: "#f6f5f2",
-                  opacity: sinks,
-                }}
-              />
-            )}
+            <Page parts={out > 0.001 ? [picker, code] : []} />
           </Cut>
-        </>
+        </Stand>
       )}
-      {out > 0.001 && frame < DARK + 60 && (
-        <Part box={picker} at={pickerAt(frame)} radius={6} high={0.2 * FRONT * out}>
+      <Title />
+      {out > 0.001 && swap < 0.99 && (
+        <Part box={picker} at={pickerAt(frame)} radius={6} high={0.12 * FRONT * out}>
           <Picture file="v1.3.0" box={picker} />
-          <div style={{ opacity: fade(frame, TURN, 22) }}>
+          <div style={{ opacity: fade(frame, ANSWER - 20, 16) }}>
             <Picture file="v1.4.0" box={picker} />
           </div>
-          <Roll letters={CONTROL_LETTERS} box={picker} go={first} />
-          {/* The light leaves the colour of the version here. It changes with it, before the command does. */}
+          <Roll letters={CONTROL_LETTERS} box={picker} go={first(frame)} />
+          {/* The light leaves the colour of the version here. It changes before the command does. */}
           <div
             style={{
               position: "absolute",
               left: (VERSION.x - picker.x) * RASTER,
               top: (VERSION.y - picker.y) * RASTER,
-              width: VERSION.width * RASTER * ease(frame, OUT + 44, 60),
+              width: VERSION.width * RASTER * ease(frame, OUT + 26, 44),
               height: VERSION.height * RASTER,
               borderRadius: 5 * RASTER,
-              background: interpolateColors(first, [0, 1], [HOVER, "#d2eedc"]),
+              background: interpolateColors(first(frame), [0, 1], ["#f9dc8b", "#bde6cb"]),
               mixBlendMode: "multiply",
             }}
           />
         </Part>
       )}
-      {out > 0.001 && frame < DARK && (
-        <Part box={code} at={codeAt(frame)} radius={8} high={0.2 * FRONT * out}>
-          <Picture file={then < 0.5 ? "v1.3.0" : "v1.4.0"} box={code} />
-          <Hairline />
-          <Roll letters={CODE_LETTERS} box={code} go={then} />
+      {out > 0.001 && (
+        <Part
+          box={{ ...code, width: block.width, height: block.height }}
+          at={block.at}
+          radius={8}
+          high={0.12 * FRONT * out}
+        >
+          <div style={{ position: "absolute", inset: 0, background: PAPER }} />
+          {swap < 0.998 && (
+            <Shifted by={-swap * block.height} height={code.height}>
+              <Picture file={turn < 0.5 ? "v1.3.0" : "v1.4.0"} box={code} />
+              <Hairline />
+              <Roll letters={CODE_LETTERS} box={code} go={turn} />
+            </Shifted>
+          )}
+          {swap > 0.002 && (
+            <Shifted by={(1 - swap) * block.height} height={config.height}>
+              <Picture file="config" box={config} />
+            </Shifted>
+          )}
         </Part>
       )}
-      {closed < 0.99 && frame > MENU + 68 && (
+      {closed < 0.99 && frame > MENU + 20 && (
         <Part
           box={{ ...menu, height: menu.height * (1 - closed) }}
           at={{ x: menu.x, y: menu.y - 6 * closed, z: MENU_HIGH }}
@@ -160,71 +190,52 @@ export function App() {
           {menuDrawing.drawing}
         </Part>
       )}
-    </Stand>
+    </>
   );
 }
 
-/** The page itself. While its parts are out it is out of focus and paler, in one picture: a sharp one
- * under a soft one gives every word a halo. */
-function Page(props: { file: string; out: number; parts: Box[] }) {
-  const { file, out, parts } = props;
-  const { mask, surface, drawing } = useDrawing(PAGE_PLAN, useCurrentFrame(), DROP, DOT);
-  if (out <= 0.001) {
-    const { width, height } = PAGE;
-    const large = { width: width * RASTER, height: height * RASTER };
-    return (
-      <div style={{ ...large, transformOrigin: "0 0", transform: `scale(${1 / RASTER})` }}>
-        {surface}
-        <div style={{ ...large, position: "absolute", overflow: "hidden", maskImage: mask }}>
-          <Picture file={file} box={{ ...PAGE, x: 0, y: 0 }} />
-        </div>
-        {drawing}
-      </div>
-    );
-  }
+/** The old content of the block goes up and out of it, and the new one comes after it. */
+const Shifted = (props: { by: number; height: number; children: ReactNode }) => (
+  <div
+    style={{
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: "100%",
+      height: props.height * RASTER,
+      overflow: "hidden",
+      translate: `0 ${props.by * RASTER}px`,
+    }}
+  >
+    {props.children}
+  </div>
+);
+
+/** The page, which draws itself. Its parts are not in it while they are in front of it. */
+function Page({ parts }: { parts: Box[] }) {
+  const { mask, surface, drawing } = useDrawing(PAGE_PLAN, useCurrentFrame(), DROP, DOT, 1.4);
+  const { width, height } = PAGE;
+  const large = { width: width * RASTER, height: height * RASTER };
   return (
-    <>
-      <div style={{ filter: `blur(${9 * out}px)`, width: PAGE.width, height: PAGE.height }}>
-        <Img
-          src={staticFile(`films/intro-light/${file}.png`)}
-          style={{ position: "absolute", width: PAGE.width, maxWidth: "none" }}
-        />
-        {/* The chosen article is yellow, which is the colour of a version from here on. */}
+    <div style={{ ...large, transformOrigin: "0 0", transform: `scale(${1 / RASTER})` }}>
+      {surface}
+      <div style={{ ...large, position: "absolute", overflow: "hidden", maskImage: mask }}>
+        <Picture file="v1.3.0" box={{ ...PAGE, x: 0, y: 0 }} />
+      </div>
+      {drawing}
+      {parts.map((box) => (
         <div
+          key={box.x}
           style={{
             position: "absolute",
-            left: 41,
-            top: 406,
-            width: 320,
-            height: 44,
+            left: (box.x - 1) * RASTER,
+            top: (box.y - 1) * RASTER,
+            width: (box.width + 2) * RASTER,
+            height: (box.height + 2) * RASTER,
             background: "#fff",
-            opacity: out,
           }}
         />
-        {/* The parts are not in the page while they are out of it. */}
-        {parts.map((box) => (
-          <div
-            key={box.x}
-            style={{
-              position: "absolute",
-              left: box.x - 1,
-              top: box.y - 1,
-              width: box.width + 2,
-              height: box.height + 2,
-              background: "#fff",
-            }}
-          />
-        ))}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          width: PAGE.width,
-          height: PAGE.height,
-          background: "#f8f7f4",
-          opacity: 0.62 * out,
-        }}
-      />
-    </>
+      ))}
+    </div>
   );
 }

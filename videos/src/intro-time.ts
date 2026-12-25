@@ -8,31 +8,39 @@ export const DROP = Math.round(6 * BAR);
 /** Bar `count` after the drop. */
 const bar = (count: number) => Math.round((6 + count) * BAR);
 
-export const WORDS_IN = 150;
-/** The light takes the first line back, and types the question. */
-export const QUESTION = 292;
-export const MENU = DROP - 130;
+/** The lamp opens into the gold ground, and the light writes the first line on it. */
+export const FLOOD = 82;
+export const WORDS_IN = 100;
+/** Its full stop becomes the point of the number, which rolls from one version to the next. */
+export const NUMBER = 200;
+export const ROLL = 254;
+/** Both versions, each on its own colour, and then in the question. */
+export const SPLIT = 306;
+export const QUESTION = 346;
+/** The two versions become two stations of a line, and those the rail of the menu. */
+export const HISTORY = 508;
+export const MENU = 574;
 /** The light is on v1.3.0. */
 export const PICK = DROP - 44;
-/** The parts come out of the page. */
-export const OUT = DROP + 160;
-/** The control changes first, and that is seen before the answer follows, on a beat. */
-export const ANSWER = bar(3.5);
-export const TURN = ANSWER - 28;
-/** The code block becomes the window of Claude Code. Its other side is Codex, which lands on a bar. */
-export const DARK = ANSWER + 80;
-export const FLIP = bar(8) - 92;
-/** The light goes to the other command: to the older one in Claude Code, to the newer one in Codex. */
-export const CLAUDE_NEXT = DARK + 168;
-export const CODEX_NEXT = FLIP + 124;
-/** The window closes around the light, which writes the last line, takes it back and types. */
-export const CLOSE = bar(9);
-export const SAYS = CLOSE + 56;
-export const COMMAND = SAYS + 130;
+/** The control and the command come out of the page. */
+export const OUT = DROP + 98;
+/** The version changes, on a bar. */
+export const ANSWER = bar(2);
+/** The command gives way to the config that connects an agent, and that to the terminal. */
+export const CONFIG = bar(3) - 12;
+export const DARK = bar(4) - 18;
+/** The window stands on the two colours, and then turns round to the other agent. */
+export const BACK = bar(6) + 52;
+export const FLIP = bar(8) + 42;
+export const CODEX_BACK = bar(10) + 60;
+/** The window closes to a cursor between the two colours, which say the last line. */
+export const CLOSE = bar(13) - 30;
+export const SAYS = CLOSE + 22;
+export const COMMAND = bar(15) - 12;
 /** The first of the four last notes. The light goes home. */
-export const HOME = bar(12);
+export const HOME = bar(16);
 /** The mole turns his lamp off with the last note. */
-export const LAST = bar(15);
+export const LAST = bar(19);
 export const END = LAST + 54;
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -60,3 +68,4 @@ export const fade = (frame: number, at: number, length: number) =>
   interpolate(frame, [at, at + length], [0, 1], clamp);
 
 export const mix = (from: number, to: number, go: number) => from + (to - from) * go;
+export const within = (value: number) => Math.min(1, Math.max(0, value));

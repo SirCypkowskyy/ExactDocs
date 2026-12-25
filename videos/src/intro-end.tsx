@@ -1,20 +1,69 @@
-// What the promotional film says at its end: one line, and the command that starts ExactDocs, whose
+// What the promotional film says at its end: one line, a half of it on each colour, and the command that starts ExactDocs, whose
 // name goes to its place beside the mole.
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
-import type { Words } from "./intro-line.tsx";
-import { DRAWN, type } from "./intro-look.ts";
-import { COMMAND, ease, HOME, mix, SAYS } from "./intro-time.ts";
+import { Frame, Glyph, Rolling } from "./intro-letters.tsx";
+import { DRAWN, RAIL, type } from "./intro-look.ts";
+import { COMMAND, ease, HOME, mix, SAYS, within } from "./intro-time.ts";
+import { blend, fitting, HUGE, line, NARROW } from "./intro-type.ts";
 import { COMMAND_LINE, COMMAND_PRESSES, typed } from "./intro-typed.ts";
 import { DrawnMole, LogoLetter, letterPlaces, NAME_SIZE } from "./intro-word.tsx";
 
-export const CLOSING: Words = {
-  first: "Your version",
-  second: "Word for word",
-  at: SAYS,
-  next: SAYS + 30,
-  until: COMMAND - 26,
-};
+const [YOURS, WORDS] = ["Your version.", "Word for word."];
+/** Each word of the second sentence comes on a beat. */
+const BEATS = [0, 5, 9].map((first, i) => ({ first, at: SAYS + 44 + 28 * i }));
+const beatOf = (i: number) => BEATS.findLast(({ first }) => i >= first)?.at ?? 0;
+const UNDER = SAYS + 124;
+
+/** One sentence on each of the two colours. The line between the commits is under the last one. */
+export function Closing() {
+  const frame = useCurrentFrame();
+  const size = fitting(WORDS, 1500, HUGE);
+  const left = 210;
+  const away = (i: number) => ease(frame, COMMAND - 34 + 0.6 * i, 24);
+  const drawn = ease(frame, UNDER, 40) - ease(frame, COMMAND - 34, 26);
+  const foot = 810 + 0.3 * size;
+  const { letters, wide } = line(WORDS, size, (i) => {
+    // The word that comes is heavy and wide, and the ones before it stay.
+    const go = ease(frame, beatOf(i), 30);
+    return blend(NARROW, HUGE, go);
+  });
+  return (
+    <Frame>
+      <Rolling
+        text={YOURS}
+        x={left}
+        foot={270 + 0.38 * size}
+        size={size}
+        look={blend(NARROW, HUGE, ease(frame, SAYS, 40))}
+        up={(i) => ease(frame, SAYS + 1.2 * i, 30) - 1 + away(i)}
+      />
+      <clipPath id="closing">
+        <rect x={0} y={foot - 0.86 * size} width={1920} height={1.1 * size} />
+      </clipPath>
+      <g clipPath="url(#closing)">
+        {letters.map(({ letter, d, x }, i) => {
+          const comes = ease(frame, beatOf(i), 26);
+          if (letter === " " || comes < 0.002) return null;
+          return (
+            <Glyph key={i} d={d} x={left + x} y={foot + 1.1 * size * (1 - comes - away(i))} />
+          );
+        })}
+      </g>
+      {drawn > 0.002 && (
+        <line
+          x1={left + 8}
+          x2={left + 8 + (wide - 16) * drawn}
+          y1={foot + 0.3 * size}
+          y2={foot + 0.3 * size}
+          stroke={RAIL}
+          strokeWidth={22}
+          strokeLinecap="round"
+        />
+      )}
+    </Frame>
+  );
+}
 
 const SIZE = 104;
 const LETTER = 0.6 * SIZE;
@@ -29,7 +78,6 @@ const LINE = {
 
 /** The foot of the letters. */
 const FOOT = 540 + 0.36 * SIZE;
-const within = (value: number) => Math.min(1, Math.max(0, value));
 
 /** The cursor of the command. */
 export function commandAt(frame: number) {

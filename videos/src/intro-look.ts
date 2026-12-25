@@ -10,6 +10,8 @@ export const HOVER = "#fcefc4";
 /** What is drawn is grey, as the lines of the app are: gold is a version. */
 export const DRAWS = "#aaa79f";
 export const NEWER = "#93d6ab";
+/** The line between two commits: the second line of the app's route map. */
+export const RAIL = "#0859ac";
 /** The bright ground: the app's own, with a little more light in the middle. */
 export const BRIGHT = "radial-gradient(ellipse at 50% 42%, #fbfaf8, #f3f2ef 55%, #e6e4df)";
 

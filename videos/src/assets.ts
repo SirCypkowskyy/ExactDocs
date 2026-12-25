@@ -3,14 +3,17 @@ import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/schibsted-grotesk";
 import { useEffect, useState } from "react";
 import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
+import type { setMono } from "./intro-screen.tsx";
+import type { setType } from "./intro-type.ts";
 import type { Box, Line, Shot } from "./recording.ts";
+import type { Screens } from "./screens.ts";
 
 export const WORDS = "'Schibsted Grotesk Variable', sans-serif";
 export const MONO = "'JetBrains Mono Variable', monospace";
 
 const fonts = delayRender("Loading the fonts");
 Promise.all(
-  [`600 96px ${WORDS}`, `400 36px ${WORDS}`, `400 38px ${MONO}`, `600 38px ${MONO}`].map((font) =>
+  [`600 96px ${WORDS}`, `400 36px ${WORDS}`, `400 38px ${MONO}`, `600 38px ${MONO}`, `700 38px ${MONO}`].map((font) =>
     document.fonts.load(font),
   ),
 ).then(() => continueRender(fonts), cancelRender);
@@ -35,6 +38,14 @@ function useRecorded<T>(file: string): T | undefined {
 
 /** The lines of a recorded terminal. */
 export const useTerminal = (name: string) => useRecorded<Line[]>(`terminals/${name}.json`);
+
+/** Every picture of a recorded terminal. */
+export const useScreens = (name: string) => useRecorded<Screens>(`terminals/${name}-screens.json`);
+
+/** The letters of the promotional film (intro-type.py). */
+export const useOutlines = () => useRecorded<Parameters<typeof setType>[0]>("type.json");
+/** The letters of the terminals (intro-type.py). */
+export const useMono = () => useRecorded<Parameters<typeof setMono>[0]>("mono.json");
 
 /** The pieces of a film by name. */
 export const useFilm = (name: string) => useRecorded<Record<string, Shot>>(`films/${name}.json`);

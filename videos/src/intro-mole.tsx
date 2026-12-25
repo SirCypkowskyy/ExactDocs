@@ -26,7 +26,6 @@ const WIDE = 2500;
 export function Opening() {
   const frame = useCurrentFrame();
   return (
-    <>
       <AbsoluteFill
         style={{ background: DARK, scale: String(1 + 0.02 * ease(frame, 0, 2.2 * WORDS_IN)) }}
       >
@@ -35,13 +34,11 @@ export function Opening() {
           pose={introPose(frame)}
           lit={{
             on: fade(frame, ON - 1, 1),
-            mole: ease(frame, ON + 2, 48),
-            word: ease(frame, ON + 14, 62),
+            mole: ease(frame, ON + 2, 36),
+            word: ease(frame, ON + 8, 46),
           }}
         />
       </AbsoluteFill>
-      <Bright radius={WIDE * ease(frame, WORDS_IN - 58, 80)} />
-    </>
   );
 }
 

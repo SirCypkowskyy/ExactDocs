@@ -506,6 +506,12 @@ test.describe("films", () => {
     await lifts.take("menu", { menu, picker: change, ...rows });
     await rows.older.hover();
     await lifts.take("menu-hover", { menu, ...rows });
+    await page.goto("/account?tab=tokens");
+    const config = page.locator("[data-tour=mcp-config] pre");
+    await config.scrollIntoViewIfNeeded();
+    await page.mouse.move(720, 5);
+    await page.waitForLoadState("networkidle");
+    await lifts.take("config", { config });
     lifts.save();
     await context.close();
   });
