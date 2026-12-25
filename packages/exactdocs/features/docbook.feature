@@ -63,6 +63,26 @@ Feature: DocBook XML documentation imports like Markdown
       | what                              | text                                             |
       | a section of a file a folder up   | See [Guard Modes](../rowsecurity.sgml#guard-modes) |
 
+  Scenario: A table cell that spans columns stays in its columns
+    When "docbook" is added with the paths "doc/src/sgml/**" excluding ""
+    Then the article "doc/src/sgml/rowsecurity.sgml" of "docbook" reads as Markdown:
+      | what                                          | text                                             |
+      | a cell over two columns is in the first       | \| Command \| Rows checked \|  \| Logged \|       |
+      | a cell over two rows leaves the second empty  | \|  \| Old \| New \|  \|                          |
+      | the column after a spanned one is not shifted | \| `MERGE` \| as its actions[^1] \|  \| no \|     |
+      | the footnote both cells name is written once  | [^1]: Not for the owner.                         |
+
+  Scenario: A listing's language cannot end its code fence, and a DocBook 5 id is linked
+    When "docbook" is added with the paths "doc/**/*.xml" excluding ""
+    Then the code block of "doc/xml/guide.xml" of "docbook" is, whole:
+      """
+      acme --install
+      # then start it
+      """
+    And the article "doc/xml/guide.xml" of "docbook" reads as Markdown:
+      | what                                 | text                                       |
+      | an xref to an xml:id is its section  | See [Installing Acme](#installing-acme).   |
+
   Scenario: Files of declarations are skipped
     When "docbook" is added with the paths "doc/src/sgml/**" excluding ""
     Then the job skips "doc/src/sgml/filelist.sgml" because "not DocBook: no root element"

@@ -1,8 +1,77 @@
-"""DocBook cross references written as Markdown links."""
+"""What a DocBook file's attributes hold: numbers, addresses, and the elements they refer to.
+
+A file can write anything in them, so each is checked before anything is counted or written with
+it.
+"""
+
+from xml.etree.ElementTree import Element  # ruff: ignore[suspicious-xml-etree-import] - a type
 
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import escape
-from exactdocs.ingestion.constants._markup import _MAX_EXPANDED
+from exactdocs.ingestion.constants._markup import _MAX_DIGITS, _MAX_EXPANDED, _NOT_IN_TARGET
+from exactdocs.ingestion.constants._restructuredtext import _LANGUAGE_TOKEN
+
+
+def number(text: str, default: int) -> int:
+    """Read a whole number.
+
+    Args:
+        text: The attribute (empty for none).
+        default: What anything but one to ``_MAX_DIGITS`` ASCII digits counts as.
+
+    Returns:
+        The number.
+    """
+    return int(text) if text.isascii() and text.isdigit() and len(text) <= _MAX_DIGITS else default
+
+
+def fence_language(text: str) -> str:
+    """Read a listing's language, left out unless it is one word a code fence's info string takes.
+
+    Args:
+        text: The ``language`` attribute.
+
+    Returns:
+        The language; empty for one with white space, a backtick or the like.
+    """
+    return text if _LANGUAGE_TOKEN.fullmatch(text) else ""
+
+
+def is_target(text: str) -> bool:
+    """Tell whether an address can stand in a Markdown link as it is.
+
+    Args:
+        text: A link's or an image's address.
+
+    Returns:
+        False for one with white space, parentheses or angle brackets.
+    """
+    return _NOT_IN_TARGET.search(text) is None
+
+
+def footnote_mark(element: Element, context: Context) -> str:
+    """Write the mark of a footnote, numbered when the text first refers to it.
+
+    The footnotes' texts are written after the article's, so each is written once, and one that
+    refers to itself or to a later one is no special case.
+
+    Args:
+        element: A ``footnote``, or a ``footnoteref`` to one.
+        context: The conversion's context.
+
+    Returns:
+        The mark (``[^1]``); nothing for a reference to a footnote the file does not have, which
+        the notes name.
+    """
+    name = element.get("linkend", "")
+    note = element if element.tag == "footnote" else context.footnote_ids.get(name)
+    if note is None:
+        context.notes.append(f"footnote not found: {name}")
+        return ""
+    if note not in context.footnote_numbers:
+        context.footnotes.append(note)
+        context.footnote_numbers[note] = len(context.footnotes)
+    return f"[^{context.footnote_numbers[note]}]"
 
 
 def cross_reference(target: str, endterm: str, text: str, context: Context) -> str:

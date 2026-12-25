@@ -18,6 +18,16 @@ def markup_problem(markup: str, said: Sequence[str]) -> tuple[str, ...]:
     if not said:
         return ()
     text = f"{markup}: " + "; ".join(dict.fromkeys(said))
-    if len(text) > MAX_MARKUP_REASON:
-        text = text[: MAX_MARKUP_REASON - 1] + "…"
-    return (text,)
+    return (capped(text),)
+
+
+def capped(text: str) -> str:
+    """Cut a problem or a reason to ``MAX_MARKUP_REASON`` characters.
+
+    Args:
+        text: The line.
+
+    Returns:
+        It, ending in an ellipsis when it was longer.
+    """
+    return text if len(text) <= MAX_MARKUP_REASON else text[: MAX_MARKUP_REASON - 1] + "…"

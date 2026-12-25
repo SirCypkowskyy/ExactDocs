@@ -14,6 +14,7 @@ import re
 from xml.etree import ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import] - see parsed
 from xml.sax.saxutils import escape as xml_escape
 
+from exactdocs.ingestion.adapters.driven.markup._problems import capped
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.docbook._index._entity_file import EntityFile
 from exactdocs.ingestion.adapters.driven.markup.docbook._index._expansion import Expansion
@@ -37,6 +38,7 @@ from exactdocs.ingestion.constants._markup import (
     _REFERENCE,
     _ROOTS,
     _XML_DECLARATION,
+    _XML_ID,
     _XML_PREDEFINED,
 )
 from exactdocs.ingestion.models import NotThisMarkup
@@ -44,6 +46,8 @@ from exactdocs.ingestion.models import NotThisMarkup
 
 def parsed(source: str, context: Context, lookup: Lookup) -> ET.Element | NotThisMarkup:
     """Parse a DocBook file, its entities expanded and its element names without a namespace.
+
+    DocBook 5 writes ``xml:id`` for DocBook 4's ``id``: every element that has one gets both.
 
     Args:
         source: The file's text.
@@ -70,11 +74,13 @@ def parsed(source: str, context: Context, lookup: Lookup) -> ET.Element | NotThi
     root = ET.fromstring(text)  # ruff: ignore[suspicious-xml-element-tree-usage] - no DOCTYPE
     for element in root.iter():
         element.tag = _NAMESPACE.sub("", element.tag) if isinstance(element.tag, str) else ""
+        if name := element.get(_XML_ID):
+            element.set("id", element.get("id") or name)
     tops = list(root)
     if not tops:
         return NotThisMarkup(reason="not DocBook: no root element")
     if tops[0].tag not in _ROOTS:
-        return NotThisMarkup(reason=f"not DocBook: root element <{tops[0].tag}>")
+        return NotThisMarkup(reason=capped(f"not DocBook: root element <{tops[0].tag}>"))
     loose = (root.text or "").strip() or any((e.tail or "").strip() for e in tops)
     if len(tops) == 1 and not loose:
         root = tops[0]
