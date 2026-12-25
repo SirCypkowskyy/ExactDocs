@@ -1,15 +1,10 @@
 {
-  "reason": "ErrorResponse has a required request_id, the ID of the request that is also in the X-Request-Id header, and the document's description names both. (#1118)",
+  "reason": "InterfacePreferences has an optional code_colours, on by default, and the descriptions say which settings a save may leave out. (#1192)",
   "fields": [
-    "openapi.components.schemas.ErrorResponse.properties.request_id",
-    "openapi.components.schemas.ErrorResponse.required",
-    "openapi.components.schemas.ErrorResponse.required[2]",
-    "openapi.components.schemas.ErrorResponse.required[3]",
-    "openapi.components.schemas.ErrorResponse.required[4]",
-    "openapi.components.schemas.ErrorResponse.required[5]",
-    "openapi.components.schemas.ErrorResponse.required[6]",
-    "openapi.info.description",
+    "openapi.components.schemas.InterfacePreferences.description",
+    "openapi.components.schemas.InterfacePreferences.properties.code_colours",
+    "openapi.components.schemas.InterfacePreferences.properties.leaderboard_opt_in.description",
     "openapi_bytes"
   ],
-  "sha256": "e230a0ddeb848b0f22825f91b77c42d8b6e3e21a050e6b62fd6a540faba58f3a"
+  "sha256": "235ac9e1e626b8bdb38ee3d64a33d80a2800cb022d256096eae1815713200bc5"
 }

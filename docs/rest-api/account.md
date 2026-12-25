@@ -43,10 +43,11 @@ Interface preferences (#487) live at `/api/v1/account/preferences`.
 | `language` | `system` (follows the browser's), `en`, `pl` | `system` |
 | `library_logos` | boolean; `false` hides library logos<br/>and generic icons (#504) | `true` |
 | `leaderboard_opt_in` | boolean; `true` agrees to be shown by name<br/>on the people leaderboard while the operator has it on (#510) | `false` |
+| `code_colours` | boolean; `false` shows code, and commands<br/>and configs to copy, without syntax colours (#1192) | `true` |
 
-- Every key is required except `leaderboard_opt_in`. A `PUT` without it (an interface older than
-  #510) keeps the choice already saved (`false` if none), so it neither opts the person in nor
-  drops their opt-in.
+- Every key is required except `leaderboard_opt_in` and `code_colours`. A `PUT` without one (an
+  interface older than #510 or #1192) keeps the choice already saved (the default if none), so it
+  neither opts the person in to the leaderboard nor drops a choice it does not know.
 - An unknown key or a value not listed is 422 `validation_error` naming the field, and nothing is
   saved.
 - They are stored per account (`identity_preferences`, one JSON object), so they follow the person

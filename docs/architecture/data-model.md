@@ -157,7 +157,7 @@ erDiagram
     }
     identity_preferences {
         text account_id PK, FK
-        json preferences "theme, contrast, text size, ...; a missing key is its default"
+        json preferences "theme, contrast, text size, code_colours, ...; a missing key is its default"
     }
 
     ingestion_jobs {

@@ -90,6 +90,8 @@ class Preferences:
     leaderboard_opt_in: bool = False
     """Whether the person agreed to be shown by name on the people leaderboard (#510), while the
     operator has it on; nobody is shown without agreeing."""
+    code_colours: bool = True
+    """Whether code, and the commands and configs to copy, have syntax colours (#1192)."""
 
     def __post_init__(self) -> None:
         """Check the text size.

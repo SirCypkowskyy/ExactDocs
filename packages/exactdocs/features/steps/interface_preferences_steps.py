@@ -28,6 +28,7 @@ DEFAULTS: dict[str, Any] = {
     "language": "system",
     "library_logos": True,
     "leaderboard_opt_in": False,
+    "code_colours": True,
 }
 ADMINS: dict[str, Any] = {
     **DEFAULTS,
@@ -46,6 +47,7 @@ PROBLEMS: dict[str, dict[str, Any]] = {
     "a language it does not offer": {**ADMINS, "language": "de"},
     "library logos neither shown nor hidden": {**ADMINS, "library_logos": "no"},
     "a leaderboard opt-in neither given nor refused": {**ADMINS, "leaderboard_opt_in": "yes"},
+    "syntax colours neither on nor off": {**ADMINS, "code_colours": "no"},
     "a missing setting": {k: v for k, v in {**ADMINS, "theme": "light"}.items() if k != "font"},
 }
 
@@ -154,6 +156,26 @@ def step_hide_logos(context: Context) -> None:
 @then("they are the preferences the admin saved, with library logos hidden")
 def step_same_without_logos(context: Context) -> None:
     expected = {**ADMINS, "library_logos": False}
+    assert context.preferences == {"saved": True, "preferences": expected}, context.preferences
+
+
+@when("the admin turns syntax colours off")
+def step_colours_off(context: Context) -> None:
+    assert _admins_now(context)["preferences"]["code_colours"] is True
+    off = {**_admins_now(context)["preferences"], "code_colours": False}
+    body = _ok(_send(context, "PUT", session=context.session_token, json=off))
+    assert body == {"saved": True, "preferences": off}, body
+
+
+@when("a browser with an interface older than syntax colours saves the other settings")
+def step_older_than_colours(context: Context) -> None:
+    older = {k: v for k, v in ADMINS.items() if k != "code_colours"}
+    _ok(_send(context, "PUT", session=context.session_token, json=older))
+
+
+@then("they are the preferences the admin saved, with syntax colours off")
+def step_same_without_colours(context: Context) -> None:
+    expected = {**ADMINS, "code_colours": False}
     assert context.preferences == {"saved": True, "preferences": expected}, context.preferences
 
 
