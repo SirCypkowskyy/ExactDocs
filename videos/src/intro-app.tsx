@@ -1,35 +1,19 @@
 // The real app in the promotional film: its version menu alone, which grows into the whole page, and
 // the two parts that come out of the page with the answer. Places are CSS pixels of the recorded window.
-import { AbsoluteFill, Img, staticFile, useCurrentFrame } from "remotion";
+import { Img, staticFile, useCurrentFrame } from "remotion";
 import { useLifts } from "./assets.ts";
-import { PAGE, Part, Picture, RASTER, Roll } from "./intro-parts.tsx";
-import { DROP, END, fade, glide, MENU, mix, NEWER, settle } from "./intro-time.ts";
+import { Edge, Part, Picture, RASTER, Roll, Shadow, Stand } from "./intro-parts.tsx";
+import { appAt, CODE_FRONT, CONTROL_FRONT, FRONT, PAGE, type Point } from "./intro-space.ts";
+import { ANSWER, AWAY, BACK, DROP, ease, fade, MENU, mix, OUT, PICK, TURN } from "./intro-time.ts";
 import type { Box } from "./recording.ts";
 
-/** What of the page is in the middle of the frame, and how large. */
-interface View {
-  x: number;
-  y: number;
-  size: number;
-}
-export const MENU_VIEW: View = { x: 188, y: 173.5, size: 3.1 };
-const APP_VIEW: View = { x: 720, y: 405, size: 1.09 };
-/** The menu comes a little closer while it is alone. */
-export const menuView = (frame: number): View => ({
-  ...MENU_VIEW,
-  size: MENU_VIEW.size * (1 + 0.02 * fade(frame, MENU, DROP - MENU)),
-});
-export const onScreen = (view: View, x: number, y: number) => ({
-  x: 960 + (x - view.x) * view.size,
-  y: 540 + (y - view.y) * view.size,
-});
-
-/** The dot of v1.3.0 in the menu, the dot in the version control, and the version in the command. */
-export const MENU_DOT = { x: 33, y: 169 };
-/** The light around a dot of the app. */
-export const SPOT = 23;
-const CONTROL_DOT = { x: 60, y: 86 };
-const DIGITS = { x: 953.6, y: 462 };
+/** The menu is this high above the page. */
+const MENU_HIGH = 14;
+/** The two versions of the menu: the ring of v1.4.0, and the dot of v1.3.0. */
+export const RING: Point = { x: 33, y: 133, z: MENU_HIGH };
+export const DOT: Point = { x: 33, y: 169, z: MENU_HIGH };
+/** The version in the command, from the corner of the code block. */
+const DIGITS = { x: 536.6, y: 71.8 };
 /** The last letter of the two commands, and the letter of the control that is another in v1.4.0. */
 const CODE_LETTERS: Box[] = [
   { x: 814.8, y: 429, width: 8.6, height: 20 },
@@ -37,156 +21,83 @@ const CODE_LETTERS: Box[] = [
 ];
 const CONTROL_LETTERS: Box[] = [{ x: 97.2, y: 77, width: 8, height: 18 }];
 
-/** Out of the page towards us: from here, and until they are back. */
-const OUT = DROP + 150;
-const BACK = NEWER + 240;
-/** The digit under the light turns on the beat. */
-export const ANSWER = NEWER - 2;
-/** The control changes first, and that is seen before the answer follows. */
-export const TURN = ANSWER - 56;
+/** How far the parts are out of the page. */
+const outAt = (frame: number) => ease(frame, OUT, 112) - ease(frame, BACK, 112);
+const between = (from: Point, to: Point, go: number): Point => ({
+  x: mix(from.x, to.x, go),
+  y: mix(from.y, to.y, go),
+  z: mix(from.z, to.z, go),
+});
+const PICKER_HOME: Point = { x: 41, y: 68, z: 0 };
+const pickerAt = (frame: number) => between(PICKER_HOME, CONTROL_FRONT, outAt(frame));
+/** The dot of the version control. */
+export function controlAt(frame: number): Point {
+  const { x, y, z } = pickerAt(frame);
+  return { x: x + 19, y: y + 18, z };
+}
+const CODE_HOME: Point = { x: 417, y: 390.234375, z: 0 };
+const codeAt = (frame: number) => between(CODE_HOME, CODE_FRONT, outAt(frame));
+/** The version in the command, on the page. */
+export function digitsAt(frame: number): Point {
+  const { x, y, z } = codeAt(frame);
+  return { x: x + DIGITS.x, y: y + DIGITS.y, z };
+}
 
 export function App() {
   const frame = useCurrentFrame();
   const lifts = useLifts("intro-light");
-  if (!lifts) return null;
+  if (!lifts || frame > AWAY + 130) return null;
   const { picker, code } = lifts["v1.3.0"];
   const { menu } = lifts["menu-hover"];
+  const file = frame < ANSWER ? "v1.3.0" : "v1.4.0";
 
-  const grow = glide(frame, DROP, 112);
-  const drift = 1 + 0.02 * fade(frame, DROP + 60, 110) + 0.02 * fade(frame, BACK + 40, END - BACK);
-  const wide = 1 / mix(1 / menuView(frame).size, 1 / APP_VIEW.size, grow);
-  const view = {
-    x: mix(MENU_VIEW.x, APP_VIEW.x, grow),
-    y: mix(MENU_VIEW.y, APP_VIEW.y, grow),
-    size: wide * drift,
+  const grow = ease(frame, DROP, 116);
+  const out = outAt(frame);
+  /** What of the page is there: the menu's place, and then all of it. */
+  const seen: Box = {
+    x: mix(menu.x, 0, grow),
+    y: mix(menu.y, 0, grow),
+    width: mix(menu.width, PAGE.width, grow),
+    height: mix(menu.height, PAGE.height, grow),
   };
-  const out = glide(frame, OUT, 96) - glide(frame, BACK, 100);
-  /** The first version hangs at an angle. The second one is almost straight. */
-  const angle = (frame < NEWER ? -9 : 3) * settle(frame, DROP + 6, 130) * (1 - out);
-
-  const page = onScreen(view, 0, 0);
-  const inset = (edge: number) => edge * (1 - grow) * RASTER;
-  const seen = fade(frame, DROP, 6) * (1 - fade(out, 0.3, 0.6));
-  const newer = fade(frame, TURN, 18);
-  const [first, then] = [glide(frame, TURN, 30), glide(frame, ANSWER, 40)];
-
-  /** A part on its way between its place on the page and its place in front of it. */
-  const place = (box: Box, to: { x: number; y: number }, size: number) => {
-    const from = onScreen(view, box.x, box.y);
-    return {
-      x: mix(from.x, to.x, out),
-      y: mix(from.y, to.y, out),
-      size: mix(view.size, size, out),
-    };
-  };
-  const SIZE = 2.36;
-  const left = 960 - (code.width * SIZE) / 2;
-  const control = place(picker, { x: left, y: 344 }, SIZE);
-  const block = place(code, { x: left, y: 498 }, SIZE);
-
+  const radius = 12;
   /** The menu comes around its two numbers, which are there first. */
-  const alone = fade(frame, MENU + 36, 22);
-  const closed = settle(frame, DROP + 88, 36);
-  const corner = onScreen(view, menu.x, menu.y);
-  /** The light, on the control and then on the version in the command. */
-  const down = glide(frame, OUT + 76, 50) - glide(frame, BACK - 20, 48);
-  /** It steps back while the control changes, and is there again for the answer. */
-  const quiet = glide(frame, TURN - 16, 18) - glide(frame, ANSWER, 28);
-  const inMenu = onScreen(view, MENU_DOT.x, MENU_DOT.y);
-  const inControl = {
-    x: control.x + (CONTROL_DOT.x - picker.x) * control.size,
-    y: control.y + (CONTROL_DOT.y - picker.y) * control.size,
-  };
-  const inCode = {
-    x: block.x + (DIGITS.x - code.x) * block.size,
-    y: block.y + (DIGITS.y - code.y) * block.size,
-  };
-  const start = { x: mix(inMenu.x, inControl.x, closed), y: mix(inMenu.y, inControl.y, closed) };
-  const light = {
-    x: mix(start.x, inCode.x, down),
-    y: mix(start.y, inCode.y, down),
-    size: mix(SPOT * mix(view.size, control.size, closed), 86 * (1 - 0.4 * quiet), down),
-  };
+  const alone = fade(frame, MENU + 72, 30);
+  /** It folds up into the control above it. */
+  const closed = ease(frame, DROP + 66, 46);
+  const [first, then] = [ease(frame, TURN, 40), ease(frame, ANSWER - 10, 50)];
+  const { turn, aside } = appAt(frame);
 
   return (
-    <AbsoluteFill
-      style={{
-        transform: `perspective(2600px) rotateY(${angle}deg) rotateX(${0.35 * Math.abs(angle)}deg)`,
-      }}
-    >
-      {/* The page's shadow, drawn in the size it is seen: a larger one gets edges. */}
-      <div
-        style={{
-          position: "absolute",
-          left: page.x + (inset(menu.x) / RASTER) * view.size,
-          top: page.y + (inset(menu.y) / RASTER) * view.size,
-          width: mix(menu.width, PAGE.width, grow) * view.size,
-          height: mix(menu.height, PAGE.height, grow) * view.size,
-          borderRadius: 14,
-          boxShadow: "0 12px 34px rgb(60 52 30 / 0.12), 0 50px 110px rgb(60 52 30 / 0.20)",
-          opacity: seen,
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          width: PAGE.width * RASTER,
-          height: PAGE.height * RASTER,
-          transformOrigin: "0 0",
-          transform: `translate(${page.x}px, ${page.y}px) scale(${view.size / RASTER})`,
-          opacity: seen,
-        }}
-      >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            clipPath: `inset(${inset(menu.y)}px ${inset(PAGE.width - menu.x - menu.width)}px ${inset(PAGE.height - menu.y - menu.height)}px ${inset(menu.x)}px round ${12 * RASTER}px)`,
-          }}
-        >
-          <Picture file={frame < NEWER ? "v1.3.0" : "v1.4.0"} box={PAGE} />
-          {/* The parts are not in the page while they are out of it. */}
-          {out > 0 &&
-            [picker, code].map((box) => (
-              <div
-                key={box.x}
-                style={{
-                  position: "absolute",
-                  left: (box.x - 1) * RASTER,
-                  top: (box.y - 1) * RASTER,
-                  width: (box.width + 2) * RASTER,
-                  height: (box.height + 2) * RASTER,
-                  background: "#fff",
-                }}
-              />
-            ))}
-        </div>
-      </div>
-      {/* Behind the parts the page is out of focus. This copy is small, or the blur takes minutes. */}
-      {out > 0 && seen > 0 && (
-        <Img
-          src={staticFile(`films/intro-light/${frame < NEWER ? "v1.3.0" : "v1.4.0"}.png`)}
-          style={{
-            position: "absolute",
-            left: page.x,
-            top: page.y,
-            width: PAGE.width * view.size,
-            borderRadius: 14,
-            filter: "blur(9px)",
-            opacity: fade(out, 0.02, 0.3) * seen,
-          }}
-        />
-      )}
-      {out > 0 && (
+    <Stand at={{ x: aside, y: 0, z: 0 }} turn={turn}>
+      {frame >= DROP - 2 && (
         <>
-          <Part box={picker} {...control} radius={6} lift={out}>
+          <Shadow box={seen} high={260} dark={0.13 * grow} />
+          <Edge box={seen} deep={18} radius={radius} color="#d9d6cd" side="#cfccc2" />
+          <div
+            style={{
+              position: "absolute",
+              width: PAGE.width,
+              height: PAGE.height,
+              // A box that grows goes from pixel to pixel, and the words in it too.
+              clipPath: `inset(${seen.y}px ${PAGE.width - seen.x - seen.width}px ${PAGE.height - seen.y - seen.height}px ${seen.x}px round ${radius}px)`,
+              background: "#fbfaf8",
+            }}
+          >
+            <Page file={file} out={out} parts={[picker, code]} />
+          </div>
+        </>
+      )}
+      {out > 0.001 && (
+        <>
+          <Part box={picker} at={pickerAt(frame)} radius={6} high={0.2 * FRONT * out}>
             <Picture file="v1.3.0" box={picker} />
-            <div style={{ opacity: newer }}>
+            <div style={{ opacity: fade(frame, TURN, 22) }}>
               <Picture file="v1.4.0" box={picker} />
             </div>
             <Roll letters={CONTROL_LETTERS} box={picker} go={first} />
           </Part>
-          <Part box={code} {...block} radius={8} lift={out}>
+          <Part box={code} at={codeAt(frame)} radius={8} high={0.2 * FRONT * out}>
             <Picture file={then < 0.5 ? "v1.3.0" : "v1.4.0"} box={code} />
             {/* The edges of the scroll area leave a hairline there, which shows at this size. */}
             <div
@@ -202,42 +113,65 @@ export function App() {
           </Part>
         </>
       )}
-      {closed < 1 && (
+      {closed < 0.99 && frame > MENU + 68 && (
         <Part
-          box={menu}
-          x={corner.x}
-          y={corner.y - 10 * closed}
-          size={view.size}
+          box={{ ...menu, height: menu.height * (1 - closed) }}
+          at={{ x: menu.x, y: menu.y - 6 * closed, z: MENU_HIGH }}
           radius={8}
-          lift={1}
-          opacity={alone * (1 - closed)}
+          high={60 * alone}
+          opacity={alone * Math.min(1, 8 * (1 - closed))}
         >
           <Picture file="menu" box={menu} />
-          <div style={{ opacity: fade(frame, PICK, 12) }}>
+          {/* The app's own mark of the row under the pointer comes out of the light. */}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              clipPath: `circle(${360 * RASTER * ease(frame, PICK - 8, 60)}px at ${(DOT.x - menu.x) * RASTER}px ${(DOT.y - menu.y) * RASTER}px)`,
+            }}
+          >
             <Picture file="menu-hover" box={menu} />
           </div>
         </Part>
       )}
-      {frame >= DROP && (
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: 104,
-            height: 104,
-            borderRadius: 52,
-            background: "#f5c542",
-            boxShadow: "0 0 30px rgb(245 197 66 / 0.3)",
-            mixBlendMode: "multiply",
-            opacity: 1 - 0.6 * quiet,
-            transform: `translate(${light.x - 52}px, ${light.y - 52}px) scale(${light.size / 104})`,
-          }}
-        />
-      )}
-    </AbsoluteFill>
+    </Stand>
   );
 }
 
-/** The light is on v1.3.0. */
-export const PICK = DROP - 62;
+/** The page itself. While its parts are out it is out of focus and paler, in one picture: a sharp one
+ * under a soft one gives every word a halo. */
+function Page(props: { file: string; out: number; parts: Box[] }) {
+  const { file, out, parts } = props;
+  if (out <= 0.001) {
+    return (
+      <div style={{ transformOrigin: "0 0", transform: `scale(${1 / RASTER})` }}>
+        <Picture file={file} box={{ ...PAGE, x: 0, y: 0 }} />
+      </div>
+    );
+  }
+  return (
+    <>
+      <div style={{ filter: `blur(${9 * out}px)`, width: PAGE.width, height: PAGE.height }}>
+        <Img
+          src={staticFile(`films/intro-light/${file}.png`)}
+          style={{ position: "absolute", width: PAGE.width, maxWidth: "none" }}
+        />
+        {/* The parts are not in the page while they are out of it. */}
+        {parts.map((box) => (
+          <div
+            key={box.x}
+            style={{
+              position: "absolute",
+              left: box.x - 1,
+              top: box.y - 1,
+              width: box.width + 2,
+              height: box.height + 2,
+              background: "#fff",
+            }}
+          />
+        ))}
+      </div>
+      <div style={{ position: "absolute", inset: 0, background: "#f8f7f4", opacity: 0.62 * out }} />
+    </>
+  );
+}

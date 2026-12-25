@@ -124,6 +124,16 @@ export function chat(lines: Line[]): Token[][] {
   });
 }
 
+/** The rows of an answer of Codex. */
+export const codex = (lines: Line[]): Token[][] =>
+  lines.map(({ text }) =>
+    /^ +docker /.test(text)
+      ? colored([{ text, code: true }])[0]
+      : painted(text, /## v[\d.]+$|(File|Commit):|\(?https:\S+|^[0-9a-f]+\/docs\S+|docs\/\S+|\b[0-9a-f]{40}$/g, (piece) =>
+          piece.startsWith("##") ? "title" : piece.endsWith(":") ? "type" : "string",
+        ),
+  );
+
 /** The rows of a JSON file. */
 export const json = (lines: Line[]): Token[][] =>
   lines.map(({ text }) =>

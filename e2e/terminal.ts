@@ -55,13 +55,20 @@ export class Terminal {
     const shell = spawn("python3", ["-c", pty, bash], {
       cwd,
       // Its history is its own: nothing of the owner's is in it, and nothing goes there.
-      env: { ...passed, HISTFILE: "/dev/null", TERM: "xterm-256color", BASH_SILENCE_DEPRECATION_WARNING: "1" },
+      env: {
+        ...passed,
+        HISTFILE: "/dev/null",
+        TERM: "xterm-256color",
+        BASH_SILENCE_DEPRECATION_WARNING: "1",
+      },
     });
     shells.add(shell);
     const terminal = new Terminal(page, shell);
     shell.stdout.on("data", (data: Buffer) => {
       terminal.written = Date.now();
-      terminal.drawn = terminal.drawn.then(() => write(page, data.toString("base64"))).catch(() => {}); // the page has closed
+      terminal.drawn = terminal.drawn
+        .then(() => write(page, data.toString("base64")))
+        .catch(() => {}); // the page has closed
     });
     await terminal.line(/^\$/).waitFor();
     return terminal;
@@ -71,6 +78,12 @@ export class Terminal {
   static closeAll() {
     for (const shell of shells) shell.kill();
     shells.clear();
+  }
+
+  /** Answers what a program asks its terminal: where the cursor is, which colours it has. */
+  async answer() {
+    await this.page.exposeFunction("answer", (text: string) => this.shell.stdin?.write(text));
+    await this.page.evaluate(() => (window as any).terminal.onData((window as any).answer));
   }
 
   /** The last line on screen that contains `text`. */

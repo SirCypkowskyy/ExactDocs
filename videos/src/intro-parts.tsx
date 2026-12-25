@@ -1,9 +1,133 @@
-// Pieces of the recorded app for the promotional film. Places are CSS pixels of the recorded window.
-import type { ReactNode } from "react";
-import { Img, staticFile } from "remotion";
+// The things of the promotional film that stand in its space: the camera, a plate with an edge, and
+// pieces of the recorded app. Places are CSS pixels of the recorded window.
+import type { CSSProperties, ReactNode } from "react";
+import { AbsoluteFill, Img, staticFile, useCurrentFrame } from "remotion";
+import { cameraAt, PAGE, PERSPECTIVE, type Point, worldTransform } from "./intro-space.ts";
 import type { Box } from "./recording.ts";
 
-export const PAGE: Box = { x: 0, y: 0, width: 1440, height: 810 };
+const DEEP: CSSProperties = {
+  position: "absolute",
+  left: 0,
+  top: 0,
+  transformStyle: "preserve-3d",
+};
+
+/** Everything in it is seen by the one camera. */
+export function World({ children }: { children: ReactNode }) {
+  const camera = cameraAt(useCurrentFrame());
+  return (
+    <AbsoluteFill style={{ perspective: PERSPECTIVE }}>
+      <div style={{ ...DEEP, transformOrigin: "0 0", transform: worldTransform(camera) }}>
+        {children}
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+/** Its children stand at `at`, turned `turn` degrees around the upright axis there. */
+export const Stand = ({
+  at,
+  turn = 0,
+  children,
+}: {
+  at: Point;
+  turn?: number;
+  children: ReactNode;
+}) => (
+  <div
+    style={{
+      ...DEEP,
+      transformOrigin: "0 0",
+      transform: `translate3d(${at.x}px, ${at.y}px, ${at.z}px) rotateY(${turn}deg)`,
+    }}
+  >
+    {children}
+  </div>
+);
+
+const place = ({ x, y, width, height }: Box): CSSProperties => ({
+  position: "absolute",
+  left: x,
+  top: y,
+  width,
+  height,
+});
+
+/** How dark a soft shadow is along a side of `length`, as the stops of a gradient that begins
+ * `3 * soft` before the side and ends as far after it. */
+function stops(length: number, soft: number, dark: number) {
+  const step = (at: number) => 1 / (1 + Math.exp((-1.7 * at) / soft));
+  const ramp = Array.from({ length: 13 }, (_, i) => (i / 2 - 3) * soft);
+  return [...ramp, ...ramp.map((at) => at + length)]
+    .sort((a, b) => a - b)
+    .map((at) => `rgb(60 52 30 / ${dark * (step(at) - step(at - length))}) ${at + 3 * soft}px`)
+    .join();
+}
+
+/** What a plate throws on what is behind it: further away and softer the higher it is. Two gradients
+ * make it, one through the other: a CSS shadow has a hole where its box is, and its tiles can be
+ * missing while it moves in depth. */
+export const Shadow = ({ box, high, dark }: { box: Box; high: number; dark: number }) => {
+  const soft = 0.3 * high;
+  return (
+    <div
+      style={{
+        ...place({
+          x: box.x - 3 * soft,
+          y: box.y - 3 * soft,
+          width: box.width + 6 * soft,
+          height: box.height + 6 * soft,
+        }),
+        transform: `translate3d(0, ${0.4 * high}px, ${-0.5 * high}px)`,
+        background: `linear-gradient(90deg, ${stops(box.width, soft, dark)})`,
+        maskImage: `linear-gradient(${stops(box.height, soft, 1)})`,
+      }}
+    />
+  );
+};
+
+const LAYER = 3;
+/** The body behind a face at depth 0: `deep` units of `color`, with straight sides between its round
+ * corners, or it would be gone when it is seen from the side. */
+export function Edge(props: {
+  box: Box;
+  deep: number;
+  radius: number;
+  color: string;
+  side: string;
+}) {
+  const { box, deep, radius, color, side } = props;
+  return (
+    <>
+      {Array.from({ length: Math.floor(deep / LAYER) - 1 }, (_, i) => (
+        <div
+          key={i}
+          style={{
+            ...place(box),
+            borderRadius: radius,
+            background: color,
+            transform: `translateZ(${-LAYER * (i + 1)}px)`,
+          }}
+        />
+      ))}
+      {[box.x, box.x + box.width].map((x) => (
+        <div
+          key={x}
+          style={{
+            position: "absolute",
+            left: x - deep / 2,
+            top: box.y + radius,
+            width: deep,
+            height: box.height - 2 * radius,
+            background: side,
+            transform: `translateZ(${-deep / 2}px) rotateY(90deg)`,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /** The pictures are drawn this large and then made smaller, so they stay sharp. */
 export const RASTER = 2.5;
 
@@ -22,33 +146,20 @@ export function Picture({ file, box }: { file: string; box: Box }) {
   );
 }
 
-/** A piece of the recorded page, with its left top corner at `x`, `y` of the screen. */
+/** A piece of the recorded page, with its left top corner at `at`, `high` above what is behind it. */
 export function Part(props: {
   box: Box;
-  x: number;
-  y: number;
-  size: number;
+  at: Point;
   radius: number;
-  lift: number;
+  high: number;
   opacity?: number;
   children: ReactNode;
 }) {
-  const { box, x, y, size, radius, lift, opacity = 1, children } = props;
+  const { box, at, radius, high, opacity = 1, children } = props;
+  const own = { ...box, x: 0, y: 0 };
   return (
-    <>
-      {/* The shadow has the size it is seen in: in the large one below are seams. */}
-      <div
-        style={{
-          position: "absolute",
-          left: x,
-          top: y,
-          width: box.width * size,
-          height: box.height * size,
-          borderRadius: radius * size,
-          boxShadow: `0 ${3 * size}px ${8 * size}px rgb(60 52 30 / 0.08), 0 ${14 * size}px ${36 * size}px rgb(60 52 30 / 0.15)`,
-          opacity: lift * opacity,
-        }}
-      />
+    <Stand at={at}>
+      {high > 0.5 && <Shadow box={own} high={high} dark={0.15 * opacity} />}
       <div
         style={{
           position: "absolute",
@@ -56,23 +167,28 @@ export function Part(props: {
           height: box.height * RASTER,
           borderRadius: radius * RASTER,
           transformOrigin: "0 0",
-          transform: `translate(${x}px, ${y}px) scale(${size / RASTER})`,
+          transform: `scale(${1 / RASTER})`,
+          overflow: "hidden",
           opacity,
         }}
       >
-        <div
-          style={{ position: "absolute", inset: 0, borderRadius: "inherit", overflow: "hidden" }}
-        >
-          {children}
-        </div>
+        {children}
       </div>
-    </>
+      {/* Its edge, where there is only light around it. */}
+      <div
+        style={{
+          ...place(own),
+          borderRadius: radius,
+          boxShadow: `0 0 0 0.6px rgb(60 52 30 / ${0.16 * opacity * Math.min(1, Math.max(0, high / 60 - 1))})`,
+        }}
+      />
+    </Stand>
   );
 }
 
 /** The letters that change, each in its own window: 3 goes up and out, 4 comes after it. */
 export function Roll({ letters, box, go }: { letters: Box[]; box: Box; go: number }) {
-  if (go <= 0 || go >= 1) return null;
+  if (go <= 0 || go > 0.999) return null;
   return letters.map((letter) => (
     <div
       key={letter.x}
