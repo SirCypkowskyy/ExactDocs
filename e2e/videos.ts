@@ -6,10 +6,11 @@ import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { type Browser, expect, type Locator, type Page, request, test } from "@playwright/test";
 import { type Line, STAGE } from "../videos/src/recording";
+import { record } from "./agents";
 import { boxOf, Lifts, saveLines } from "./capture";
-import { askCodex } from "./codex";
 import { Film } from "./film";
 import { signIn } from "./helpers";
+import { replay } from "./replay";
 import { env, serverUrl, stable, stableContext } from "./stable";
 import { Terminal } from "./terminal";
 
@@ -509,16 +510,42 @@ test.describe("films", () => {
     await context.close();
   });
 
-  test("intro 2: the answer Codex gives", async ({ page }) => {
-    test.skip(!process.env.RECORD_CODEX, "it asks a real model, on the login of whoever runs it");
-    test.setTimeout(20 * 60_000);
-    const api = await request.newContext({ baseURL: env("EXACTDOCS_URL") });
-    await api.post("/api/v1/session", { data: { username: USER, password: PASSWORD } });
-    const { token } = await (await api.post("/api/v1/tokens", { data: { name: "codex" } })).json();
-    saveLines(
-      "codex-session",
-      await askCodex(page, SHOP, { url: env("EXACTDOCS_URL"), token }, VERSIONS),
-    );
+  for (const [scene, agent] of [
+    [2, "claude"],
+    [3, "codex"],
+  ] as const) {
+    test(`intro ${scene}: a session of ${agent}`, async ({ page }) => {
+      const wanted = process.env.RECORD_AGENT; // "ask" asks a real model, on the login of who runs it
+      test.skip(!wanted, "it starts a real agent");
+      test.setTimeout(20 * 60_000);
+      const api = await request.newContext({ baseURL: env("EXACTDOCS_URL") });
+      await api.post("/api/v1/session", { data: { username: USER, password: PASSWORD } });
+      const { token } = await (await api.post("/api/v1/tokens", { data: { name: agent } })).json();
+      const folder = env("AGENT_FOLDER"); // private: the start screens name the account's plan
+      await page.setViewportSize({ width: 1024, height: 800 });
+      const look = (moment: string) =>
+        page.screenshot({ path: `${folder}/${agent}-${moment}.png`, scale: "device" });
+      const server = { url: env("EXACTDOCS_URL"), token };
+      const session = await record(
+        page,
+        SHOP,
+        agent,
+        server,
+        wanted === "ask" ? VERSIONS : "",
+        look,
+      );
+      writeFileSync(`${folder}/${agent}.json`, JSON.stringify(session));
+    });
+  }
+
+  test("intro 4: the pictures of both sessions", async ({ page }) => {
+    const folder = process.env.AGENT_FOLDER;
+    test.skip(!folder, "it needs the sessions of intro 2 and 3");
+    for (const agent of ["claude", "codex"]) {
+      const session = JSON.parse(readFileSync(`${folder}/${agent}.json`, "utf-8"));
+      const screens = await replay(page, session);
+      writeFileSync(`../videos/public/terminals/${agent}-screens.json`, JSON.stringify(screens));
+    }
   });
 
   test("connect-agent 1-10: a client with a token of its own", async ({ page, browser }) => {
