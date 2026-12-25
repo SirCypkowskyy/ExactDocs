@@ -119,11 +119,13 @@ export function Screen(props: {
   const { screens, at, top, cell, view } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, height] = [Math.ceil(view.width), Math.ceil(view.height)];
+  /** 2 in a render of 4K: a canvas isn't scaled with the page, it has the pixels it is given. */
+  const pixels = window.devicePixelRatio;
   useLayoutEffect(() => {
     const to = canvas.current?.getContext("2d");
     if (!to) return;
     const row = cell * TALL;
-    to.setTransform(1, 0, 0, 1, 0, 0);
+    to.setTransform(pixels, 0, 0, pixels, 0, 0);
     to.clearRect(0, 0, width, height);
     to.fontKerning = "none";
     to.translate(0, -top * row);
@@ -147,8 +149,8 @@ export function Screen(props: {
   return (
     <canvas
       ref={canvas}
-      width={width}
-      height={height}
+      width={width * pixels}
+      height={height * pixels}
       style={{ position: "absolute", left: view.x, top: view.y, width, height }}
     />
   );
