@@ -1,6 +1,7 @@
 import hljs from "highlight.js/lib/core";
 import { ALIASES, GRAMMARS } from "./constants/highlight";
-import { MAX_BLOCK } from "./constants/markdown";
+import { MAX_BLOCK } from "./constants/limits";
+import { PROMPT } from "./constants/prompt";
 
 /** The grammar that highlights a fence's language, or undefined when there is none (plain text). */
 export function grammarOf(language: string): string | undefined {
@@ -11,7 +12,9 @@ export function grammarOf(language: string): string | undefined {
 
 /** highlight.js's markup for `code`: escaped text and `<span class="hljs-…">` only. */
 export async function highlight(code: string, language: string): Promise<string | undefined> {
-  const grammar = code.length > MAX_BLOCK ? undefined : grammarOf(language);
+  let grammar = code.length > MAX_BLOCK ? undefined : grammarOf(language);
+  // With prompts, only the lines that have one are commands; the rest is what they printed.
+  if (grammar === "bash" && PROMPT.test(code)) grammar = "console";
   const load = grammar && GRAMMARS[grammar];
   if (!(grammar && load)) return undefined;
   if (!hljs.getLanguage(grammar)) hljs.registerLanguage(grammar, (await load()).default);

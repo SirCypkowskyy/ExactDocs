@@ -6,6 +6,7 @@ import { common, useMessages } from "@/shared/lib/i18n";
 import { useFlash } from "@/shared/lib/use-flash";
 import { cn } from "@/shared/lib/utils";
 import { IconButton } from "@/shared/ui/button";
+import { Code } from "@/shared/ui/code/code";
 import { EmptyState } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
 import { copyText } from "@/shared/ui/states/copy-text";
@@ -79,7 +80,7 @@ export function FirstRun() {
       <p className="mt-4">{t.commandLine}</p>
       <div className="mt-2 flex items-start gap-1">
         <pre className={cn(codeWell, "min-w-0 flex-1 whitespace-pre-wrap")}>
-          <code>{ADD_COMMAND}</code>
+          <Code code={ADD_COMMAND} language="bash" />
         </pre>
         <IconButton label={copied ? c.copied : t.copyCommand} done={copied} onClick={copy}>
           <Copy aria-hidden="true" data-icon-motion="pop" />

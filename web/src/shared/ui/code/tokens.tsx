@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ENTITIES } from "./constants/markdown";
+import { ENTITIES } from "./constants/limits";
 
 const decode = (text: string) =>
   text.replace(/&(?:amp|lt|gt|quot|#x27);/g, (e) => ENTITIES[e] ?? e);
