@@ -122,10 +122,11 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       others are empty, as Markdown tables have no merged cells. A table with more than 64 columns
       is written as a list of its rows. A listing's `language` is kept when it is one word of
       letters, digits and `_ + # . -`.
-    - A release that changes how DocBook is written changes stored articles at the next import that
-      reads them, which gives all DocBook articles of the version new chunks and vectors. Until
-      then they stay as they are. A branch is imported again when it has a new commit. For a tag,
-      change the library's paths or remove the version and add it again.
+    - A release that changes how AsciiDoc, reStructuredText or DocBook is written changes stored
+      articles at the next import that reads them, which gives all articles of that format in the
+      version new chunks and vectors. Until then they stay as they are. A branch is imported again
+      when it has a new commit. For a tag, change the library's paths or remove the version and add
+      it again.
     - On upgrade to the release that reads DocBook, a library with no paths, or with paths that
       already cover `.sgml` files, gets those files as articles at its next import; until then
       they were not imported. `.xml` files arrive only once a path names `.xml`.
