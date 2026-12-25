@@ -27,6 +27,8 @@ export default defineConfig({
       "/mcp": { target: apiTarget, changeOrigin: true },
     },
   },
+  // The highlighter's worker loads each grammar when it is needed, so it is a module with chunks.
+  worker: { format: "es" },
   build: { outDir: "dist", emptyOutDir: true },
   test: {
     environment: "jsdom",
