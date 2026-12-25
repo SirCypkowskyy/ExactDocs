@@ -63,5 +63,11 @@ Never disable certificate checks in production.
 |The protocols *allowed*, comma separated.
 |===
 
+.Protocol flags
+|===
+|d |e
+|f |g
+|===
+
 * Back to <<keystores,the keystores>>.
 * Quickstarts: {quickstartRepo_link}[the quickstart repository].

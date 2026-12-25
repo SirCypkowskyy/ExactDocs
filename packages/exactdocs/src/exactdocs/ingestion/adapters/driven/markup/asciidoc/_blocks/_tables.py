@@ -132,7 +132,8 @@ class TableWriter:
             Each cell's Markdown, columns spanned and rows spanned; then how many characters the
             repeated ones add.
         """
-        parts = re.split(rf"(?<!\\){re.escape(separator)}", text)
+        # the newline: the first specifier starts a line, like those of the lines after it
+        parts = re.split(rf"(?<!\\){re.escape(separator)}", f"\n{text}")
         cells: list[tuple[str, int, int]] = []
         repeated = 0
         specifier: re.Match[str] | None = None
