@@ -1,10 +1,10 @@
 // The recorded terminal of an agent in the promotional film. Its cells are the ones xterm.js had
-// (e2e/replay.ts): this only draws them, as large as the camera is near.
+// (e2e/replay.ts): this only draws them.
 import { useLayoutEffect, useRef } from "react";
 import { MONO } from "./assets.ts";
 import { TALL } from "./intro-cells.ts";
 import type { Box } from "./recording.ts";
-import { type Run, type Screens, screenAt, textOf } from "./screens.ts";
+import { linesAt, type Run, type Screens, textOf } from "./screens.ts";
 
 /** Of the terminal the sessions were recorded in (e2e/terminal.ts). */
 export const GLASS = "#141417";
@@ -108,42 +108,39 @@ function paint(to: CanvasRenderingContext2D, runs: Run[], y: number, cell: numbe
   }
 }
 
-/** What of the screen is in `view`, a box of the frame. Its first cell is at `x`, `y` of the frame, and
- * a cell is `cell` pixels wide there. */
+/** The lines of the terminal that are in `view`, from line `top` on. A cell is `cell` pixels wide. */
 export function Screen(props: {
   screens: Screens;
   at: number;
-  x: number;
-  y: number;
+  top: number;
   cell: number;
   view: Box;
 }) {
-  const { screens, at, x, y, cell, view } = props;
+  const { screens, at, top, cell, view } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const left = Math.floor(view.x);
-  const top = Math.floor(view.y);
-  const width = Math.max(1, Math.ceil(view.x + view.width) - left);
-  const height = Math.max(1, Math.ceil(view.y + view.height) - top);
+  const [width, height] = [Math.ceil(view.width), Math.ceil(view.height)];
   useLayoutEffect(() => {
     const to = canvas.current?.getContext("2d");
     if (!to) return;
+    const row = cell * TALL;
     to.setTransform(1, 0, 0, 1, 0, 0);
     to.clearRect(0, 0, width, height);
-    to.textRendering = "geometricPrecision"; // letters between two pixels, or they tremble
     to.fontKerning = "none";
-    to.translate(x - left, y - top);
-    const { screen, cursor } = screenAt(screens, at);
-    for (const [row, runs] of screen.entries()) paint(to, runs, row * cell * TALL, cell);
+    to.translate(0, -top * row);
+    const { lines, cursor } = linesAt(screens, at);
+    for (const [line, runs] of Object.entries(lines)) {
+      if (Number(line) > top - 1 && Number(line) * row < top * row + view.height - 0.01)
+        paint(to, runs, Number(line) * row, cell);
+    }
     if (cursor) {
-      const [column, row] = cursor;
-      const y = row * cell * TALL;
+      const [column, line] = cursor;
       to.fillStyle = LETTERS;
-      to.fillRect(column * cell, y, cell, cell * TALL);
+      to.fillRect(column * cell, line * row, cell, row);
       // The letter under it has the colour of the glass.
-      const letter = textOf(screen[row])[column];
+      const letter = textOf(lines[line] ?? [])[column];
       if (letter?.trim()) {
         to.fillStyle = GLASS;
-        write(to, letter, false, column * cell, y + 0.72 * cell * TALL, cell);
+        write(to, letter, false, column * cell, (line + 0.72) * row, cell);
       }
     }
   });
@@ -152,7 +149,7 @@ export function Screen(props: {
       ref={canvas}
       width={width}
       height={height}
-      style={{ position: "absolute", left, top, width, height }}
+      style={{ position: "absolute", left: view.x, top: view.y, width, height }}
     />
   );
 }

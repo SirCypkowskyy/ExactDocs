@@ -1,54 +1,79 @@
-// The mole at both ends of the promotional film: his lamp opens into the bright ground, and at the end
+// The mole at both ends of the promotional film: his lamp opens to the bright ground, and at the end
 // the bright ground goes back into his lamp.
 import type { ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
-import { BRIGHT } from "./intro-look.ts";
-import { ease, fade, HOME, LAST, WORDS_IN } from "./intro-time.ts";
+import { Frame, Rolling } from "./intro-letters.tsx";
+import { BRIGHT, LAMP, PALE } from "./intro-look.ts";
+import { at, go, goes } from "./intro-time.ts";
+import { line } from "./intro-type.ts";
 import { MOLE } from "./intro-word.tsx";
 import { ALL, headlamp, Lockup } from "./logo.tsx";
-import { introPose, OFF, ON, outroPose } from "./mole.ts";
+import { introPose, ON, outroPose } from "./mole.ts";
 
 const DARK = "#0e0e10";
-/** The bright ground with what stands on it, as far as the light goes: `radius` pixels. */
-function Bright({ radius, children }: { radius: number; children?: ReactNode }) {
+const WIDE = 2500;
+/** The bright ground with what stands on it, as far as the light goes, with the light itself at its
+ * edge. */
+function Bright({ far, children }: { far: number; children?: ReactNode }) {
   const { x, y } = headlamp(MOLE);
-  if (radius < 6) return null;
-  const mask = `radial-gradient(circle at ${x}px ${y}px, #000 ${radius * 0.94}px, transparent ${radius}px)`;
+  const radius = WIDE * far;
+  if (radius < 4) return null;
+  const circle = (r: number) => `circle(${r}px at ${x}px ${y}px)`;
   return (
-    <AbsoluteFill style={{ background: BRIGHT, maskImage: radius < 2400 ? mask : undefined }}>
-      {children}
-    </AbsoluteFill>
+    <>
+      <AbsoluteFill
+        style={{ background: LAMP, clipPath: circle(radius + 60 * Math.min(1, 8 * far)) }}
+      />
+      <AbsoluteFill
+        style={{ background: BRIGHT, clipPath: far < 0.995 ? circle(radius) : undefined }}
+      >
+        {children}
+      </AbsoluteFill>
+    </>
   );
 }
-const WIDE = 2500;
+
+const PURPOSE = "The exact docs, for your coding agent.";
 
 export function Opening() {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill
-      style={{ background: DARK, scale: String(1 + 0.02 * ease(frame, 0, 2.2 * WORDS_IN)) }}
-    >
+    <AbsoluteFill style={{ background: DARK }}>
+      {/* The film begins when he has just turned his lamp on. */}
       <Lockup
         place={MOLE}
-        pose={introPose(frame)}
-        lit={{
-          on: fade(frame, ON - 1, 1),
-          mole: ease(frame, ON + 2, 36),
-          word: ease(frame, ON + 8, 46),
-        }}
+        pose={introPose(Math.min(frame, 36) + ON)}
+        lit={{ on: 1, mole: 1, word: go(frame, "name") }}
       />
+      <Frame>
+        <Rolling
+          text={PURPOSE}
+          x={960 - line(PURPOSE, 64, 500).wide / 2}
+          foot={822}
+          size={64}
+          weight={500}
+          color={PALE}
+          up={(i, n) => goes(frame, "purpose", i, n) - 1}
+        />
+      </Frame>
+      <Bright far={go(frame, "lamp") ** 1.5} />
     </AbsoluteFill>
   );
 }
 
 export function Ending({ children }: { children: ReactNode }) {
   const frame = useCurrentFrame();
-  const on = 1 - fade(frame, LAST, 5);
+  const comes = go(frame, "address");
   return (
     <>
       <AbsoluteFill style={{ background: DARK }}>
-        <Lockup place={MOLE} pose={outroPose(frame - LAST + OFF)} lit={{ ...ALL, on }} />
+        {/* He waves, and his lamp stays on. */}
+        <Lockup
+          place={MOLE}
+          pose={outroPose(Math.min(150, Math.max(0, frame - at("waves")) + 20))}
+          lit={ALL}
+        />
         <div
           style={{
             position: "absolute",
@@ -58,15 +83,15 @@ export function Ending({ children }: { children: ReactNode }) {
             textAlign: "center",
             font: `400 46px/60px ${MONO}`,
             color: "#c9c6bf",
-            opacity: on * ease(frame, HOME + 140, 50),
-            translate: `0 ${16 * (1 - ease(frame, HOME + 140, 50))}px`,
+            opacity: comes,
+            translate: `0 ${16 * (1 - comes)}px`,
             willChange: "transform",
           }}
         >
           sircypkowskyy.github.io/ExactDocs
         </div>
       </AbsoluteFill>
-      <Bright radius={WIDE * (1 - ease(frame, HOME + 78, 96))}>{children}</Bright>
+      <Bright far={1 - go(frame, "night")}>{children}</Bright>
     </>
   );
 }

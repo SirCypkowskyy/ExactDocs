@@ -1,60 +1,53 @@
-// The question of the promotional film, typed around its two versions, and the line of history they
-// stand on: two commits, which become the rail in the menu of the app.
-import { useCurrentFrame } from "remotion";
+// The question of the promotional film: one question, two versions, each on a chip of its colour. The
+// question is typed around the chips, and then they are the two rows in the menu of the app.
+import { interpolateColors, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
-import { DOT, RING } from "./intro-app.tsx";
+import { DOT, MARKED, RING } from "./intro-app.tsx";
 import { Frame, Glyph, Rolling } from "./intro-letters.tsx";
-import { HOVER, INK, LAMP, NEWER, RAIL } from "./intro-look.ts";
-import { NumberScene, type Place, seam, settled, VERSIONS } from "./intro-number.tsx";
+import { INK, LAMP, NEWER } from "./intro-look.ts";
 import { cameraAt, project } from "./intro-space.ts";
-import { ease, fade, HISTORY, MENU, mix, ROWS_IN, within } from "./intro-time.ts";
-import { blend, inkOf, type Letter, line, SAID, wide } from "./intro-type.ts";
+import { at, ease, go, goes, mix, over } from "./intro-time.ts";
+import { type Letter, line } from "./intro-type.ts";
 import { QUESTION_LINES, QUESTION_PRESSES, type TypedLine, typed } from "./intro-typed.ts";
 import type { Box } from "./recording.ts";
 
-const SIZE = 94;
-const ROW = 1.42 * SIZE;
-const footOf = (row: number) => 440 + row * ROW;
+const VERSIONS = ["v1.3.0", "v1.4.0"] as const;
+const DIGIT = 3;
+const SIZE = 96;
+const footOf = (row: number) => 452 + row * 1.42 * SIZE;
 /** The colour goes so far beside a version. */
-const PAD = 0.22 * SIZE;
-const TYPED = { wdth: 50, wght: 900 };
+const PAD = 0.2 * SIZE;
 
 interface Piece {
-  /** The first of its letters in its line. */
-  from: number;
   x: number;
   letters: Letter[];
 }
-/** Where every letter of the question stands, and the two versions in it. */
+/** Where every letter of the question stands, and the chips in it. */
 function question() {
-  const said = (text: string) => line(text, SIZE, () => SAID);
   const texts = ["in ", VERSIONS[0], ", and in ", VERSIONS[1], "?"];
-  const pads = [0.1 * SIZE, 1.35 * PAD, 0.1 * SIZE, 1.35 * PAD, 0];
-  const parts = texts.map(said);
-  const all = parts.reduce((sum, { wide }, i) => sum + wide + pads[i] + 0.02 * SIZE, 0);
-  let [x, from] = [960 - all / 2, 0];
+  const pads = [1.2 * PAD, 1.4 * PAD, 1.2 * PAD, 1.4 * PAD, 0];
+  const parts = texts.map((text) => line(text, SIZE));
+  let x = 960 - parts.reduce((sum, { wide }, i) => sum + wide + pads[i], 0) / 2;
   const last: Piece[] = parts.map(({ letters, wide }, i) => {
-    const piece = { from, x, letters };
-    x += wide + pads[i] + 0.02 * SIZE;
-    from += texts[i].length;
+    const piece = { x, letters };
+    x += wide + pads[i];
     return piece;
   });
   const lines: Piece[][] = [
     ...QUESTION_LINES.slice(0, 2).map((text) => {
-      const { letters, wide } = said(text);
-      return [{ from: 0, x: 960 - wide / 2, letters }];
+      const { letters, wide } = line(text, SIZE);
+      return [{ x: 960 - wide / 2, letters }];
     }),
     last,
   ];
-  const places: Place[] = [last[1], last[3]].map(({ x }) => ({
-    left: x,
-    foot: footOf(2),
-    size: SIZE,
+  const chips = [1, 3].map((k) => ({
+    x: last[k].x - PAD,
+    y: footOf(2) - 0.92 * SIZE,
+    width: parts[k].wide + 2 * PAD,
+    height: 1.22 * SIZE,
   }));
-  const widths = [parts[1].wide, parts[3].wide];
-  return { lines, places, widths, mark: last[4] };
+  return { lines, chips };
 }
-/** Where the cursor stops after each letter. */
 const typedLines = (): TypedLine[] =>
   question().lines.map((pieces, row) => ({
     y: footOf(row) - 0.33 * SIZE,
@@ -63,181 +56,152 @@ const typedLines = (): TypedLine[] =>
       ...pieces.flatMap(({ x, letters }) => letters.map((l) => x + l.x + l.wide)),
     ],
   }));
-export function askedAt(frame: number) {
-  const { x, y, tall } = typed(typedLines(), QUESTION_PRESSES, frame);
-  return { x: x + 10, y, width: mix(20, 11, tall), height: mix(20, 0.98 * SIZE, tall) };
-}
-/** The dot of the question mark: the light waits there. */
-export function markAt() {
-  const { mark } = question();
-  const { x, y, width, height } = inkOf(mark.letters[0], mark.x, footOf(2));
-  return { x: x + 0.44 * width, y: y + height - 0.08 * SIZE };
-}
 
-/** The two commits: the newer one is above. */
-const STATIONS = [
-  { y: 742, commit: "4c950dc" },
-  { y: 338, commit: "4d22cd3" },
-];
-const RAIL_X = 420;
-const STATION = 58;
-/** The rows of the menu, and the places of the two numbers in them, on the page. */
-export const MARKED: Box = { x: 17.2, y: 151, width: 341.6, height: 36 };
+const SAID = ["One question.", "Two versions."];
+const LARGE = 168;
 
-/** The colours of the two versions, from the halves of the frame to the rows of the menu. */
-export function Colours() {
+/** What is said, and what is asked. */
+export function Words() {
   const frame = useCurrentFrame();
-  const { places, widths } = question();
-  const camera = cameraAt(frame);
-  const on = (x: number, y: number) => project(camera, { x, y, z: DOT.z });
-  const edge = seam(frame);
-  const shapes = [0, 1].map((i) => {
-    const go = settled(frame, i);
-    const out = ease(frame, HISTORY + 3 * i, 38);
-    const chip = {
-      x: places[i].left - PAD,
-      y: footOf(2) - 0.92 * SIZE,
-      width: widths[i] + 2 * PAD,
-      height: 1.22 * SIZE,
-    };
-    const half = { x: 0, y: i ? edge : 0, width: 1920, height: i ? 1080 - edge : edge };
-    const station = {
-      x: RAIL_X - STATION,
-      y: STATIONS[i].y - STATION,
-      width: 2 * STATION,
-      height: 2 * STATION,
-    };
-    const row = on(MARKED.x, MARKED.y);
-    const home = i
-      ? { ...on(RING.x - 5.5, RING.y - 5.5), width: 11 * row.size, height: 11 * row.size }
-      : { ...row, width: MARKED.width * row.size, height: MARKED.height * row.size };
-    const back = ease(frame, MENU, 40);
-    const at = (name: "x" | "y" | "width" | "height") =>
-      mix(mix(mix(half[name], chip[name], go), station[name], out), home[name], back);
-    const round = mix(mix(mix(0, 20, go), STATION, out), i ? 5.5 * row.size : 6 * row.size, back);
-    return { x: at("x"), y: at("y"), width: at("width"), height: at("height"), rx: round };
-  });
-  const joins = ease(frame, HISTORY + 14, 44);
-  const back = ease(frame, MENU, 40);
-  const [ring, dot] = [on(RING.x, RING.y), on(DOT.x, DOT.y)];
-  const x = mix(RAIL_X, dot.x, back);
-  return (
-    <Frame>
-      {joins > 0.001 && (
-        // The history goes on above and below, and the light draws it from the top.
-        <line
-          x1={x}
-          x2={x}
-          y1={mix(-40, ring.y, back)}
-          y2={mix(mix(-40, 1120, joins), dot.y, back)}
-          stroke={RAIL}
-          strokeWidth={mix(22, 2 * dot.size, back)}
-        />
-      )}
-      {shapes.map((shape, i) => (
-        <rect
-          key={VERSIONS[i]}
-          {...shape}
-          fill={i ? NEWER : LAMP}
-          opacity={i ? 1 - fade(frame, MENU + 34, 10) : 1}
-        />
-      ))}
-      {/* The app marks the row under the pointer with a lighter gold. */}
-      <rect {...shapes[0]} fill={HOVER} opacity={ease(frame, MENU + 8, 34)} />
-    </Frame>
-  );
-}
-
-/** The words of the question, and the names of the two commits. */
-export function Question({ rows }: { rows: Record<"older" | "newer", Box> }) {
-  const frame = useCurrentFrame();
-  const { lines, places } = question();
-  if (frame < HISTORY) {
-    const { reached } = typed(typedLines(), QUESTION_PRESSES, frame);
+  if (frame < at("asks")) {
+    const left = 960 - line(SAID[0], LARGE).wide / 2;
     return (
-      <>
-        <NumberScene to={places} />
-        <Frame>
-          {lines.flatMap((pieces, row) =>
-            pieces.map(({ from, x, letters }, k) =>
-              row === 2 && k % 2 === 1
-                ? null
-                : letters.map(({ letter, d, x: at, wide }, i) => {
-                    // It opens as the light passes it, so the light is always at its right edge.
-                    const open = within((reached[row] - x - at) / wide);
-                    if (letter === " " || open <= 0) return null;
-                    const look = blend(TYPED, SAID, 1 - (1 - open) ** 3);
-                    const own = open < 1 ? line(letter, SIZE, () => look).letters[0].d : d;
-                    return <Glyph key={`${row} ${from + i}`} d={own} x={x + at} y={footOf(row)} />;
-                  }),
-            ),
-          )}
-        </Frame>
-      </>
+      <Frame>
+        {SAID.map((text, row) => (
+          <Rolling
+            key={text}
+            text={text}
+            x={left}
+            foot={318 + 1.1 * LARGE * row}
+            size={LARGE}
+            up={(i, n) =>
+              goes(frame, row ? "two" : "one", i, n) - 1 + goes(frame, "saidOut", row, 2)
+            }
+          />
+        ))}
+      </Frame>
     );
   }
-  if (frame >= ROWS_IN) return null;
-  const camera = cameraAt(frame);
-  const back = ease(frame, MENU, 40);
+  const { lines } = question();
+  const { reached, x, y } = typed(typedLines(), QUESTION_PRESSES, frame);
+  const out = (row: number) => goes(frame, "askedOut", row, 3);
   return (
     <Frame>
-      {frame < HISTORY + 48 &&
-        lines.flatMap((pieces, row) =>
-          pieces.map(({ from, x, letters }, k) =>
-            row === 2 && k % 2 === 1 ? null : (
-              <Rolling
-                key={`${row} ${from}`}
-                text={letters.map(({ letter }) => letter).join("")}
-                x={x}
-                foot={footOf(row)}
-                size={SIZE}
-                look={SAID}
-                up={(i) => ease(frame, HISTORY - 4 + 0.35 * (from + i), 24)}
-              />
-            ),
-          ),
-        )}
-      {VERSIONS.map((text, i) => {
-        const go = ease(frame, HISTORY + 3 * i, 38);
-        const { x, y, size } = project(camera, { ...rows[i ? "newer" : "older"], z: DOT.z });
-        const small = (13 * size) / 1.02;
-        const [left, own] = [
-          mix(mix(places[i].left, RAIL_X + 130, go), x, back),
-          mix(mix(SIZE, 190, go), small, back),
-        ];
-        const foot = mix(mix(footOf(2), STATIONS[i].y + 0.34 * 190, go), y + 14.3 * size, back);
-        // The commit comes out from behind the number, and goes where the menu has it.
-        const comes = ease(frame, HISTORY + 22 + 4 * i, 34);
-        const hash = project(camera, {
-          x: 298.8,
-          y: rows[i ? "newer" : "older"].y + 14.2,
-          z: DOT.z,
-        });
-        const end = RAIL_X + 130 + wide(text, 190, SAID) + 70;
-        const code = { fontFamily: MONO, textRendering: "geometricPrecision" } as const;
-        return (
-          <g key={text}>
-            {back < 0.5 ? (
-              <Rolling text={text} x={left} foot={foot} size={own} look={SAID} up={() => 0} />
-            ) : (
-              // At its fastest it changes to the letters the app has.
-              <text x={left} y={foot} {...code} fontSize={own * 1.012} fontWeight={500} fill={INK}>
-                {text}
-              </text>
+      {lines.map((pieces, row) => (
+        <g key={QUESTION_LINES[row]}>
+          <clipPath id={`asked${row}`}>
+            {/* The cursor uncovers the letters, and at the end they leave over the edge of their line. */}
+            <rect
+              x={0}
+              y={footOf(row) - 0.9 * SIZE}
+              width={frame < over("asks") ? reached[row] : 1920}
+              height={1.2 * SIZE}
+            />
+          </clipPath>
+          <g clipPath={`url(#asked${row})`}>
+            {pieces.map(({ x, letters }, k) =>
+              row === 2 && k % 2 === 1
+                ? null
+                : letters.map(({ letter, d, x: own }, i) => (
+                    <Glyph
+                      key={`${letter} ${k} ${i}`}
+                      d={d}
+                      x={x + own}
+                      y={footOf(row) - 1.2 * SIZE * out(row)}
+                    />
+                  )),
             )}
-            <text
-              x={mix(end - 90 * (1 - comes), hash.x, back)}
-              y={mix(STATIONS[i].y + 34, hash.y, back)}
-              opacity={within(3 * comes - 1.2)}
-              {...code}
-              fontSize={mix(96, 12 * hash.size, back)}
-              fill="#5c5d63"
-            >
-              {STATIONS[i].commit}
-            </text>
           </g>
-        );
-      })}
+        </g>
+      ))}
+      {frame < over("asks") && (
+        <rect x={x + 4} y={y - 0.49 * SIZE} width={11} height={0.98 * SIZE} rx={5} fill={LAMP} />
+      )}
     </Frame>
   );
+}
+
+/** The two chips, and the rows they become. `rows` are the versions in the menu, on the page. */
+export function Chips({ rows }: { rows: [older: Box, newer: Box] }) {
+  const frame = useCurrentFrame();
+  const { chips } = question();
+  const camera = cameraAt(frame);
+  const on = ({ x, y, width, height }: Box) => {
+    const { size, ...corner } = project(camera, { x, y, z: DOT.z });
+    return { ...corner, width: width * size, height: height * size, size };
+  };
+  /** Until the menu is there, these letters are the film's. */
+  const own = frame < over("menu");
+  const chip = (i: number) => {
+    const opens = i ? 1 : go(frame, "chipOne");
+    const comes = i ? go(frame, "chipTwo") : 1;
+    // The newer one goes first, to the upper row. The gold of the other fills its row as it lands.
+    const home = goes(frame, "rows", 1 - i, 2);
+    const fills = i ? home : ease(frame, at("rows") + 24, 20);
+    const row = on(i ? { x: RING.x - 5.5, y: RING.y - 5.5, width: 11, height: 11 } : MARKED);
+    const start = mix(chips[0].x, chips[i].x, comes);
+    const box = {
+      x: mix(start, row.x, home),
+      y: mix(chips[i].y, row.y, home),
+      width: mix(mix(chips[i].width * opens, i ? 0 : 62 * row.size, home), row.width, fills),
+      height: mix(chips[i].height, row.height, home),
+    };
+    const letters = [0, 1].map((k) => line(VERSIONS[k], SIZE).letters);
+    const place = on(rows[i]);
+    const size = mix(SIZE, (13 * place.size) / 1.02, home);
+    const x = mix(start + PAD, place.x, home);
+    const foot = mix(footOf(2), place.y + 14.3 * place.size, home);
+    const id = `chip${i}`;
+    return (
+      <g key={id} opacity={i && frame < at("chipTwo") ? 0 : 1}>
+        <rect
+          {...box}
+          rx={mix(20, i ? 5.5 * row.size : 6 * row.size, home)}
+          fill={i ? interpolateColors(comes, [0, 1], [LAMP, NEWER]) : LAMP}
+          // The ring of the menu is there in its place.
+          opacity={i ? 1 - go(frame, "menu") : 1 - go(frame, "pick")}
+        />
+        {own &&
+          (home < 0.5 ? (
+            <>
+              <clipPath id={id}>
+                <rect {...(home > 0 ? { x: 0, y: 0, width: 1920, height: 1080 } : box)} />
+              </clipPath>
+              <g clipPath={`url(#${id})`}>
+                {letters[0].map(({ letter, d, x: near }, k) => {
+                  const scaled = `translate(${x} ${foot}) scale(${size / SIZE})`;
+                  if (k !== DIGIT || !i || comes === 1)
+                    return (
+                      <g key={`${letter} ${k}`} transform={scaled}>
+                        <Glyph d={comes === 1 ? letters[i][k].d : d} x={near} y={0} />
+                      </g>
+                    );
+                  // 3 goes up and out, and 4 comes after it.
+                  return [d, letters[1][k].d].map((curve, turn) => (
+                    <g key={curve.slice(0, 30)} transform={scaled}>
+                      <Glyph d={curve} x={near} y={1.22 * SIZE * (turn - comes)} />
+                    </g>
+                  ));
+                })}
+              </g>
+            </>
+          ) : (
+            // At its fastest it changes to the letters the app has.
+            <text
+              x={x}
+              y={foot}
+              fontFamily={MONO}
+              textRendering="geometricPrecision"
+              fontSize={size * 1.012}
+              fontWeight={500}
+              fill={INK}
+            >
+              {VERSIONS[i]}
+            </text>
+          ))}
+      </g>
+    );
+  };
+  // What is dark stays: the letters of the menu are seen through the gold.
+  return <Frame style={{ mixBlendMode: "darken" }}>{[chip(1), chip(0)]}</Frame>;
 }

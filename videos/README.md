@@ -108,8 +108,9 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
 
 ## The promotional film
 
-`intro-film` in Studio is a film of 47 seconds without a voice (#1180). Its files are
-`src/intro-*.ts*`, and `src/intro-time.ts` says when each thing happens.
+`intro-film` in Studio is a film of 55 seconds without a voice (#1180). Its files are
+`src/intro-*.ts*`. `src/intro-time.ts` has a row for each move, and `intro.test.ts` fails if more than
+two of them overlap or if nothing moves for 2.5 seconds.
 
 ```bash
 uv run python e2e/videos.py intro --grep "intro 1"          # the app: rebuild the web UI first
@@ -120,13 +121,13 @@ node intro-mix.ts <picture.mp4> <music> <sounds> <folder>   # with sounds, and w
 
 - Claude Code and Codex are real sessions. `../e2e/agents.ts` keeps every byte a program wrote and
   when, and `../e2e/replay.ts` gives the bytes to xterm.js again and saves the cells of each picture.
-  The film draws these cells. It leaves out waits and runs typing faster, and it changes nothing on
-  the screen.
+  The film draws these cells. It leaves out waits and runs typing faster, and it changes one
+  thing: the name of the account's plan on Claude Code's first screen is blank, in the terminal's own
+  ground colour. The window shows 23 of the 28 rows that were recorded, and scrolls.
 - A session costs some of the limits of the account that records it. Record one with
   `AGENT_FOLDER=<folder> RECORD_AGENT=claude` (or `codex`) and `--grep "session of claude"`, then make
   the pictures of both with `--grep "pictures of both"`.
-- Claude Code's first screen names the plan of the account. That part is cut off the exported cells,
-  and it is always outside of the frame. `intro.test.ts` checks this for every frame. The files in
+- `replay.ts` blanks the name of the plan, and stops if it is on the screen a second time. The files in
   `AGENT_FOLDER` do have it, so don't share them.
 - The letters are curves. A browser puts text on whole or quarter pixels, so it trembles when it
   moves slowly.
@@ -179,10 +180,11 @@ A video without an ID isn't shown anywhere.
   videos. They may be used only as [ElevenLabs' terms](https://elevenlabs.io/terms-of-use) allow.
   To get files under your own licence, change the voice in `scenes.json` and generate them with your
   own account.
-- The letters of the promotional film are [Anybody](https://github.com/Etcetera-Type-Co/Anybody),
-  copyright 2020 The Anybody Project Authors, under the
+- The letters of the promotional film are
+  [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the app's own typeface,
+  copyright 2023 The Schibsted-Grotesk Project Authors, under the
   [SIL Open Font License 1.1](https://openfontlicense.org). It comes from the package
-  `@fontsource-variable/anybody`.
+  `@fontsource-variable/schibsted-grotesk`.
 - The promotional film's music is "[Night Owl](https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/)"
   by Broke For Free, shortened, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Give
   this credit wherever the film is published.

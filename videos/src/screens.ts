@@ -16,35 +16,28 @@ export interface Run {
 export interface Picture {
   /** In milliseconds from the start of the recording. */
   at: number;
+  /** By the number of the line from the first one, also when that has left the screen. */
   rows: Record<number, Run[]>;
   /** Where the terminal's own cursor is, if the program shows it. */
   cursor?: [column: number, row: number];
 }
-export interface Out {
-  row: number;
-  column: number;
-  until: number;
-}
 export interface Screens {
   columns: number;
   rows: number;
-  /** Not in this copy: what is right of `column` in `row` until then. The film's frame may not show
-   * that place (intro.test.ts). */
-  out?: Out;
   pictures: Picture[];
 }
 
 /** The letters of a row. */
 export const textOf = (runs: Run[]) => runs.map(({ text }) => text).join("");
 
-/** The rows on screen `at` milliseconds after the start. */
-export function screenAt({ rows, pictures }: Screens, at: number) {
-  const screen: Run[][] = Array.from({ length: rows }, () => []);
+/** Every line the terminal has `at` milliseconds after the start, also what has left its screen. */
+export function linesAt({ pictures }: Screens, at: number) {
+  const lines: Record<number, Run[]> = {};
   let cursor: Picture["cursor"];
   for (const picture of pictures) {
     if (picture.at > at) break;
-    for (const [row, runs] of Object.entries(picture.rows)) screen[Number(row)] = runs;
+    Object.assign(lines, picture.rows);
     cursor = picture.cursor;
   }
-  return { screen, cursor };
+  return { lines, cursor };
 }

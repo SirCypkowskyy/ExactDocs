@@ -1,10 +1,11 @@
 // The logo as the light draws it on the bright ground: the outline of the mole, and his name, which
 // comes from the command. It is in the place of the logo itself, which is behind the ground.
 import { useCurrentFrame } from "remotion";
-import { INK } from "./intro-look.ts";
-import { ease, HOME, mix } from "./intro-time.ts";
+import { Frame } from "./intro-letters.tsx";
+import { INK, LAMP } from "./intro-look.ts";
+import { ease, MOVES, mix } from "./intro-time.ts";
 import { LOCKUP } from "./lockup.ts";
-import type { Place } from "./logo.tsx";
+import { headlamp, type Place } from "./logo.tsx";
 
 export const MOLE: Place = { x: 410, y: 389, width: 1100 };
 /** From the units of the logo to the frame. */
@@ -91,10 +92,9 @@ for (const [i, [x, y]] of spots.entries()) {
   lengths.push((lengths[i - 1] ?? 0) + Math.hypot(x - fromX, y - fromY));
 }
 
-export const PEN = { at: HOME + 32, length: 66 };
-/** Where the light is on its way up his side, after `go` of it. */
-export function penAt(go: number) {
-  const far = go * lengths[lengths.length - 1];
+/** Where the light is on its way up his side, after `part` of it. */
+function penAt(way: number) {
+  const far = way * lengths[lengths.length - 1];
   const i = Math.max(
     1,
     lengths.findIndex((length) => length >= far),
@@ -105,20 +105,25 @@ export function penAt(go: number) {
 
 /** The page he holds, which is a little turned. */
 const PAPER = "M100 160h56a6 6 0 0 1 6 6v38a6 6 0 0 1-6 6h-56a6 6 0 0 1-6-6v-38a6 6 0 0 1 6-6z";
-/** His other lines, and when they come after the light has begun. */
+/** His other lines, and when they come after the light has begun, as a part of the whole time. */
 const LINES: [path: string, after: number][] = [
   ["M76 226H180C190 180 184 128 162 98C152 84 140 76 128 76", 0],
-  ["M90 222c-16 2-26 10-22 17 12 3 26-3 32-11z", 16],
-  ["M166 222c16 2 26 10 22 17-12 3-26-3-32-11z", 24],
-  [PAPER, 30],
-  ["M84 176c2-12 18-14 24-4 2 6-2 12-8 12-8 0-16-2-16-8z", 38],
-  ["M172 176c-2-12-18-14-24-4-2 6 2 12 8 12 8 0 16-2 16-8z", 42],
+  ["M90 222c-16 2-26 10-22 17 12 3 26-3 32-11z", 0.14],
+  ["M166 222c16 2 26 10 22 17-12 3-26-3-32-11z", 0.2],
+  [PAPER, 0.26],
+  ["M84 176c2-12 18-14 24-4 2 6-2 12-8 12-8 0-16-2-16-8z", 0.32],
+  ["M172 176c-2-12-18-14-24-4-2 6 2 12 8 12 8 0 16-2 16-8z", 0.36],
 ];
 
 export function DrawnMole() {
   const frame = useCurrentFrame();
-  const up = ease(frame, PEN.at, PEN.length);
-  if (up <= 0) return null;
+  const [from, length] = MOVES.mole;
+  const drawn = (after: number) => ease(frame, from + after * length, 0.62 * length);
+  const up = drawn(0);
+  if (frame <= from) return null;
+  // The light draws his side, and stays as his lamp.
+  const [pen, home] = [penAt(up), headlamp(MOLE)];
+  const lands = ease(frame, from + 0.45 * length, 0.5 * length);
   const line = (path: string, go: number, key: string) => (
     <path
       key={key}
@@ -131,7 +136,7 @@ export function DrawnMole() {
     />
   );
   return (
-    <svg aria-hidden="true" viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
+    <Frame>
       <g
         transform={`translate(${MOLE.x} ${MOLE.y}) scale(${SCALE}) translate(-56 -50)`}
         fill="none"
@@ -141,10 +146,14 @@ export function DrawnMole() {
         strokeLinecap="round"
       >
         {line("M76 226C66 180 72 128 94 98C104 84 116 76 128 76", up, "side")}
-        {LINES.map(([path, after]) =>
-          line(path, ease(frame, PEN.at + after, PEN.length - 10), path),
-        )}
+        {LINES.map(([path, after]) => line(path, drawn(after), path))}
       </g>
-    </svg>
+      <circle
+        cx={mix(pen.x, home.x, lands)}
+        cy={mix(pen.y, home.y, lands)}
+        r={mix(10, 22, lands)}
+        fill={LAMP}
+      />
+    </Frame>
   );
 }

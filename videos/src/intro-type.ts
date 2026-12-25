@@ -1,46 +1,31 @@
-// The letters of the promotional film as curves (intro-type.py), at any width and weight. A letter
-// that changes in every frame, or moves slowly, would go in steps if the browser set it.
+// The letters of the promotional film as curves (intro-type.py), at any weight. A letter that moves
+// slowly would go in steps if the browser set it.
 import type { Box } from "./recording.ts";
 
 interface Outlines {
   em: number;
   high: number;
-  widths: number[];
   weights: number[];
   letters: Record<string, { ops: string; at: number[][]; wide: number[] }>;
   kerns: Record<string, number[]>;
-}
-export interface Look {
-  wdth: number;
-  wght: number;
 }
 let font: Outlines;
 /** The film sets it before it draws anything. */
 export const setType = (outlines: Outlines) => {
   font = outlines;
 };
-/** How high a capital is, for letters of size 1. */
-export const high = () => font.high / font.em;
 
-/** How far `value` is between two of `stops`: the first of them, and the part of the way. */
-function between(stops: number[], value: number): [number, number] {
-  const last = stops.length - 2;
-  const found = stops.findIndex((_, i) => i <= last && value < stops[i + 1]);
-  const i = found < 0 ? last : found;
-  const part = (value - stops[i]) / (stops[i + 1] - stops[i]);
-  return [i, Math.min(1, Math.max(0, part))];
-}
-
-/** The four places of the grid around a look, and how much each one counts. */
-function corners({ wdth, wght }: Look): [number, number][] {
-  const [w, across] = between(font.widths, wdth);
-  const [g, along] = between(font.weights, wght);
-  const spot = (i: number, k: number) => i * font.weights.length + k;
+/** The two weights of the font around `weight`, and how much each one counts. */
+function around(weight: number): [number, number][] {
+  const { weights } = font;
+  const i = Math.max(
+    0,
+    weights.findLastIndex((stop, k) => k < weights.length - 1 && weight >= stop),
+  );
+  const part = Math.min(1, Math.max(0, (weight - weights[i]) / (weights[i + 1] - weights[i])));
   return [
-    [spot(w, g), (1 - across) * (1 - along)],
-    [spot(w, g + 1), (1 - across) * along],
-    [spot(w + 1, g), across * (1 - along)],
-    [spot(w + 1, g + 1), across * along],
+    [i, 1 - part],
+    [i + 1, part],
   ];
 }
 const sum = (values: number[], places: [number, number][]) =>
@@ -56,12 +41,17 @@ export interface Letter {
   /** Its curve, from its own left edge and the foot of the line. */
   d: string;
 }
-/** `text` as wide and heavy as `look` says, letter by letter. `tight` is a part of the size. */
-export function line(text: string, size: number, look: (i: number) => Look, tight = -0.015) {
+/** What the film says, in the app's own face as it is: only its place, its colour and when it comes
+ * change. */
+export const WEIGHT = 680;
+/** The letters are so much closer than in the font, as a part of their size. */
+const TIGHT = -0.02;
+/** `text` letter by letter. */
+export function line(text: string, size: number, weight = WEIGHT) {
   const scale = size / font.em;
+  const places = around(weight);
   let x = 0;
   const letters: Letter[] = [...text].map((letter, i) => {
-    const places = corners(look(i));
     const { ops, at, wide } = font.letters[letter];
     let k = 0;
     const value = () => at.length && places.reduce((all, [j, much]) => all + at[j][k] * much, 0);
@@ -76,27 +66,14 @@ export function line(text: string, size: number, look: (i: number) => Look, tigh
     const own = sum(wide, places) * scale;
     const kern = font.kerns[letter + text[i + 1]];
     const placed = { letter, x, wide: own, d: curve.join("") };
-    x += own + (kern ? sum(kern, places) * scale : 0) + tight * size;
+    x += own + (kern ? sum(kern, places) * scale : 0) + TIGHT * size;
     return placed;
   });
-  return { letters, wide: x - tight * size };
+  return { letters, wide: x - TIGHT * size };
 }
 
-export const wide = (text: string, size: number, look: Look) => line(text, size, () => look).wide;
-
 /** The size at which `text` is as wide as `room`. */
-export const fitting = (text: string, room: number, look: Look) => room / wide(text, 1, look);
-
-/** The film's own looks: what is said, and what is as large as the frame. */
-export const SAID: Look = { wdth: 100, wght: 720 };
-export const HUGE: Look = { wdth: 128, wght: 860 };
-/** Where letters come from: as narrow as the font goes. */
-export const NARROW: Look = { wdth: 50, wght: 500 };
-
-export const blend = (from: Look, to: Look, go: number): Look => ({
-  wdth: from.wdth + (to.wdth - from.wdth) * go,
-  wght: from.wght + (to.wght - from.wght) * go,
-});
+export const fitting = (text: string, room: number) => room / line(text, 1).wide;
 
 /** The box of what is drawn of a letter with its left end and foot at x, y. */
 export function inkOf({ d }: Letter, x: number, y: number): Box {

@@ -1,6 +1,6 @@
 // The one space of the promotional film, and the camera in it. A unit is a pixel of the recorded
 // window: the page of the app stands at depth 0 with its left top corner at 0, 0.
-import { ANSWER, CONFIG, DROP, MENU, OUT, path, type Step } from "./intro-time.ts";
+import { go, mix } from "./intro-time.ts";
 import type { Box } from "./recording.ts";
 
 export interface Point {
@@ -30,17 +30,17 @@ export interface Camera extends Point {
   pitch: number;
 }
 export function cameraAt(frame: number): Camera {
-  const along = (first: number, ...steps: Step[]) => path(frame, first, ...steps);
-  const z = along(0, [OUT, FRONT, 92]);
+  const [page, drift, out] = [go(frame, "page"), go(frame, "drift"), go(frame, "out")];
+  const z = FRONT * out;
   /** How far it is from the page, whatever it turns around. */
-  const back = along(790, [MENU, 774, 180], [DROP, 2340, 92], [OUT, PROOF, 100]);
+  const back = mix(mix(774, 2340, page), PROOF, out);
   return {
-    x: along(188, [DROP, 720, 92]),
-    y: along(173.5, [DROP, 405, 92]),
+    x: mix(188, 720, page),
+    y: mix(173.5, 405, page),
     z,
     far: back - z,
-    yaw: along(0, [DROP, -15, 104], [OUT, -4, 110], [ANSWER - 20, 4, 150], [CONFIG + 10, 0, 90]),
-    pitch: along(0, [DROP, 6, 104], [OUT, 1.5, 110], [CONFIG + 10, 0, 90]),
+    yaw: (-13 * page + 4 * drift) * (1 - out),
+    pitch: (5 * page - 1.5 * drift) * (1 - out),
   };
 }
 

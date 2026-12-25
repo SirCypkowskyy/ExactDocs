@@ -1,32 +1,8 @@
 // The sounds of the promotional film (#1180): when each one is heard, how loud it is, and which of
 // its versions the film has. intro-mix.ts puts them under the picture.
 import { frameOf } from "./intro-camera.ts";
-import {
-  ANSWER,
-  BACK,
-  CLOSE,
-  CODEX_BACK,
-  COMMAND,
-  CONFIG,
-  DARK,
-  DROP,
-  FLIP,
-  fade,
-  HISTORY,
-  HOME,
-  LAST,
-  MENU,
-  NUMBER,
-  OUT,
-  PICK,
-  QUESTION,
-  ROLL,
-  SAYS,
-  SPLIT,
-  WORDS_IN,
-} from "./intro-time.ts";
+import { at, DROP, fade, HOME, type Move } from "./intro-time.ts";
 import { COMMAND_PRESSES, QUESTION_PRESSES } from "./intro-typed.ts";
-import { ON } from "./mole.ts";
 import type { Screens } from "./screens.ts";
 import type { Press } from "./typing.ts";
 
@@ -47,7 +23,6 @@ export const SET = {
   turn: 1,
   close: 1,
   draw: 1,
-  off: 1,
 };
 
 export type Name = keyof typeof SET;
@@ -81,33 +56,44 @@ export function pressesOf(agent: "claude" | "codex", { pictures }: Screens): num
 }
 
 export const MOMENTS: Record<Name, Moment> = {
-  lamp: { at: [ON], level: -6 },
-  /** The light writes a line, and draws one: the history, and the one under the last words. */
-  line: { at: [WORDS_IN, HISTORY + 18, SAYS + 126], level: -14 },
-  /** A full stop lands, and as the point of the number, and the window as the last one. */
-  dot: { at: [WORDS_IN + 26, WORDS_IN + 68, NUMBER + 16, CLOSE + 48], level: -9 },
+  /** The lamp opens to the ground. */
+  lamp: { at: [at("lamp") + 4], level: -6 },
+  /** A line comes, and one is drawn. */
+  line: { at: [at("one") + 2, at("two") + 2, at("under") + 4], level: -14 },
+  /** The second chip lands, and the window as a full stop. */
+  dot: { at: [at("chipTwo") + 20, at("closes") + 28], level: -9 },
   /** intro-mix.ts adds the ones of the recordings. */
   keys: { at: [...heard(QUESTION_PRESSES), ...heard(COMMAND_PRESSES)], level: -10 },
-  /** A colour gets its place under a version, and a line its place beside an answer. */
+  /** A colour gets its place: on a version, on a line, beside an answer. */
   marker: {
-    at: [QUESTION + 22, QUESTION + 30, BACK + 50, BACK + 66, CODEX_BACK + 86, CODEX_BACK + 102],
+    at: (
+      [
+        ...["chipOne", "mark", "url", "claudeOlder", "claudeNewer"],
+        ...["refOlder", "refNewer", "codexOlder", "codexNewer"],
+      ] as Move[]
+    ).map((name) => at(name) + 6),
     level: -11,
   },
   /** The two versions land as the rows of the menu. */
-  menu: { at: [MENU + 22], level: -8 },
-  pick: { at: [PICK], level: -14 },
+  menu: { at: [at("rows") + 32], level: -8 },
+  pick: { at: [at("pick")], level: -14 },
   app: { at: [DROP], level: -2 },
-  lift: { at: [OUT + 12], level: -8 },
-  /** One version, file or word gives way to the next. */
-  digit: { at: [ROLL + 14, SPLIT + 14, ANSWER - 10, ANSWER + 12, CONFIG + 16], level: -4 },
-  dark: { at: [DARK + 18], level: -6 },
+  lift: { at: [at("out") + 10], level: -8 },
+  /** One version, or one thing, gives way to the next. */
+  digit: {
+    at: [at("chipTwo") + 8, at("control") + 12, at("config") + 12],
+    level: -4,
+  },
+  dark: { at: [at("ground") + 16], level: -6 },
   /** The words of the last line, on their beats. */
-  light: { at: [SAYS + 8, SAYS + 52, SAYS + 80, SAYS + 108], level: -11 },
-  /** The window has turned, on the first beat of a bar. */
-  turn: { at: [FLIP + 69], level: -2 },
-  close: { at: [CLOSE + 20, COMMAND - 14], level: -8 },
-  draw: { at: [HOME + 34], level: -16 },
-  off: { at: [LAST], level: -8 },
+  light: {
+    at: (["yours", "word1", "word2", "word3"] as const).map((name) => at(name) + 12),
+    level: -11,
+  },
+  /** The window has turned, on a beat. */
+  turn: { at: [at("turns") + 70], level: -2 },
+  close: { at: [at("closes") + 14, at("opens") + 16], level: -8 },
+  draw: { at: [at("mole") + 2], level: -16 },
 };
 
 /** The music comes with the light. Its last notes are quieter than the rest of it. */

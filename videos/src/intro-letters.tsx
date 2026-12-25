@@ -1,8 +1,8 @@
-// How the words of the promotional film move: they come out of the line they stand on, or grow from
-// narrow letters to their full width.
+// How the words of the promotional film move: they come out of the line they stand on, one after the
+// other.
 import { type CSSProperties, useId } from "react";
 import { INK } from "./intro-look.ts";
-import { type Letter, type Look, line } from "./intro-type.ts";
+import { type Letter, line } from "./intro-type.ts";
 
 export const Frame = (props: { children: React.ReactNode; style?: CSSProperties }) => (
   <svg
@@ -26,41 +26,41 @@ export const Glyph = (
   />
 );
 
-/** Words on a line with an edge above and below: a letter that is `up` by 1 is out of it, above, and
- * by -1 below. Every letter keeps the place it has in the finished words. */
+/** Words on a line with an edge above and below: a word that is `up` by 1 is out of it, above, and by
+ * -1 below. `up` gets the number of the word, and how many there are. */
 export function Rolling(props: {
   text: string;
   x: number;
   foot: number;
   size: number;
-  look: Look;
-  up: (i: number) => number;
+  weight?: number;
   color?: string;
-  skip?: number;
+  up: (word: number, words: number) => number;
 }) {
-  const { text, x, foot, size, look, up, color, skip } = props;
+  const { text, x, foot, size, weight, up, color } = props;
   const id = `line${useId().replace(/\W/g, "")}`;
-  const { letters, wide } = line(text, size, () => look);
-  const [above, below] = [0.86 * size, 0.24 * size];
-  const ups = letters.map((_, i) => up(i));
+  const { letters, wide } = line(text, size, weight);
+  const [above, below] = [0.86 * size, 0.26 * size];
+  const words = text.split(" ").length;
+  const ups = Array.from({ length: words }, (_, i) => up(i, words));
   if (ups.every((value) => Math.abs(value) > 0.998)) return null;
+  const wordOf = (i: number) => text.slice(0, i).split(" ").length - 1;
   return (
     <>
       <clipPath id={id}>
-        <rect
-          x={x - 0.1 * size}
-          y={foot - above}
-          width={wide + 0.2 * size}
-          height={above + below}
-        />
+        <rect x={x - size} y={foot - above} width={wide + 2 * size} height={above + below} />
       </clipPath>
       <g clipPath={ups.some((value) => value !== 0) ? `url(#${id})` : undefined}>
         {letters.map(
           ({ letter, d, x: at }, i) =>
-            letter !== " " &&
-            i !== skip &&
-            Math.abs(ups[i]) < 0.998 && (
-              <Glyph key={i} d={d} x={x + at} y={foot - ups[i] * (above + below)} color={color} />
+            letter !== " " && (
+              <Glyph
+                key={i}
+                d={d}
+                x={x + at}
+                y={foot - ups[wordOf(i)] * (above + below)}
+                color={color}
+              />
             ),
         )}
       </g>

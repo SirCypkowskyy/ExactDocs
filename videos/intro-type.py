@@ -4,12 +4,11 @@
 # ///
 """Writes the outlines of the letters in the promotional film (#1180): public/{type,mono}.json.
 
-    uv run videos/intro-type.py [package of a variable font]
+    uv run videos/intro-type.py
 
-The film changes the width and the weight of single letters in every frame. A browser puts letters
-on whole pixels, so they would tremble; as curves they don't. Each letter is taken at a grid of
-widths and weights, and the film goes in a straight line between those, as the font itself does.
-The letters of the terminals are in mono.json, in the two weights a terminal has.
+A browser puts letters on whole pixels, so they would tremble when they move slowly; as curves they
+don't. Each letter is taken at a few weights, and the film goes in a straight line between those, as
+the font itself does. The letters of the terminals are in mono.json, in the two weights they have.
 """
 
 import itertools
@@ -25,8 +24,7 @@ from fontTools.ttLib import TTFont  # ty: ignore[unresolved-import]
 
 HERE = Path(__file__).parent
 PACKAGES = HERE / "node_modules/@fontsource-variable"
-WIDTHS = (50, 75, 100, 125, 150)
-WEIGHTS = (300, 500, 700, 900)
+WEIGHTS = (400, 600, 800)
 # Kerning below this many units of the font is not seen.
 SEEN = 2
 LETTERS = "ACDEHIOPTWYabcdefghijklmnopqrstuvwxyz0123456789.,?-/ "
@@ -93,7 +91,7 @@ def kern(shaper: object, pair: str, alone: float) -> int:
 
 def main(folder: Path) -> None:
     """Take the letters of the font in `folder` and write them for the film."""
-    [file] = folder.glob("files/*-latin-standard-normal.woff2")
+    [file] = folder.glob("files/*-latin-wght-normal.woff2")
     font = TTFont(file)
     font.flavor = None
     plain = BytesIO()
@@ -102,8 +100,8 @@ def main(folder: Path) -> None:
     names = font.getBestCmap()
     letters = {letter: {"ops": "", "at": [], "wide": []} for letter in LETTERS}
     kerns = {one + two: [] for one, two in itertools.product(LETTERS, LETTERS)}
-    for width, weight in itertools.product(WIDTHS, WEIGHTS):
-        place = {"wdth": width, "wght": weight}
+    for weight in WEIGHTS:
+        place = {"wght": weight}
         glyphs = font.getGlyphSet(location=place)
         for letter, kept in letters.items():
             glyph = glyphs[names[ord(letter)]]
@@ -120,7 +118,6 @@ def main(folder: Path) -> None:
         "font": font["name"].getDebugName(1),
         "em": font["head"].unitsPerEm,
         "high": font["OS/2"].sCapHeight,
-        "widths": WIDTHS,
         "weights": WEIGHTS,
         "letters": letters,
         "kerns": {pair: kept for pair, kept in kerns.items() if any(abs(k) > SEEN for k in kept)},
@@ -129,5 +126,5 @@ def main(folder: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else PACKAGES / "anybody")
+    main(PACKAGES / "schibsted-grotesk")
     mono(PACKAGES / "jetbrains-mono")

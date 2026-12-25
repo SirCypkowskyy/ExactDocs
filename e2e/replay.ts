@@ -1,7 +1,7 @@
 // Feeds the bytes a program wrote to xterm.js again, at the times it wrote them, and keeps every
 // picture they make. Nothing is added, moved or coloured here.
 import type { Page } from "@playwright/test";
-import { type Out, type Picture, type Run, type Screens, textOf } from "../videos/src/screens";
+import { type Picture, type Run, type Screens, textOf } from "../videos/src/screens";
 import type { record } from "./agents";
 import { leaks } from "./frame-check";
 import { draw, write } from "./terminal";
@@ -15,59 +15,58 @@ export async function replay(
 ): Promise<Screens> {
   await draw(page, columns, rows);
   const pictures: Picture[] = [];
-  let last: string[] = [];
+  const last: Record<number, string> = {};
+  let first = 0;
   for (const [i, [at, base64]] of bytes.entries()) {
     await write(page, base64);
     if (bytes[i + 1]?.[0] - at < TOGETHER) continue;
-    const now = await page.evaluate(look);
+    const now = await page.evaluate(look, first);
     if (!now) continue; // the program has said that its picture isn't finished
-    const kept = now.screen.map((runs) => JSON.stringify(runs));
-    const changed = now.screen.map((runs, y) => [y, runs] as const);
+    // A line keeps its number when it leaves the screen, so a window can go back to it. What left it
+    // since the last picture was written in between.
+    const changed = now.screen
+      .map((runs, y) => [first + y, runs] as const)
+      .filter(([line, runs]) => JSON.stringify(runs) !== last[line]);
+    for (const [line, runs] of changed) last[line] = JSON.stringify(runs);
     const cursor = now.cursor as Picture["cursor"];
-    pictures.push({
-      at,
-      rows: Object.fromEntries(changed.filter(([y]) => kept[y] !== last[y])),
-      ...(cursor && { cursor }),
-    });
-    last = kept;
+    first = now.first;
+    pictures.push({ at, rows: Object.fromEntries(changed), ...(cursor && { cursor }) });
   }
   return withoutPlan({ columns, rows, pictures });
 }
 
-/** The start screen of Claude Code has the account's plan after the model. The film's frame ends
- * before it, and the copy the film reads doesn't have it at all. */
+/** The start screen of Claude Code has the account's plan after the model. These cells are empty in the
+ * copy the film reads. It is the only change to a recording. */
 function withoutPlan(screens: Screens): Screens {
-  const PLAN = /(?<=· )Claude (Max|Pro|Ultra|Team|Enterprise)\b.*/;
-  let out: Out | undefined;
-  for (const { at, rows } of screens.pictures) {
-    for (const [row, runs] of Object.entries(rows)) {
+  const PLAN = /(?<=· )Claude (Max|Pro|Ultra|Team|Enterprise)\b( \d+x)?/;
+  const places = new Set<string>();
+  for (const { rows } of screens.pictures) {
+    for (const [line, runs] of Object.entries(rows)) {
       const plan = PLAN.exec(textOf(runs));
-      if (plan) {
-        if (out && (out.row !== Number(row) || out.until < at))
-          throw new Error("the plan is on screen in a second place");
-        out = { row: Number(row), column: plan.index, until: Number.POSITIVE_INFINITY };
-        rows[Number(row)] = before(runs, plan.index);
-      } else if (out?.row === Number(row) && out.until > at) out.until = at;
+      if (!plan) continue;
+      places.add(line);
+      rows[Number(line)] = covered(runs, plan.index, plan.index + plan[0].length);
     }
   }
+  if (places.size > 1) throw new Error("the plan is on screen in a second place");
   const text = screens.pictures.map(({ rows }) => Object.values(rows).map(textOf).join("\n"));
   const found = leaks(text.join("\n"), []);
   if (found.length) throw new Error(`the pictures have ${found.join()}`);
-  return { ...screens, ...(out && { out }) };
+  return screens;
 }
 
-/** The part of a row left of `column`, where every letter takes one cell. */
-function before(runs: Run[], column: number): Run[] {
-  let from = 0;
-  return runs.flatMap((run) => {
-    const text = run.text.slice(0, Math.max(0, column - from));
-    from += run.cells;
-    return text ? [{ ...run, text, cells: text.length }] : [];
+/** A row with nothing in its cells `from` up to `to`, where every letter takes one cell. */
+function covered(runs: Run[], from: number, to: number): Run[] {
+  let at = 0;
+  return runs.map((run) => {
+    const text = [...run.text].map((letter, i) => (at + i >= from && at + i < to ? " " : letter));
+    at += run.cells;
+    return { ...run, text: text.join("") };
   });
 }
 
-/** In the page: the rows on screen, as runs of cells that look the same. */
-function look() {
+/** In the page: the lines from `since` to the end of the screen, as runs of cells that look the same. */
+function look(since: number) {
   const { terminal } = window as any;
   if (terminal.modes.synchronizedOutputMode) return null;
   // The colours xterm.js has for the numbers 0 to 255.
@@ -81,8 +80,9 @@ function look() {
   };
   const { theme } = terminal.options;
   const buffer = terminal.buffer.active;
-  const screen = Array.from({ length: terminal.rows }, (_, y) => {
-    const line = buffer.getLine(buffer.baseY + y);
+  const first = buffer.baseY;
+  const screen = Array.from({ length: first + terminal.rows - since }, (_, y) => {
+    const line = buffer.getLine(since + y);
     const runs: any[] = [];
     let last = "";
     for (let x = 0; x < terminal.cols; x++) {
@@ -112,5 +112,5 @@ function look() {
     return runs;
   });
   const hidden = terminal._core.coreService.isCursorHidden;
-  return { screen, cursor: hidden ? undefined : [buffer.cursorX, buffer.cursorY] };
+  return { first, screen, cursor: hidden ? undefined : [buffer.cursorX, first + buffer.cursorY] };
 }

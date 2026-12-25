@@ -2,10 +2,10 @@
 // have the places they have in the picture. They uncover it as they grow, so the drawing ends as the
 // picture itself.
 import { useId } from "react";
-import { DRAWS, HOVER, INK } from "./intro-look.ts";
+import { DRAWS, HOVER, INK, RAIL } from "./intro-look.ts";
 import { PAPER, RASTER } from "./intro-parts.tsx";
 import { PAGE } from "./intro-space.ts";
-import { ease, ROWS_IN } from "./intro-time.ts";
+import { ease, MOVES, type Move, over } from "./intro-time.ts";
 
 type Rect = readonly [x: number, y: number, width: number, height: number];
 export interface Plan {
@@ -14,8 +14,8 @@ export interface Plan {
   /** The area has an edge, which is there from the start. These pieces of it come to it in the film,
    * so they are not drawn: from that frame on they are the picture's. The marks open before that. */
   there?: { from: number; pieces: Rect[]; marks: (readonly [x: number, y: number])[] };
-  /** What is in here is drawn so many frames later, when nothing is in front of it. */
-  late?: { area: Rect; by: number };
+  /** What its lines are drawn with, if not with grey. */
+  ink?: string;
   /** Boxes with an edge, and the radius of their corners. */
   frames: (readonly [...Rect, radius: number])[];
   lines: (readonly [x: number, y: number, toX: number, toY: number])[];
@@ -27,7 +27,6 @@ export interface Plan {
 
 export const PAGE_PLAN: Plan = {
   area: [0, 0, PAGE.width, PAGE.height],
-  late: { area: [0, 108, 365, 130], by: 84 },
   frames: [
     [41.5, 68.5, 319, 35, 6],
     [41.5, 116.5, 319, 43, 6],
@@ -123,12 +122,10 @@ export const PAGE_PLAN: Plan = {
 export const MENU_PLAN: Plan = {
   area: [12, 110, 352, 127],
   there: {
-    from: ROWS_IN,
+    from: over("menu"),
     pieces: [
       [48, 123, 50, 20],
       [48, 159, 50, 20],
-      [296, 123, 55, 20],
-      [296, 159, 55, 20],
     ],
     marks: [
       [33, 133],
@@ -143,8 +140,12 @@ export const MENU_PLAN: Plan = {
   fills: [],
   rows: [
     [102, 123, 42, 20],
+    [296, 123, 55, 20],
+    [296, 159, 55, 20],
     [27, 204, 168, 22],
   ],
+  // The line between two versions has the colour it has on the app's route map.
+  ink: RAIL,
 };
 
 /** The speed at which it goes over the page, in units a frame. */
@@ -152,24 +153,15 @@ const PACE = 26;
 /** The time between the bar of a row and its letters. */
 const LETTERS = 16;
 
-/** The drawing of `plan` from frame `at` on, which starts at `from`: the mask that uncovers the
- * picture, and what is seen before that. It is drawn `fast` times as fast as a hand would. */
-export function useDrawing(
-  plan: Plan,
-  film: number,
-  at: number,
-  from: { x: number; y: number },
-  fast: number,
-) {
-  const frame = at + (film - at) * fast;
+/** The drawing of `plan` within the move `name`, which starts at `from`: the mask that uncovers the
+ * picture, and what is seen before that. */
+export function useDrawing(plan: Plan, film: number, name: Move, from: { x: number; y: number }) {
+  const [at, length] = MOVES[name];
+  const last = Math.hypot(plan.area[2], plan.area[3]) / PACE + 100;
+  const frame = at + ((film - at) * last) / length;
   const id = `drawing${useId().replace(/\W/g, "")}`;
   const [left, top, width, height] = plan.area;
-  const reached = (x: number, y: number) => {
-    const way = Math.hypot(x - from.x, y - from.y) / PACE;
-    const [lateX, lateY, w, h] = plan.late?.area ?? [0, 0, 0, 0];
-    const within = x >= lateX && x < lateX + w && y >= lateY && y < lateY + h;
-    return within ? way + (plan.late?.by ?? 0) : way;
-  };
+  const reached = (x: number, y: number) => Math.hypot(x - from.x, y - from.y) / PACE;
   const go = (x: number, y: number, length: number, after = 0) =>
     ease(frame, at + after + reached(x, y), length);
   const strokes = (pencil: boolean) => (
@@ -178,14 +170,14 @@ export function useDrawing(
         <rect
           key={`${x} ${y}`}
           {...{ x, y, width: w, height: h, rx: r }}
-          {...pen(go(x, y, 56), pencil, go(x, y, 50, 30))}
+          {...pen(go(x, y, 56), pencil && (plan.ink ?? DRAWS), go(x, y, 50, 30))}
         />
       ))}
       {plan.lines.map(([x1, y1, x2, y2]) => (
         <line
           key={`${x1} ${y1}`}
           {...{ x1, y1, x2, y2 }}
-          {...pen(go(x1, y1, 50), pencil, go(x1, y1, 50, 30))}
+          {...pen(go(x1, y1, 50), pencil && (plan.ink ?? DRAWS), go(x1, y1, 50, 30))}
         />
       ))}
     </>
@@ -193,7 +185,6 @@ export function useDrawing(
   const grown = ([x, y, w, h]: Rect, to: number, key: string, extra = {}) => (
     <rect key={key} x={x} y={y} width={w * to} height={h} {...extra} />
   );
-  const last = Math.hypot(width, height) / PACE + 100;
   if (frame > at + last) return { mask: undefined, surface: null, drawing: null };
   const view = `${left} ${top} ${width} ${height}`;
   return {
@@ -274,11 +265,11 @@ export function useDrawing(
 }
 
 /** A line that is drawn: darker first, and then as light as in the app. */
-const pen = (go: number, pencil: boolean, cools: number) => ({
+const pen = (go: number, pencil: string | false, cools: number) => ({
   pathLength: 1,
   strokeDasharray: "1 1.2",
   strokeDashoffset: 1 - go,
   strokeWidth: pencil ? 1.8 : 3,
-  stroke: pencil ? DRAWS : "#fff",
+  stroke: pencil || "#fff",
   opacity: go < 0.002 ? 0 : pencil ? 1 - cools : 1,
 });

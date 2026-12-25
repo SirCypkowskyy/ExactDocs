@@ -2,16 +2,20 @@
 import { WORDS } from "./assets.ts";
 
 export const INK = "#17171a";
-/** The light of the mole's lamp. On v1.3.0 it stays as it is, and on v1.4.0 it is green: each version
- * has one colour, in the question, in the app and in the answers of both agents. */
+/** The light of the mole's lamp, and v1.3.0. v1.4.0 is green: each version has one colour, in the
+ * question, in the app and beside the answers of both agents. */
 export const LAMP = "#f5c542";
 /** The app marks the row under the pointer with it. */
 export const HOVER = "#fcefc4";
-/** What is drawn is grey, as the lines of the app are: gold is a version. */
+/** What is drawn is grey, as the lines of the app are. */
 export const DRAWS = "#aaa79f";
 export const NEWER = "#93d6ab";
-/** The line between two commits: the second line of the app's route map. */
+/** The second line of the app's route map: the rail of the menu, and the ground of the terminals. */
 export const RAIL = "#0859ac";
+/** The ground of the terminals, and what is said on it. */
+export const STAGE = RAIL;
+/** The app's own ground, as a letter on a dark one. */
+export const PALE = "#f3f2ef";
 /** The bright ground: the app's own, with a little more light in the middle. */
 export const BRIGHT = "radial-gradient(ellipse at 50% 42%, #fbfaf8, #f3f2ef 55%, #e6e4df)";
 
