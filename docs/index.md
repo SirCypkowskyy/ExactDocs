@@ -29,6 +29,17 @@ uvx exactdocs serve
 
 </div>
 
+<figure class="xd-figure" markdown>
+
+![type:video](https://www.youtube-nocookie.com/embed/seKV5oIq9Is){ title="Video: the ExactDocs intro film" loading=lazy }
+
+<figcaption>Claude Code and Codex answer one question for two versions of a library, in 55 seconds.
+<a href="https://www.youtube.com/watch?v=seKV5oIq9Is">Watch it on YouTube</a>. Music:
+<a href="https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/">"Night Owl"</a>
+by Broke For Free, shortened, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
+
+</figure>
+
 <div class="xd-prose" markdown>
 
 !!! abstract "TL;DR"

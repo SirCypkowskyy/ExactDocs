@@ -21,7 +21,7 @@ import {
   videos,
 } from "./src/scenes.ts";
 import { introPose, OFF, ON, outroPose, type Pose, REST } from "./src/mole.ts";
-import { chat, colored, json, type Role, SYNTAX, type Token } from "./src/syntax.ts";
+import { chat, colored, json, PROGRAM, type Role, SYNTAX, type Token } from "./src/syntax.ts";
 import { typing } from "./src/typing.ts";
 import { speak } from "./voice.ts";
 
@@ -106,6 +106,7 @@ test("the words of a command have the app's colours", () => {
   for (const [role, color] of Object.entries(SYNTAX)) {
     assert.equal(dark.match(new RegExp(`--hl-${role}: (.+);`))?.[1], color, role);
   }
+  assert.ok(css.slice(0, css.indexOf("\n.dark {")).includes(`--hl-type: ${PROGRAM};`));
   const roles = (...rows: string[]) =>
     colored(rows.map((text) => ({ text, code: true }))).map((tokens, row) => {
       assert.equal(tokens.map(({ text }) => text).join(""), rows[row]);

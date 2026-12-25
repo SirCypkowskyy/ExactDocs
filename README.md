@@ -33,10 +33,10 @@
   <a href="CONTRIBUTING.md"><b>Contributing</b></a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/reader-dark.webp">
-  <img src="docs/assets/screenshots/reader-light.webp" alt="The ExactDocs reader showing the Resilience article of acme/payments v1.4.0: the version picker with commit 3fb0656, the file tree, the rendered article and its headings on the right.">
-</picture>
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=seKV5oIq9Is"><img width="100%" src="https://i.ytimg.com/vi/seKV5oIq9Is/maxresdefault.jpg" alt="Watch on YouTube: the ExactDocs intro film. Your version. Word for word."></a>
+  <br><sub>Watch the intro film on YouTube (55 seconds): Claude Code and Codex answer one question for two versions of a library.</sub>
+</p>
 
 Coding agents answer from whatever documentation they can reach, and it is often written for a
 different version than the one in your lockfile. ExactDocs imports the Markdown docs of your git
@@ -47,6 +47,11 @@ with its path and commit, or an explicit "no result". You never get a plausible 
 
 It runs on your laptop or your own server, so private docs stay on your network. Its MCP tools and
 library IDs match context7's, so an agent already set up for context7 only needs a new URL.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/reader-dark.webp">
+  <img src="docs/assets/screenshots/reader-light.webp" alt="The ExactDocs reader showing the Resilience article of acme/payments v1.4.0: the version picker with commit 3fb0656, the file tree, the rendered article and its headings on the right.">
+</picture>
 
 > [!NOTE]
 > This README describes the `develop` branch, which can be ahead of the

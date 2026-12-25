@@ -4,6 +4,8 @@ import { AddLibrary } from "./add-library.tsx";
 import { Avatar, Banner, Thumbnail } from "./art.tsx";
 import { Intro, Outro } from "./bookends.tsx";
 import { ConnectAgent } from "./connect-agent.tsx";
+import { IntroFilm } from "./intro-film.tsx";
+import { END } from "./intro-time.ts";
 import { ReadSearch } from "./read-search.tsx";
 import { frames, INTRO, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
 import { Setup } from "./setup.tsx";
@@ -47,6 +49,13 @@ registerRoot(() => (
       durationInFrames={frames(videoSeconds(videoOf("team")))}
       {...frame}
       defaultProps={{ music: true }}
+    />
+    <Composition
+      id="intro-film"
+      component={IntroFilm}
+      durationInFrames={END}
+      {...frame}
+      defaultProps={{ music: "sounds/intro-music.wav" }}
     />
     <Folder name="every-video">
       <Composition id="intro" component={Intro} durationInFrames={frames(INTRO)} {...frame} defaultProps={{ station: 0 }} />

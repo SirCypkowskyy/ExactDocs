@@ -106,6 +106,34 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
   header. Claude Code keeps
   a project entry in `~/.claude.json` and a transcript for each session's folder.
 
+## The promotional film
+
+`intro-film` in Studio is a film of 55 seconds without a voice (#1180). It is
+[on YouTube](https://www.youtube.com/watch?v=seKV5oIq9Is); the links in the README and on the docs
+home page are written by hand, so `pnpm links` leaves them alone. Its files are `src/intro-*.ts*`. `src/intro-time.ts` has a row for each move, and `intro.test.ts` fails if more than
+two of them overlap or if nothing moves for 2.5 seconds.
+
+```bash
+uv run python e2e/videos.py intro --grep "intro 1"          # the app: rebuild the web UI first
+uv run videos/intro-type.py                                 # the outlines of the letters
+cd videos && pnpm render intro-film <picture.mp4> --muted
+node intro-mix.ts <picture.mp4> <music> <sounds> <folder>   # with sounds, and with music only
+```
+
+- Claude Code and Codex are real sessions. `../e2e/agents.ts` keeps every byte a program wrote and
+  when, and `../e2e/replay.ts` gives the bytes to xterm.js again and saves the cells of each picture.
+  The film draws these cells. It leaves out waits and runs typing faster, and it changes one
+  thing: the name of the account's plan on Claude Code's first screen is blank, in the terminal's own
+  ground colour. The window shows 23 of the 28 rows that were recorded, and scrolls.
+- A session costs some of the limits of the account that records it. Record one with
+  `AGENT_FOLDER=<folder> RECORD_AGENT=claude` (or `codex`) and `--grep "session of claude"`, then make
+  the pictures of both with `--grep "pictures of both"`.
+- `replay.ts` blanks the name of the plan, and stops if it is on the screen a second time. The files in
+  `AGENT_FOLDER` do have it, so don't share them.
+- The letters are curves. A browser puts text on whole or quarter pixels, so it trembles when it
+  moves slowly.
+- `src/intro-sounds.ts` has the time and the level of every sound.
+
 ## Voice
 
 The voice is AI-generated with ElevenLabs. `just videos` needs its files, so make them once, and
@@ -153,6 +181,14 @@ A video without an ID isn't shown anywhere.
   videos. They may be used only as [ElevenLabs' terms](https://elevenlabs.io/terms-of-use) allow.
   To get files under your own licence, change the voice in `scenes.json` and generate them with your
   own account.
+- The letters of the promotional film are
+  [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), the app's own typeface,
+  copyright 2023 The Schibsted-Grotesk Project Authors, under the
+  [SIL Open Font License 1.1](https://openfontlicense.org). It comes from the package
+  `@fontsource-variable/schibsted-grotesk`.
+- The promotional film's music is "[Night Owl](https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/)"
+  by Broke For Free, shortened, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Give
+  this credit wherever the film is published.
 - Remotion is free for individuals and for companies of up to three people. Larger companies need a
   [paid licence](https://www.remotion.dev/docs/license/pricing) to render the videos.
 - Nothing here ends up in the wheel or the Docker image.
