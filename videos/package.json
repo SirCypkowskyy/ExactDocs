@@ -11,7 +11,7 @@
     "words": "uv run align.py",
     "sounds": "node sounds.ts",
     "links": "node links.ts",
-    "check": "tsc && node --test videos.test.ts"
+    "check": "tsc && node --test videos.test.ts intro.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "5.3.1",

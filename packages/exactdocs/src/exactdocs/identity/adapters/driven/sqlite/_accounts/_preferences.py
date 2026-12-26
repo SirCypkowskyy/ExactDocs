@@ -134,6 +134,7 @@ def _preference_values(preferences: Preferences) -> dict[str, Any]:
         "language": preferences.language.value,
         "library_logos": preferences.library_logos,
         "leaderboard_opt_in": preferences.leaderboard_opt_in,
+        "code_colours": preferences.code_colours,
     }
 
 
@@ -164,6 +165,7 @@ def _preferences(stored: object) -> Preferences:
         leaderboard_opt_in=_flag(
             values.get("leaderboard_opt_in"), default=defaults.leaderboard_opt_in
         ),
+        code_colours=_flag(values.get("code_colours"), default=defaults.code_colours),
     )
 
 

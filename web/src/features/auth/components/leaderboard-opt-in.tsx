@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMessages } from "@/shared/lib/i18n";
 import { setPreferences, usePreferences } from "@/shared/lib/preferences";
-import { PreferenceToggle } from "@/shared/ui/interface-settings";
+import { PreferenceToggle } from "@/shared/ui/interface-settings/preference-toggle";
 import { FieldError } from "@/shared/ui/states/field-error";
 import { RetryButton } from "@/shared/ui/states/retry-button";
 import { usageSettingsQueryOptions } from "../api/providers-query";

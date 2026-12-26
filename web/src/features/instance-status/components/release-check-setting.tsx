@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
-import { PreferenceToggle } from "@/shared/ui/interface-settings";
+import { PreferenceToggle } from "@/shared/ui/interface-settings/preference-toggle";
 import { failureReason } from "@/shared/ui/states/failure";
 import { RequestId } from "@/shared/ui/states/load-failed";
 import { RetryButton } from "@/shared/ui/states/retry-button";

@@ -38,7 +38,7 @@ _MARKUP_NAMES: Final[dict[str, str]] = {
     **dict.fromkeys(("sgml", "xml"), "DocBook"),
 }
 """Each converted suffix (without its dot) and its markup's name in words for users."""
-_DOCBOOK_VERSION: Final[int] = 2
+_DOCBOOK_VERSION: Final[int] = 3
 """Bump on any change to how DocBook is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6

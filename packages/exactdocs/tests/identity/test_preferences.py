@@ -51,6 +51,7 @@ DEFAULTS: dict[str, Any] = {
     "language": "system",
     "library_logos": True,
     "leaderboard_opt_in": False,
+    "code_colours": True,
 }
 CHOSEN: dict[str, Any] = {
     "theme": "dark",
@@ -64,7 +65,9 @@ CHOSEN: dict[str, Any] = {
     "language": "pl",
     "library_logos": False,
     "leaderboard_opt_in": True,
+    "code_colours": False,
 }
+OPTIONAL = ["leaderboard_opt_in", "code_colours"]
 
 
 class FakeHasher:
@@ -118,6 +121,9 @@ def test_every_offered_text_size_is_accepted(scale: int) -> None:
         ("leaderboard_opt_in", "true"),
         ("leaderboard_opt_in", 1),
         ("leaderboard_opt_in", None),
+        ("code_colours", "true"),
+        ("code_colours", 1),
+        ("code_colours", None),
     ],
 )
 def test_a_value_the_interface_does_not_offer_is_refused(field: str, value: object) -> None:
@@ -140,19 +146,20 @@ def without(field: str) -> dict[str, Any]:
     return {k: v for k, v in CHOSEN.items() if k != field}
 
 
-@pytest.mark.parametrize("field", [field for field in DEFAULTS if field != "leaderboard_opt_in"])
-def test_every_setting_is_required(field: str) -> None:
+@pytest.mark.parametrize("field", [field for field in DEFAULTS if field not in OPTIONAL])
+def test_every_other_setting_is_required(field: str) -> None:
     with pytest.raises(ValidationError) as raised:
         InterfacePreferences.model_validate(without(field))
 
     assert [(e["loc"], e["type"]) for e in raised.value.errors()] == [((field,), "missing")]
 
 
-def test_the_leaderboard_opt_in_may_be_left_out_by_a_client_older_than_it() -> None:
-    sent = InterfacePreferences.model_validate(without("leaderboard_opt_in"))
+@pytest.mark.parametrize("field", OPTIONAL)
+def test_a_setting_may_be_left_out_by_a_client_older_than_it(field: str) -> None:
+    sent = InterfacePreferences.model_validate(without(field))
 
-    assert sent.leaderboard_opt_in is False
-    assert "leaderboard_opt_in" not in sent.model_fields_set
+    assert getattr(sent, field) is DEFAULTS[field]
+    assert field not in sent.model_fields_set
 
 
 def test_the_boundary_offers_exactly_the_domains_choices() -> None:
@@ -205,6 +212,7 @@ def test_the_domain_defaults_follow_the_operating_system_and_change_nothing() ->
         language=Language.SYSTEM,
         library_logos=True,
         leaderboard_opt_in=False,
+        code_colours=True,
     )
 
 
@@ -296,6 +304,19 @@ async def test_library_logos_are_shown_until_the_person_hides_them() -> None:
     assert now.model_dump() == {"saved": True, "preferences": DEFAULTS}
 
 
+async def test_a_save_without_the_syntax_colours_keeps_the_choice_saved() -> None:
+    # A web client from before #1192 sends every other setting.
+    identity, ada, bob = await _module()
+    await identity.save_preferences(save(ada, {**DEFAULTS, "code_colours": False}))
+
+    older = {k: v for k, v in CHOSEN.items() if k != "code_colours"}
+    kept = await identity.save_preferences(save(ada, older))
+    never = await identity.save_preferences(save(bob, older))
+
+    assert kept.preferences.model_dump() == {**older, "code_colours": False}
+    assert never.preferences.model_dump() == {**older, "code_colours": True}
+
+
 async def test_the_store_holds_domain_preferences_by_account() -> None:
     store = InMemoryPreferencesRepository()
     stand_ins = no_external_sign_in()
@@ -325,6 +346,7 @@ async def test_the_store_holds_domain_preferences_by_account() -> None:
             language=Language.PL,
             library_logos=False,
             leaderboard_opt_in=True,
+            code_colours=False,
         )
     }
 

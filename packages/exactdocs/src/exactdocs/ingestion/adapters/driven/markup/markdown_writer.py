@@ -36,14 +36,14 @@ def fence(code: str, language: str) -> str:
     """Write a fenced code block that no backtick run in the code can close.
 
     Args:
-        code: The code.
+        code: The code (a carriage return ends a line in Markdown, so it becomes a newline).
         language: Its language ('' for none).
 
     Returns:
         The fenced block.
     """
     tick = "`" * max(3, longest_backticks(code) + 1)
-    code = code.strip("\n")
+    code = re.sub(r"\r\n?", "\n", code).strip("\n")
     return f"{tick}{language}\n{code}\n{tick}" if code else f"{tick}{language}\n{tick}"
 
 
@@ -65,7 +65,7 @@ def code_span(text: str) -> str:
 
 
 def escape(text: str) -> str:
-    """Escape running text so Markdown reads it as text (newlines become spaces).
+    """Escape running text so Markdown reads it as text (line ends become spaces).
 
     Args:
         text: Plain text.
@@ -73,7 +73,7 @@ def escape(text: str) -> str:
     Returns:
         The Markdown.
     """
-    text = _INLINE_SPECIAL.sub(lambda m: "\\" + m[0], text.replace("\n", " "))
+    text = _INLINE_SPECIAL.sub(lambda m: "\\" + m[0], re.sub(r"\r\n?|\n", " ", text))
     return _UNDERSCORE_EDGE.sub(r"\\_", text)
 
 

@@ -79,7 +79,8 @@ export function InterfaceMenu({
     prefs.text_spacing !== "standard" ||
     prefs.underline_links ||
     prefs.large_targets ||
-    !prefs.library_logos;
+    !prefs.library_logos ||
+    !prefs.code_colours;
   return (
     <M.Root modal={false}>
       <M.Trigger asChild>
@@ -151,6 +152,12 @@ export function InterfaceMenu({
             onChange={(v) => setPreferences({ library_logos: v })}
           >
             {t.libraryLogos}
+          </CheckRow>
+          <CheckRow
+            checked={prefs.code_colours}
+            onChange={(v) => setPreferences({ code_colours: v })}
+          >
+            {t.codeColours}
           </CheckRow>
           {settings && (
             <>

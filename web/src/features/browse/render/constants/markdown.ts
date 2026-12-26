@@ -29,12 +29,6 @@ export const LANGUAGE_LABELS: Record<string, string> = {
   mdx: "MDX",
 };
 
-/** A block longer than this is shown plain: highlighting runs on the main thread. */
-export const MAX_BLOCK = 50_000;
-
-/** Total characters highlighted per article; blocks past it stay plain. */
-export const MAX_TOTAL = 200_000;
-
 export const CALLOUT_ICONS = {
   note: Info,
   tip: Lightbulb,
@@ -84,11 +78,3 @@ export const VARIANTS: Record<string, Variant> = {
 export const MDX_BLOCK = /^ {0,3}(?:(?:import|export)\s|<\/?(?:[A-Z][\w.]*|)(?:\s|\/|>|$))/;
 
 export const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-
-export const ENTITIES: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#x27;": "'",
-};

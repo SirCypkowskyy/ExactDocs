@@ -30,6 +30,8 @@ Feature: AsciiDoc documentation imports like Markdown
       | a code block keeps its language                   | ```bash                                                |
       | an admonition is an alert                         | > [!WARNING]                                           |
       | a table is a pipe table                           | \| Option \| Default \| Description \|                 |
+      | a cell of one letter keeps it                     | \| d \| e \|                                           |
+      | the cell after it has no style                    | \| f \| g \|                                           |
       | a cross reference links the section               | [the keystores](#keystores)                            |
     And the article "guide/server/tls.adoc" of "asciidoc" does not contain "Product-only"
     And the article "guide/server/tls.adoc" of "asciidoc" does not contain "include::"

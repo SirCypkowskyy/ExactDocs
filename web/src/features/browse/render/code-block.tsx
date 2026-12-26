@@ -1,10 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { useMessages } from "@/shared/lib/i18n";
+import { Code } from "@/shared/ui/code/code";
+import type { Budget } from "@/shared/ui/code/limits";
 import { messages } from "../messages";
 import { LANGUAGE_LABELS } from "./constants/markdown";
 import { CopyButton } from "./copy-button";
-import { type Budget, inTurn } from "./limits";
-import { tokensOf } from "./tokens";
 
 /** The name shown above a block: a known language in full, anything else as written, `plain` for none. */
 const languageLabel = (language: string | undefined, plain: string) =>
@@ -14,10 +14,7 @@ const languageLabel = (language: string | undefined, plain: string) =>
       : language
     : plain;
 
-/**
- * A fenced block: the language, a copy button, and the code, coloured when the browser is idle and
- * its grammar has loaded. A block that is too long, or past the article's budget, stays plain.
- */
+/** A fenced block: the language, a copy button, and the code; past the article's budget it stays plain. */
 export function CodeBlock({
   code,
   language,
@@ -28,20 +25,7 @@ export function CodeBlock({
   budget?: Budget | undefined;
 }) {
   const t = useMessages(messages).render;
-  const [marked, setMarked] = useState<{ code: string; nodes: ReactNode[] }>();
   const pre = useRef<HTMLPreElement>(null);
-  useEffect(() => {
-    if (!language || (budget && !budget.take(code.length))) return;
-    let live = true;
-    inTurn(async () => {
-      if (!live) return;
-      const markup = await import("./highlight").then((m) => m.highlight(code, language));
-      if (live && markup) setMarked({ code, nodes: tokensOf(markup) });
-    }).catch(() => {}); // the plain text stays
-    return () => {
-      live = false;
-    };
-  }, [code, language, budget]);
   const text = code.replace(/\n$/, "");
   return (
     <figure className="doc-code">
@@ -52,7 +36,7 @@ export function CodeBlock({
       {/* A scrollable region has to be reachable by keyboard. */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable code */}
       <pre ref={pre} tabIndex={0}>
-        <code>{marked?.code === code ? marked.nodes : text}</code>
+        <Code code={code} language={language} budget={budget} />
       </pre>
     </figure>
   );

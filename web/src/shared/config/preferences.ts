@@ -27,6 +27,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   language: "system",
   library_logos: true,
   leaderboard_opt_in: false,
+  code_colours: true,
 };
 
 /** localStorage key; index.html reads the same key before first paint. Kept across sign-outs. */

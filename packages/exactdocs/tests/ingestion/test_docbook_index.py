@@ -405,8 +405,8 @@ def test_an_article_that_takes_nothing_has_the_key_it_had() -> None:
 
     assert converted_key("a.rst", "text", [("b.rst", "x")], "v1") == digest.hexdigest()
     assert converted_key("a.rst", "text", [("b.rst", "x")], "v1", ["used"]) != digest.hexdigest()
-    # 2: tables with spans and the small constructs of #1107 are written in another way
-    assert DocBookConverter().version == "docbook 2"
+    # 3: a carriage return in a listing ends its line (#1186)
+    assert DocBookConverter().version == "docbook 3"
 
 
 # The index's own limits

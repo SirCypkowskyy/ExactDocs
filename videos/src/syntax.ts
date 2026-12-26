@@ -11,6 +11,8 @@ export const SYNTAX = {
   title: "oklch(0.8 0.1 330)",
   type: "oklch(0.79 0.11 30)",
 };
+/** A program and its subcommand in the light theme, for the promotional film. */
+export const PROGRAM = "oklch(0.47 0.12 25)";
 export type Role = keyof typeof SYNTAX;
 /** A piece of a row from column `from`; without a role it has the colour of the text. */
 export interface Token {
@@ -40,13 +42,18 @@ export function colored(lines: Line[]): Token[][] {
       .filter(({ from, text }) => from < end && from + text.length > start)
       .map((token) => {
         const first = Math.max(token.from, start);
-        return { ...token, text: token.text.slice(first - token.from, end - token.from), from: first - start };
+        return {
+          ...token,
+          text: token.text.slice(first - token.from, end - token.from),
+          from: first - start,
+        };
       }),
   );
 }
 
 /** The rows of a shell: its commands in colour, what they answer plain. */
-export const shell = (lines: Line[]) => colored(lines.map((line) => ({ ...line, code: /^[$>] /.test(line.text) })));
+export const shell = (lines: Line[]) =>
+  colored(lines.map((line) => ({ ...line, code: /^[$>] /.test(line.text) })));
 
 function tokensOf(lines: Line[]): Token[][] {
   let words = true; // still the program and its subcommands
@@ -80,14 +87,23 @@ function tokensOf(lines: Line[]): Token[][] {
       return words ? "keyword" : undefined;
     };
     for (const { 0: piece, index } of text.slice(prompt.length).matchAll(PIECE)) {
-      tokens.push({ text: piece, from: prompt.length + index, role: piece.trim() ? roleOf(piece) : undefined });
+      tokens.push({
+        text: piece,
+        from: prompt.length + index,
+        role: piece.trim() ? roleOf(piece) : undefined,
+      });
     }
     return tokens;
   });
 }
 
 /** `text` in the colour `base`, what `pattern` finds in it in the colour `roleOf` it. */
-function painted(text: string, pattern: RegExp, roleOf: (piece: string) => Role | undefined, base?: Role): Token[] {
+function painted(
+  text: string,
+  pattern: RegExp,
+  roleOf: (piece: string) => Role | undefined,
+  base?: Role,
+): Token[] {
   const tokens: Token[] = [];
   let end = 0;
   for (const { 0: piece, index } of text.matchAll(pattern)) {
@@ -114,12 +130,35 @@ export function chat(lines: Line[]): Token[][] {
       const strings = open ? /^[^"]*("|$)|"[^"]*("|$)/g : /^⏺|exactdocs - [^(]+|\w+:|"[^"]*("|$)/g;
       if ((text.split('"').length - 1) % 2) open = !open;
       return painted(text, strings, (piece) =>
-        piece === "⏺" ? "string" : /^exactdocs/.test(piece) ? "keyword" : /^\w+:$/.test(piece) ? "type" : "string",
+        piece === "⏺"
+          ? "string"
+          : /^exactdocs/.test(piece)
+            ? "keyword"
+            : /^\w+:$/.test(piece)
+              ? "type"
+              : "string",
       );
     }
-    if (part === "result") return painted(text, /⎿|https:\S+|^ +[0-9a-f]+\/docs\S+|succeeded/g, (piece) => (piece === "⎿" ? "comment" : "string"), "comment");
-    return painted(text, /^⏺|^✻.*|^ {2}v[\d.]+$|(File|Commit):|https:\S+|^ +\/?[0-9a-f]+\/docs\S+/g, (piece) =>
-      /^✻/.test(piece) ? "comment" : piece === "⏺" ? undefined : /^ +v/.test(piece) ? "title" : /:$/.test(piece) ? "type" : "string",
+    if (part === "result")
+      return painted(
+        text,
+        /⎿|https:\S+|^ +[0-9a-f]+\/docs\S+|succeeded/g,
+        (piece) => (piece === "⎿" ? "comment" : "string"),
+        "comment",
+      );
+    return painted(
+      text,
+      /^⏺|^✻.*|^ {2}v[\d.]+$|(File|Commit):|https:\S+|^ +\/?[0-9a-f]+\/docs\S+/g,
+      (piece) =>
+        /^✻/.test(piece)
+          ? "comment"
+          : piece === "⏺"
+            ? undefined
+            : /^ +v/.test(piece)
+              ? "title"
+              : /:$/.test(piece)
+                ? "type"
+                : "string",
     );
   });
 }
@@ -127,5 +166,10 @@ export function chat(lines: Line[]): Token[][] {
 /** The rows of a JSON file. */
 export const json = (lines: Line[]): Token[][] =>
   lines.map(({ text }) =>
-    painted(text, /"[^"]*"(?=:)|"[^"]*"/g, (piece) => (text.includes(`${piece}:`) ? "keyword" : "string"), "comment"),
+    painted(
+      text,
+      /"[^"]*"(?=:)|"[^"]*"/g,
+      (piece) => (text.includes(`${piece}:`) ? "keyword" : "string"),
+      "comment",
+    ),
   );
