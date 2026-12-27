@@ -6,7 +6,8 @@
       the query. The results are still returned.
     - Four rerankers have a threshold: `gte-reranker-modernbert-base`, `bge-reranker-v2-m3`,
       `jina-reranker-v3` and `claude-haiku-5.5` as the judge.
-    - Any other reranker, and a search nothing reranked, says nothing: no `weak_match` field.
+    - Any other reranker, and a search nothing reranked, has no `weak_match` field. A search nothing
+      reranked names the query words its results miss instead (`missing_words`).
 
 No search comes back empty for a question its version does not answer: there is always a closest
 chunk. A reranker's score of that closest chunk tells the two apart far better than BM25's score
@@ -30,6 +31,25 @@ that a measured reranker reordered says how its best match scored:
 `view_search` ends its line with `; weak match` when it is true. The REST search
 (`GET .../search`) carries the same field. `query-docs` answers in text and has no `retrieval`, so
 it does not carry it.
+
+## Without a reranker
+
+A search nothing reranked gives facts instead of a verdict:
+
+- `missing_words`: words of the query that none of the results holds, common English words aside.
+  Words are compared without case and common English endings, and `retryPolicy` is held by a text
+  that says `retry policy`. Absent when the results hold every word.
+- `related_libraries`: other libraries imported from the same repository, which may hold what this
+  one does not. Named when nothing matched, words are missing or `weak_match` is true, and only
+  those the caller may read.
+- When the version is not embedded yet, the text of `search_docs` says that full-text search
+  answered alone and may miss passages worded differently (`fallback_reason` is
+  `embedding_in_progress`).
+
+There is no threshold on the share of words held. On the golden set's held-out part, one that keeps
+90% of the tuning part's answerable questions flags 32% of the unanswerable questions and 12% of
+the answerable ones; with rare words weighted more, 54% and 10%. That is no better than BM25's
+score, which gives no signal either ([decision](../decisions/weak-match.md)).
 
 ## The thresholds
 

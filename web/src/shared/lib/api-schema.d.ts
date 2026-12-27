@@ -6907,6 +6907,18 @@ export interface components {
              */
             readonly results: readonly components["schemas"]["SearchResultOut"][];
             /**
+             * Missing Words
+             * @description Words of the query that none of the results holds, common English words aside: the results
+             *     may not answer that part of it. Absent when they hold every word or a reranker read them.
+             */
+            readonly missing_words?: readonly string[];
+            /**
+             * Related Libraries
+             * @description IDs of other libraries imported from the same repository, which may hold what this one
+             *     does not: named when nothing matched, the match is weak or the results miss words.
+             */
+            readonly related_libraries?: readonly string[];
+            /**
              * Notes
              * @description How the request was read where it differs from what was sent: a ref read as the one
              *     imported version it names but for a leading `v`. Absent when it was read as sent.

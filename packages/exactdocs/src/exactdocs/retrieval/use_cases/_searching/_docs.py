@@ -1,13 +1,15 @@
 """Search one exact version of a library (``search_docs``)."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from exactdocs.retrieval.constants._modes import SEARCH_DOCS
 from exactdocs.retrieval.constants._queries import (
     DEFAULT_SEARCH_LIMIT,
+    MAX_MISSING_WORDS,
     PATH_PREFIX_POOL,
     RERANKED_SEARCH_LIMIT,
+    RESULT_SPARES,
 )
 from exactdocs.retrieval.dtos import (
     CoverageOut,
@@ -26,10 +28,12 @@ from exactdocs.retrieval.models import (
     RetrievalMode,
     StoredChunk,
     TagFilter,
+    missing_words,
 )
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
     ChunkRepository,
+    Libraries,
     LibraryVersions,
     SearchableVersions,
     SearchSpan,
@@ -40,6 +44,8 @@ from exactdocs.retrieval.use_cases._modes import RetrievalModes
 from exactdocs.retrieval.use_cases._results import chunks_of, grouped
 from exactdocs.retrieval.use_cases._search_text import SearchText
 from exactdocs.retrieval.use_cases._searching._prefix import inside_prefix
+from exactdocs.retrieval.use_cases._searching._related import related_libraries
+from exactdocs.retrieval.use_cases._searching._useful import useful_hits
 from exactdocs.retrieval.use_cases._searching._versions import asked_version
 from exactdocs.retrieval.use_cases._tracing import UntracedSearches
 
@@ -57,6 +63,9 @@ class SearchDocsUseCase:
     known: LibraryVersions | None = None
     """The library's imported versions: a ref with or without a leading ``v`` finds its version,
     and a ref that names none is told them (#605); only the exact ref without it."""
+    libraries: Libraries | None = None
+    """The catalog's libraries, to name those of the same repository when a search is doubtful
+    (#1199); without it none is named."""
     tracer: SearchTracer = field(default_factory=UntracedSearches)
     """Observes the search and its stages (traces); records nothing by default."""
     access: AccessPolicy
@@ -148,6 +157,8 @@ class SearchDocsUseCase:
         pool = query.limit or DEFAULT_SEARCH_LIMIT
         if prefix and choice.mode is not RetrievalMode.AGENTIC:
             pool = max(pool, PATH_PREFIX_POOL)
+        elif choice.mode is not RetrievalMode.AGENTIC and not choice.rerank:
+            pool += RESULT_SPARES  # a reranked search ranks deeper than it shows already
         with self.tracer.span(f"{SEARCH_DOCS}.rank", mode=mode) as rank:
             answer = await self.modes.run(choice, version, text.value, tag_filter, pool)
             rank.answered_by(answer.mode.value)
@@ -163,12 +174,15 @@ class SearchDocsUseCase:
                     choice, version, text.value, answer
                 )
             read = {**read, **reread}
-        # Unasked, a reranked answer is cut to its best three: as good as ten unreranked (#734).
-        default = RERANKED_SEARCH_LIMIT if answer.reranked > 0 else DEFAULT_SEARCH_LIMIT
-        answer = answer.cut(query.limit or default)
         if answer.fallback_reason is not None:
             self.tracer.fallback(mode=answer.mode.value, reason=answer.fallback_reason.value)
         with self.tracer.span(f"{SEARCH_DOCS}.chunks", mode=answer.mode.value):
+            if answer.mode is not RetrievalMode.AGENTIC:  # the explorer's picks stay as they are
+                answer, read = await useful_hits(self.chunks, version, answer, read)
+            # Unasked, a reranked answer is cut to its best three: as good as ten unreranked (#734).
+            answer = answer.cut(
+                query.limit or (RERANKED_SEARCH_LIMIT if answer.reranked else DEFAULT_SEARCH_LIMIT)
+            )
             stored = await chunks_of(self.chunks, version, answer, read)
         # A chunk gone since the search (the manifest was collected) leaves no result, and is not
         # counted as a candidate either, so results and coverage stay consistent.
@@ -183,7 +197,7 @@ class SearchDocsUseCase:
         results = [r.result for r in ranked]
         if query.group_by is ResultGrouping.ARTICLE:
             results = grouped(results, lambda r: r.article_path)
-        return SearchDocsResult(
+        found = SearchDocsResult(
             library=version.library,
             version=version.version,
             commit_sha=version.commit_sha,
@@ -202,4 +216,34 @@ class SearchDocsUseCase:
             ),
             results=results,
             notes=notes,
-        ), ranked
+        )
+        return await self._with_doubts(found, text, ranked), ranked
+
+    async def _with_doubts(
+        self, found: SearchDocsResult, text: SearchText, ranked: Sequence[RankedChunkOut]
+    ) -> SearchDocsResult:
+        """Say which words of the query the results miss, and which libraries may hold them.
+
+        Args:
+            found: The search's result.
+            text: The query.
+            ranked: The results with their chunks.
+
+        Returns:
+            The result with ``missing_words``, unless a reranker read the results (its score says
+            more than which words they hold), and ``related_libraries`` when there is a doubt.
+        """
+        missing: tuple[str, ...] = ()
+        if ranked and not found.coverage.reranked:
+            missing = missing_words(
+                text.value, (" ".join([*r.result.heading_path, r.content]) for r in ranked)
+            )
+        related: list[str] = []
+        if self.libraries is not None and (missing or not ranked or found.retrieval.weak_match):
+            related = await related_libraries(self.libraries, self.access, found.library)
+        return found.model_copy(
+            update={
+                "missing_words": list(missing[:MAX_MISSING_WORDS]),
+                "related_libraries": related,
+            }
+        )

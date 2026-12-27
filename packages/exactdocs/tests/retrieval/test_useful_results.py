@@ -1,0 +1,230 @@
+"""What a search leaves out, and what it says when its results are doubtful (#1199, #1202)."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from exactdocs.retrieval.adapters.driven.memory import (
+    InMemoryChunkRepository,
+    InMemoryDefaultVersions,
+    InMemoryLibraries,
+    InMemoryLibraryModes,
+    InMemorySearchIndex,
+)
+from exactdocs.retrieval.dtos import (
+    ArticleChunksIn,
+    ChunkIn,
+    IndexManifestCommand,
+    LibraryFacetOut,
+    SearchAllResult,
+    SearchAllToolResult,
+    SearchDocsQuery,
+)
+from exactdocs.retrieval.models import (
+    Access,
+    CatalogLibrary,
+    DocTarget,
+    ManifestStatus,
+    SearchableVersion,
+    SourceHost,
+    missing_words,
+)
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
+
+LIB = "/acme/docs"
+REPO = "https://github.com/acme/docs"
+
+
+class OneVersion:
+    async def find(self, library: str, ref: str | None) -> SearchableVersion | None:
+        del ref
+        return SearchableVersion(
+            library=library,
+            version="v1",
+            manifest_id="m1",
+            commit_sha="a" * 40,
+            repository_url=REPO,
+            host=SourceHost.GITHUB,
+        )
+
+    async def active_id(self, target: DocTarget) -> str | None:
+        del target
+        return None
+
+    async def statuses(self, manifest_ids: object) -> dict[str, ManifestStatus]:
+        del manifest_ids
+        return {}
+
+
+class AllBut:
+    """Everything may be read but one library."""
+
+    def __init__(self, hidden: str) -> None:
+        self.hidden = hidden
+
+    async def allows(self, library: str, access: Access) -> bool:
+        del access
+        return library != self.hidden
+
+    async def readable(self, libraries: object) -> frozenset[str]:
+        assert isinstance(libraries, list)
+        return frozenset(i.lower() for i in libraries if i != self.hidden)
+
+
+def listed(library: str, source: str) -> CatalogLibrary:
+    return CatalogLibrary(
+        id=library,
+        title=library,
+        description="",
+        source_url=source,
+        default_version="v1",
+        versions=("v1",),
+        version_count=1,
+        last_imported_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+
+async def module(articles: dict[str, list[str]]) -> RetrievalModule:
+    chunks = InMemoryChunkRepository()
+    index = InMemorySearchIndex(chunks=chunks)
+    built = RetrievalModule.build(
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(
+                libraries=[
+                    listed(LIB, REPO),
+                    listed("/acme/storage", f"{REPO}.git"),
+                    listed("/acme/secret", REPO),
+                    listed("/other/docs", "https://github.com/other/docs"),
+                ]
+            ),
+            searchable=OneVersion(),
+            manifests=OneVersion(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes(), access=AllBut("/acme/secret")),
+    )
+    await built.index_manifest(
+        IndexManifestCommand(
+            manifest_id="m1",
+            library=LIB,
+            ref="v1",
+            config_hash="c",
+            articles=[
+                ArticleChunksIn(
+                    path=path,
+                    blob_sha=path,
+                    chunks=[
+                        ChunkIn(
+                            heading_path=[f"Part {i}"],
+                            occurrence_index=0,
+                            content=content,
+                            content_hash=f"{path}-{i}",
+                            anchor=f"part-{i}",
+                        )
+                        for i, content in enumerate(contents)
+                    ],
+                )
+                for path, contents in articles.items()
+            ],
+        )
+    )
+    return built
+
+
+async def test_a_bare_heading_is_not_a_result() -> None:
+    retrieval = await module({"a.md": ["# Token\n", "## Use a token\n\nSend the token.\n"]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token"))
+
+    assert [r.anchor for r in found.results] == ["part-1"]
+    assert found.coverage.candidates == 2
+
+
+async def test_bare_headings_stay_when_nothing_else_matches() -> None:
+    retrieval = await module({"a.md": ["# Token\n"]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token"))
+
+    assert len(found.results) == 1
+
+
+async def test_a_repeated_text_is_one_result_and_takes_no_place_of_another() -> None:
+    same = "Send the token in a header."
+    retrieval = await module({"a.md": [same], "b.md": [same], "c.md": ["A token expires " * 9]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token", limit=2))
+
+    assert len(found.results) == 2
+    assert {r.article_path for r in found.results} > {"c.md"}
+    assert found.coverage.complete
+
+
+async def test_a_search_names_missing_words_and_readable_libraries_of_the_repository() -> None:
+    retrieval = await module({"a.md": ["Send the token in a header."]})
+
+    found = await retrieval.search_docs(
+        SearchDocsQuery(library=LIB, query="How do I send tokens with lifecycle_policy?")
+    )
+
+    assert found.missing_words == ["lifecycle_policy"]
+    assert found.related_libraries == ["/acme/storage"]
+    assert found.retrieval.weak_match is None
+
+
+async def test_a_search_that_holds_every_word_names_nothing() -> None:
+    retrieval = await module({"a.md": ["Send the token in a header."]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="send token header"))
+
+    dumped = found.model_dump(mode="json")
+    assert "missing_words" not in dumped
+    assert "related_libraries" not in dumped
+
+
+async def test_an_empty_search_names_the_libraries_of_the_repository() -> None:
+    retrieval = await module({"a.md": ["Send the token in a header."]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="blob"))
+
+    assert found.results == []
+    assert found.missing_words == []
+    assert found.related_libraries == ["/acme/storage"]
+
+
+@pytest.mark.parametrize(
+    ("query", "text", "missing"),
+    [
+        ("retryPolicy", "the retry policy", ()),
+        ("deploying apps", "We deploy an app.", ()),
+        ("What is the CapEx?", "Pay as you go.", ("CapEx",)),
+        ("capex CapEx", "Pay as you go.", ("capex",)),
+        ("zażółć gęślą", "zażółć", ("gęślą",)),
+        ("?!", "anything", ()),
+    ],
+)
+def test_missing_words(query: str, text: str, missing: tuple[str, ...]) -> None:
+    assert missing_words(query, [text]) == missing
+
+
+def test_the_tool_lists_the_leading_counts_and_says_how_many_more_match() -> None:
+    facets = [
+        LibraryFacetOut(library=f"/o/l{i}", version="v1", commit_sha="a" * 40, matches=50 - i)
+        for i in range(12)
+    ]
+    whole = SearchAllResult.model_validate(
+        {
+            "retrieval": {"mode": "bm25", "source": "default", "steps": [{"step": "full_text"}]},
+            "coverage": {"candidates": 0, "reranked": 0, "complete": True},
+            "libraries_searched": 12,
+            "libraries_omitted": 0,
+            "libraries": facets,
+            "results": [],
+        }
+    )
+
+    shown = SearchAllToolResult.leading(whole)
+
+    assert [f.library for f in shown.libraries] == [f"/o/l{i}" for i in range(10)]
+    assert shown.more_libraries == 2
+    assert "more_without_vectors" not in shown.model_dump(mode="json")

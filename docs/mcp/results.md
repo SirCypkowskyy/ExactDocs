@@ -139,6 +139,22 @@ A reranker that fails or times out changes no mode, so there is a reason and no 
 + vectors (bge-small-en-v1.5) + fusion`, with `; weak match` at the end when `weak_match` is true. The web UI shows that line under the results of a search
 and in the playground.
 
+## What the results may miss
+
+`search_docs` (and `GET /api/v1/libraries/{owner}/{repo}/search`) says more next to `retrieval`
+when there is something to doubt:
+
+| Field | What it says |
+|---|---|
+| `missing_words` | only when nothing reranked the results: words of the query that none of them holds |
+| `related_libraries` | only when nothing matched, words are missing or `weak_match` is true: other libraries from the same repository |
+
+[Weak matches](../search/weak-matches.md#without-a-reranker) says how both are worked out. The text
+of `search_docs` says the same in its first lines, and gives each result its link to the source.
+
+A chunk that is only a heading, and one whose text an earlier result already has, are left out of
+the results; the counts in `coverage` still include them.
+
 ## The `mode` argument lists what can run
 
 The description of `search_docs`' `mode` argument is built at every `tools/list` from the modes

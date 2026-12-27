@@ -5,6 +5,7 @@ import math
 from exactdocs.retrieval.adapters.driving._docs_text import one_line
 from exactdocs.retrieval.constants._queries import (
     CHARS_PER_TOKEN,
+    FALLBACK_NOTES,
     MORE_MATCHES,
     NOT_SHOWN,
 )
@@ -72,9 +73,18 @@ def _search_lines(searched: SearchDocsTextResult) -> tuple[str, list[str]]:
     )
     if not found.coverage.complete:
         head += f" {MORE_MATCHES}"
+    if note := FALLBACK_NOTES.get(found.retrieval.fallback_reason or ""):
+        head += f" {note}"
+    if found.missing_words:
+        words = ", ".join(one_line(word) for word in found.missing_words)
+        head += f" None of these results holds: {words}. They may not answer that part."
+    if found.related_libraries:
+        others = ", ".join(one_line(library) for library in found.related_libraries)
+        head += f" Other libraries from the same repository: {others}."
     lines = [
         f"{place}. {one_line(' > '.join([r.result.article_path, *r.result.heading_path]))} "
         f"[chunk {r.result.chunk_id}, part {r.result.position + 1} of {r.result.total}]"
+        + (f" {one_line(r.result.source_url)}" if r.result.source_url else "")
         for place, r in enumerate(searched.ranked, 1)
     ]
     return head, lines
@@ -107,8 +117,8 @@ def format_search(searched: SearchDocsTextResult) -> str:
     """The text a model reads of a search: whole chunks, best first, within a budget (#748).
 
     The results come in the search's rank, best first whatever their article. Which chunks come
-    whole is ``search_packing``'s; one that does not is listed with its chunk ID. No null fields,
-    highlight offsets, or commit SHA and source link per result: the structured content keeps
+    whole is ``search_packing``'s; one that does not is listed with its chunk ID. Every result has
+    its source link (#1198). No null fields or highlight offsets: the structured content keeps
     those. The chunks are verbatim.
 
     Args:

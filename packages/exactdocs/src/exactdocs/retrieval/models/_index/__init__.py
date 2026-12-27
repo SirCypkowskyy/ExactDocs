@@ -46,6 +46,7 @@ from exactdocs.retrieval.models._index._stored import (
 from exactdocs.retrieval.models._index._terms import (
     highlights,
     identifier_tokens,
+    missing_words,
     phrase_runs,
     phrase_words,
     quoted_phrases,
@@ -119,6 +120,7 @@ __all__ = [
     "fuse_across_manifests",
     "highlights",
     "identifier_tokens",
+    "missing_words",
     "phrase_runs",
     "phrase_words",
     "quoted_phrases",

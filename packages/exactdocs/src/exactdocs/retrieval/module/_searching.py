@@ -65,6 +65,7 @@ class Searches:
         search_docs = SearchDocsUseCase(
             versions=versions,
             known=catalog.known_versions,
+            libraries=catalog.libraries,
             modes=modes,
             chunks=chunks,
             tracer=tracer,
