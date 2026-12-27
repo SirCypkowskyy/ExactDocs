@@ -25,6 +25,7 @@ from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND, 
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.resource_listing import ExactDocsMCP
 from exactdocs.bootstrap.serving.tool_arguments import LenientArguments
+from exactdocs.bootstrap.serving.tool_errors import unexpected_tool_error
 from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.adapters.driving import mcp as catalog_mcp
@@ -36,7 +37,8 @@ from exactdocs_kernel import NOTICE_IN_FULL, BusyError, DomainError, NotFoundErr
 class DomainErrorsAsToolErrors(Middleware):
     """Expected business errors reach the agent as tool errors with their message.
 
-    Everything else is masked (``mask_error_details``), so internals never leak to clients.
+    Everything else is masked (``mask_error_details``), so internals never leak to clients; a
+    failed tool still says whether to try again, and a reference to its log line (#1200).
     """
 
     async def on_call_tool(
@@ -53,15 +55,17 @@ class DomainErrorsAsToolErrors(Middleware):
 
         Raises:
             ToolError: The tool failed; with the domain error's code and message when that caused
-                it, masked otherwise.
+                it, with whether to try again and a log reference when another error did.
         """
         try:
             return await call_next(context)
         except ToolError as exc:
             # FastMCP has already wrapped the tool's exception (masked); the original is the cause.
             cause = exc.__cause__
-            if not isinstance(cause, DomainError):
+            if cause is None:  # the tool's own words for the agent
                 raise
+            if not isinstance(cause, DomainError):
+                raise ToolError(unexpected_tool_error(context.message.name, cause)) from cause
             message = f"{cause.code}: {cause}"
             if isinstance(cause, BusyError):  # e.g. `preview_busy: try again in 5 s`
                 message = f"{cause.code}: try again in {cause.retry_after} s"

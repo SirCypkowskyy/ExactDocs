@@ -79,6 +79,16 @@ REQUEST_ID_HEADER: Final[str] = "X-Request-Id"
 """Header of every HTTP answer with the ID the server gave the request."""
 REQUEST_ID_BYTES: Final[int] = 8
 """Random bytes in a request ID: 16 hex digits, short enough to read out."""
+UNAVAILABLE_TOOL_ERROR: Final[str] = (
+    "temporarily_unavailable: the server could not answer in time. Try the same call again once, "
+    "in about 10 s; if it fails again, tell the user (reference {reference})"
+)
+"""What an agent reads when a tool failed on a timeout or a busy or lost database (#1200)."""
+INTERNAL_TOOL_ERROR: Final[str] = (
+    "internal_error: the server failed on this call. The same call will most likely fail again: "
+    "do not repeat it, tell the user (reference {reference})"
+)
+"""What an agent reads when a tool failed in a way the server did not expect (#1200)."""
 V1_PREFIX: Final[str] = "/api/v1"
 """Path prefix of version 1 of the REST API."""
 OPENAPI_PATH: Final[str] = f"{V1_PREFIX}/openapi.json"
