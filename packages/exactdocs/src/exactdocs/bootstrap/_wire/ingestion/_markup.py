@@ -11,7 +11,9 @@ from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 
 
 def markup_readers() -> MarkupReaders:
-    """Choose the markup adapters: reST, AsciiDoc and DocBook, DocFX includes, the README.
+    """Choose the markup adapters: reST and AsciiDoc converters, DocBook's indexer, a README parser.
+
+    Markdown articles get DocFX's includes expanded.
 
     Returns:
         The readers every import gets.

@@ -4,7 +4,7 @@ import posixpath
 import re
 
 from exactdocs.ingestion.adapters.driven.markup.docfx._code import CodeSpans
-from exactdocs.ingestion.constants._docfx import BLOCK_PREFIX, LINK_TARGET
+from exactdocs.ingestion.constants._chunker import BLOCK_PREFIX, LINK_TARGET
 from exactdocs.ingestion.constants._models import _SCHEME
 
 

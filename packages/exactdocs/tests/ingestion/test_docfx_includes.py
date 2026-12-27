@@ -75,6 +75,8 @@ def test_an_include_fits_where_it_stands(before: str, after: str, text: str) -> 
     [
         f"```markdown\n{DIRECTIVE}\n```\n",
         f"Text.\n\n    {DIRECTIVE}\n",
+        f"A\u2028b\x0cc\x85d.\n\n```\n{DIRECTIVE}\n```\n",
+        f"Text.\r\n\r\n```\r\n{DIRECTIVE}\r\n```\r\n",
         f"Write `{DIRECTIVE}` there.\n",
         f"Write ``a ` {DIRECTIVE}`` there.\n",
     ],
