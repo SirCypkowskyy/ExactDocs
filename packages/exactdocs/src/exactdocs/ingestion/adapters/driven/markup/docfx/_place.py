@@ -1,0 +1,83 @@
+"""How an included text takes the place of its directive, with its links still right."""
+
+import posixpath
+import re
+
+from exactdocs.ingestion.adapters.driven.markup.docfx._code import CodeSpans
+from exactdocs.ingestion.constants._docfx import BLOCK_PREFIX, LINK_TARGET
+from exactdocs.ingestion.constants._models import _SCHEME
+
+
+def placed(included: str, before: str, after: str) -> str:
+    """Shape an included text for where its directive stands.
+
+    Alone on its lines (maybe in a quote or a list item), the text comes as it is, every line after
+    the first behind the same quote marks and indent. Inside a line, such as in a sentence or a
+    table cell, it comes as one line.
+
+    Args:
+        included: The included text.
+        before: What the directive's line holds before it.
+        after: What the line holds after it.
+
+    Returns:
+        The text to put in the directive's place.
+    """
+    prefix = BLOCK_PREFIX.fullmatch(before)
+    if prefix is None or after.strip():
+        return " ".join(line.strip() for line in included.splitlines() if line.strip())
+    lead = prefix["quote"] + " " * len(prefix["marker"] or "")
+    first, *rest = included.split("\n")
+    return "\n".join([first, *((lead + line).rstrip() if lead else line for line in rest)])
+
+
+def rebased(text: str, source: str, target: str) -> str:
+    """Rewrite the relative links of a text for an article in another folder.
+
+    Args:
+        text: The Markdown text.
+        source: The folder its links are relative to.
+        target: The folder they will be read from.
+
+    Returns:
+        The text; links in code, absolute ones and those that leave the repository are kept.
+    """
+    if source == target or not LINK_TARGET.search(text):
+        return text
+    code = CodeSpans.of(text)
+
+    def moved(match: re.Match[str]) -> str:
+        """Rewrite one link.
+
+        Args:
+            match: What stands before the target, and the target.
+
+        Returns:
+            Both, the target relative to the new folder.
+        """
+        if code.holds(match.start()):
+            return match[0]
+        return match["before"] + _moved(match["target"], source, target)
+
+    return LINK_TARGET.sub(moved, text)
+
+
+def _moved(link: str, source: str, target: str) -> str:
+    """Rewrite one link target.
+
+    Args:
+        link: The target as written.
+        source: The folder it is relative to.
+        target: The folder it will be read from.
+
+    Returns:
+        The target for the new folder, or as written when it is not a relative path.
+    """
+    path = re.split(r"[?#]", link, maxsplit=1)[0]
+    if not path or path.startswith(("/", "~")) or _SCHEME.match(link):
+        return link
+    absolute = posixpath.normpath(posixpath.join(source, path))
+    if absolute == ".." or absolute.startswith("../"):
+        return link
+    slash = "/" if path.endswith("/") else ""
+    return posixpath.relpath(f"/{absolute}", f"/{target}") + slash + link[len(path) :]

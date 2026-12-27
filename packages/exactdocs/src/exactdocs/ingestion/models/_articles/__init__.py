@@ -15,6 +15,7 @@ from exactdocs.ingestion.models._articles._instructions import (
 from exactdocs.ingestion.models._articles._parsing import (
     Conversion,
     ConvertedArticle,
+    ExpandedSource,
     IncludeRefused,
     NotThisMarkup,
     ParsedArticle,
@@ -64,6 +65,7 @@ __all__ = [
     "ConvertedArticle",
     "CopiedArticle",
     "CopiedVersion",
+    "ExpandedSource",
     "GitRename",
     "ImportedArticle",
     "ImportedImage",

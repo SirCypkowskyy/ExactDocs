@@ -12,6 +12,7 @@ from exactdocs.ingestion.models._articles._parsing._article import (
 from exactdocs.ingestion.models._articles._parsing._conversion import (
     Conversion,
     ConvertedArticle,
+    ExpandedSource,
     IncludeRefused,
     NotThisMarkup,
     converted_article,
@@ -31,6 +32,7 @@ from exactdocs.ingestion.models._articles._parsing._markdown import (
 __all__ = [
     "Conversion",
     "ConvertedArticle",
+    "ExpandedSource",
     "IncludeRefused",
     "NotThisMarkup",
     "ParsedArticle",

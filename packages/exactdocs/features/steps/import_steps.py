@@ -291,6 +291,23 @@ def step_add_markdown_include(context: Context, branch: str, path: str, target: 
     _add_on_branch(context, branch, path, text, "docs: add a Markdown include")
 
 
+@given('branch "{branch}" adds "{path}" with a DocFX include of "{target}" that says "{sentence}"')
+def step_add_docfx_include(
+    context: Context, branch: str, path: str, target: str, sentence: str
+) -> None:
+    repo = context.fixture_repo.path
+    text = f"# Keys\n\n[!INCLUDE [steps](~/{target})]\n"
+    _add_on_branch(context, branch, path, text, "docs: include the steps")
+    context.fixture_git("checkout", "-q", branch, cwd=repo)
+    included = repo / target
+    included.parent.mkdir(parents=True, exist_ok=True)
+    included.write_text(f"---\nms.topic: include\n---\n{sentence}\n", encoding="utf-8")
+    context.fixture_git("add", target, cwd=repo)
+    context.fixture_git("-c", "user.name=Fixture", "-c", "user.email=f@exactdocs.invalid",
+                        "commit", "-q", "-m", "docs: the shared steps", cwd=repo)  # fmt: skip
+    context.fixture_git("checkout", "-q", "main", cwd=repo)
+
+
 @given('branch "{branch}" adds "{path}" whose prose holds the literal text "{literal}"')
 def step_add_literal_text(context: Context, branch: str, path: str, literal: str) -> None:
     heading = "= Syntax" if path.endswith(".adoc") else "Syntax\n======"
@@ -446,6 +463,18 @@ def step_previous(context: Context, target: str) -> None:
 def step_has(context: Context, target: str, path: str) -> None:
     ref = target.removeprefix(LIBRARY + "/")
     assert path in [a["path"] for a in articles_of(context, ref)]
+
+
+@then('the article "{path}" of "{ref}" holds "{sentence}" once and no include directive')
+def step_holds_include(context: Context, path: str, ref: str, sentence: str) -> None:
+    response = context.client.get(
+        f"/api/v1/libraries{LIBRARY}/article", params={"ref": ref, "path": path}
+    )
+    assert response.status_code == HTTPStatus.OK, response.text
+    content = response.json()["content"]
+    assert content.count(sentence) == 1, content
+    assert "[!INCLUDE" not in content, content
+    assert "ms.topic" not in content, content
 
 
 @then('"{target}" has no article "{path}"')

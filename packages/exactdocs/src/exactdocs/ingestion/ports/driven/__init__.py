@@ -47,6 +47,7 @@ from exactdocs.ingestion.ports.driven._libraries import (
 )
 from exactdocs.ingestion.ports.driven._markup import (
     IncludedFiles,
+    IncludeExpander,
     MarkupConverter,
     MarkupIndexer,
     ReadmeParser,
@@ -82,6 +83,7 @@ __all__ = [
     "GitRemote",
     "GuidancePolicy",
     "ImportedTagStore",
+    "IncludeExpander",
     "IncludedFiles",
     "JobHandler",
     "JobKind",

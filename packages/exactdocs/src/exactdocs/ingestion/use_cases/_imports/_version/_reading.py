@@ -8,6 +8,7 @@ from pathlib import Path
 from exactdocs.ingestion.constants._use_cases import _CASE_CLASH
 from exactdocs.ingestion.errors import ImportTooLargeError
 from exactdocs.ingestion.models import (
+    ExpandedSource,
     NotThisMarkup,
     ParsedArticle,
     ProblemCode,
@@ -97,8 +98,10 @@ class BatchReader:
         converters: VersionConverters,
         read: list[tuple[str, str, str] | Skip],
         used: int,
-    ) -> tuple[list[tuple[str, str, str | ParsedArticle] | Skip], int]:
+    ) -> tuple[list[tuple[str, str, str | ExpandedSource | ParsedArticle] | Skip], int]:
         """Convert the files read in other markups into articles, keyed by what they depend on.
+
+        The includes of a Markdown file are expanded; it is keyed so once a file was read for it.
 
         The files their includes read count toward ``max_import_bytes`` too. A file no converter
         takes is skipped.
@@ -115,10 +118,17 @@ class BatchReader:
         Raises:
             ImportTooLargeError: The text adds up to more than ``max_import_bytes``.
         """
-        result: list[tuple[str, str, str | ParsedArticle] | Skip] = []
+        result: list[tuple[str, str, str | ExpandedSource | ParsedArticle] | Skip] = []
         for item in read:
-            if isinstance(item, Skip) or not needs_conversion(item[0]):
+            if isinstance(item, Skip):
                 result.append(item)
+                continue
+            if not needs_conversion(item[0]):
+                markdown, size = await self._with_includes(folder, item)
+                used += size
+                if used > self.max_import_bytes:
+                    raise ImportTooLargeError(self.max_import_bytes)
+                result.append(markdown)
                 continue
             path, _, text = item
             lowered = path.lower()
@@ -140,3 +150,28 @@ class BatchReader:
             key = converted_key(path, text, files.read_files, converter.version, converted.used)
             result.append((path, key, converted_article(path, converted)))
         return result, used
+
+    async def _with_includes(
+        self, folder: Path, item: tuple[str, str, str]
+    ) -> tuple[tuple[str, str, str | ExpandedSource], int]:
+        """Expand the includes of one Markdown file.
+
+        Args:
+            folder: The checkout's folder.
+            item: Its ``(path, blob SHA, text)``.
+
+        Returns:
+            The file, its text expanded and keyed by the files read when it has includes; and the
+            bytes those files had.
+        """
+        if self.markup.includes is None:
+            return item, 0
+        path, blob_sha, text = item
+        files = CheckoutFiles(folder=folder, limit=self.max_article_bytes)
+        expanded = await asyncio.to_thread(self.markup.includes.expand, path, text, files)
+        if expanded is None:
+            return item, 0
+        key = blob_sha
+        if files.read_files:  # another text than the blob's: it changes with those files
+            key = converted_key(path, text, files.read_files, self.markup.includes.version)
+        return (path, key, expanded), files.used

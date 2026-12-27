@@ -96,6 +96,12 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       inside the selected paths to be read; one that is not is listed as a `markup` problem and the
       article is imported without it (an AsciiDoc article also says `Not included: ...` where it
       was).
+    - Markdown: DocFX's `[!INCLUDE [title](path)]` (Microsoft's documentation) is replaced by the
+      file it names, without its front matter and with its links still right. That file must be
+      inside the selected paths too; one that cannot be read leaves the directive in the article and
+      a `markup` problem. A path that starts with `~/` is read from the root of the repository. A
+      directive in code stays. An article stored before this is stored again at the next import that
+      reads it.
     - AsciiDoc attributes (`:name: value`, also from an included file such as Keycloak's
       `document-attributes.adoc`) are substituted for `{name}`; one the repository does not define
       stays as written. `ifdef` / `ifndef` / `ifeval` are evaluated on them. Nothing is run:
