@@ -27,9 +27,9 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     SearchableVersion,
     SourceHost,
-    missing_words,
 )
 from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
+from exactdocs.retrieval.use_cases._searching._doubts import missing_words
 
 LIB = "/acme/docs"
 REPO = "https://github.com/acme/docs"

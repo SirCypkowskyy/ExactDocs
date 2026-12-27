@@ -27,7 +27,6 @@ from exactdocs.retrieval.models import (
     RetrievalMode,
     StoredChunk,
     TagFilter,
-    missing_words,
 )
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
@@ -42,9 +41,12 @@ from exactdocs.retrieval.use_cases._access import require
 from exactdocs.retrieval.use_cases._modes import RetrievalModes
 from exactdocs.retrieval.use_cases._results import chunks_of, grouped
 from exactdocs.retrieval.use_cases._search_text import SearchText
+from exactdocs.retrieval.use_cases._searching._doubts import (
+    missing_words,
+    related_libraries,
+    useful_hits,
+)
 from exactdocs.retrieval.use_cases._searching._prefix import inside_prefix
-from exactdocs.retrieval.use_cases._searching._related import related_libraries
-from exactdocs.retrieval.use_cases._searching._useful import useful_hits
 from exactdocs.retrieval.use_cases._searching._versions import asked_version
 from exactdocs.retrieval.use_cases._tracing import UntracedSearches
 
