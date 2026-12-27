@@ -2,15 +2,10 @@
 
 import functools
 import json
-from typing import Any
-from urllib.parse import parse_qs, urlsplit
 
 from fastmcp import FastMCP
 from fastmcp.apps.config import AppConfig
-from fastmcp.exceptions import ResourceError, ToolError
 from fastmcp.server.auth import AuthProvider
-from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from mcp.shared.exceptions import MCPError
 from prefab_ui.renderer import get_renderer_html
 
 from exactdocs import __version__
@@ -21,89 +16,17 @@ from exactdocs.bootstrap.access.caller import (
     current_external_identity,
 )
 from exactdocs.bootstrap.access.mcp_oauth import build_mcp_auth
-from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND, SKILL_PATH
+from exactdocs.bootstrap.constants import APP_RENDERER_URI, SKILL_PATH
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.resource_listing import ExactDocsMCP
 from exactdocs.bootstrap.serving.tool_arguments import LenientArguments
-from exactdocs.bootstrap.serving.tool_errors import unexpected_tool_error
+from exactdocs.bootstrap.serving.tool_errors import DomainErrorsAsToolErrors
 from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.adapters.driving import mcp as catalog_mcp
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driving import mcp as retrieval_mcp
-from exactdocs_kernel import NOTICE_IN_FULL, BusyError, DomainError, NotFoundError
-
-
-class DomainErrorsAsToolErrors(Middleware):
-    """Expected business errors reach the agent as tool errors with their message.
-
-    Everything else is masked (``mask_error_details``), so internals never leak to clients; a
-    failed tool still says whether to try again, and a reference to its log line (#1200).
-    """
-
-    async def on_call_tool(
-        self, context: MiddlewareContext[Any], call_next: CallNext[Any, Any]
-    ) -> Any:  # ruff: ignore[any-type]
-        """Turn a masked error caused by a ``DomainError`` into a ``ToolError`` with its message.
-
-        Args:
-            context: The tool call.
-            call_next: The rest of the middleware chain and the tool.
-
-        Returns:
-            The tool's result.
-
-        Raises:
-            ToolError: The tool failed; with the domain error's code and message when that caused
-                it, with whether to try again and a log reference when another error did.
-        """
-        try:
-            return await call_next(context)
-        except ToolError as exc:
-            # FastMCP has already wrapped the tool's exception (masked); the original is the cause.
-            cause = exc.__cause__
-            if cause is None:  # the tool's own words for the agent
-                raise
-            if not isinstance(cause, DomainError):
-                raise ToolError(unexpected_tool_error(context.message.name, cause)) from cause
-            message = f"{cause.code}: {cause}"
-            if isinstance(cause, BusyError):  # e.g. `preview_busy: try again in 5 s`
-                message = f"{cause.code}: try again in {cause.retry_after} s"
-            raise ToolError(message) from cause
-
-    async def on_read_resource(
-        self, context: MiddlewareContext[Any], call_next: CallNext[Any, Any]
-    ) -> Any:  # ruff: ignore[any-type]
-        """Refuse a repeated ``ref``; give a domain error its message, a missing one -32002.
-
-        Args:
-            context: The resource read.
-            call_next: The rest of the middleware chain and the resource.
-
-        Returns:
-            The resource's contents.
-
-        Raises:
-            ResourceError: ``ref`` is given more than once, or the read failed (with the domain
-                error's code and message when that caused it, masked otherwise).
-            MCPError: The resource does not exist (``RESOURCE_NOT_FOUND``).
-        """
-        uri = str(context.message.uri)
-        if len(parse_qs(urlsplit(uri).query).get("ref", [])) > 1:
-            msg = "ref given more than once"
-            raise ResourceError(msg)
-        try:
-            return await call_next(context)
-        except ResourceError as exc:
-            cause = exc.__cause__
-            if not isinstance(cause, DomainError):
-                raise
-            message = f"{cause.code}: {cause}"
-            if isinstance(cause, NotFoundError):  # MCP's "resource not found"
-                raise MCPError(
-                    code=RESOURCE_NOT_FOUND, message=message, data={"uri": uri}
-                ) from cause
-            raise ResourceError(message) from cause
+from exactdocs_kernel import NOTICE_IN_FULL
 
 
 @functools.cache

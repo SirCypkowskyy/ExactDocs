@@ -106,11 +106,6 @@ packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	buil
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	dynamic-import	_build.importlib.import_module(kind.module)	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	extra-class	DriftWatch	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	6
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_build	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_resource_caller	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	app_renderer_html	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	build_mcp	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	build_stdio_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	single-importer	build_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	single-importer	build_stdio_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/network/outbound.py	class-helper	_readable	1
