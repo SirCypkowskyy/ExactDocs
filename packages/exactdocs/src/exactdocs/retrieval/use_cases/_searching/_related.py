@@ -1,6 +1,6 @@
 """The other libraries imported from a library's repository (#1199)."""
 
-from exactdocs.retrieval.constants._queries import MAX_RELATED_LIBRARIES
+from exactdocs.retrieval.constants._doubts import MAX_RELATED_LIBRARIES
 from exactdocs.retrieval.ports.driven import AccessPolicy, Libraries
 
 

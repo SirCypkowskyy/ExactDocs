@@ -5,10 +5,10 @@ from typing import Self
 
 from pydantic import ConfigDict, Field
 
+from exactdocs.retrieval.constants._doubts import MAX_LISTED_LIBRARY_COUNTS
 from exactdocs.retrieval.constants._queries import (
     EXPLORED_PATH_DESCRIPTION,
     JUSTIFICATION_DESCRIPTION,
-    MAX_LISTED_LIBRARY_COUNTS,
 )
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.dtos._search._runs import CoverageOut, RetrievalOut

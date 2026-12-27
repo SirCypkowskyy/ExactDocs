@@ -5,15 +5,13 @@ import unicodedata
 from collections.abc import Collection, Iterable
 from itertools import groupby
 
+from exactdocs.retrieval.constants._doubts import COMMON_WORDS, MIN_WORD_STEM, WORD_ENDINGS
 from exactdocs.retrieval.constants._queries import (
     _WORD,
-    COMMON_WORDS,
     DOTTED_I_FOLDED,
-    MIN_WORD_STEM,
     PHRASE_OTHER_CHARACTER,
     PHRASE_WORD,
     QUOTED_PHRASE,
-    WORD_ENDINGS,
 )
 
 

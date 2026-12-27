@@ -3,12 +3,8 @@
 import math
 
 from exactdocs.retrieval.adapters.driving._docs_text import one_line
-from exactdocs.retrieval.constants._queries import (
-    CHARS_PER_TOKEN,
-    FALLBACK_NOTES,
-    MORE_MATCHES,
-    NOT_SHOWN,
-)
+from exactdocs.retrieval.constants._doubts import FALLBACK_NOTES
+from exactdocs.retrieval.constants._queries import CHARS_PER_TOKEN, MORE_MATCHES, NOT_SHOWN
 from exactdocs.retrieval.dtos import (
     RetrievalOut,
     SearchDocsTextResult,

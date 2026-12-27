@@ -3,13 +3,12 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from exactdocs.retrieval.constants._doubts import MAX_MISSING_WORDS, RESULT_SPARES
 from exactdocs.retrieval.constants._modes import SEARCH_DOCS
 from exactdocs.retrieval.constants._queries import (
     DEFAULT_SEARCH_LIMIT,
-    MAX_MISSING_WORDS,
     PATH_PREFIX_POOL,
     RERANKED_SEARCH_LIMIT,
-    RESULT_SPARES,
 )
 from exactdocs.retrieval.dtos import (
     CoverageOut,
