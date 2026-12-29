@@ -10,6 +10,8 @@ from itertools import batched
 
 import httpx2
 from azure.core.exceptions import AzureError
+from google.auth.exceptions import GoogleAuthError
+from google.auth.exceptions import TransportError as GoogleTransportError
 from google.genai.errors import APIError as GoogleAPIError
 from openai import APIConnectionError, APITimeoutError, OpenAIError
 from pydantic_ai import Embedder
@@ -37,6 +39,7 @@ def _call_errors() -> tuple[type[Exception], ...]:
         httpx2.HTTPError,
         OpenAIError,
         GoogleAPIError,
+        GoogleAuthError,
         AzureError,
         AgentRunError,
         UserError,
@@ -58,6 +61,8 @@ def _transient(error: Exception) -> bool:
     """
     if isinstance(error, ModelHTTPError):
         return error.status_code in TRANSIENT_STATUSES or error.status_code >= SERVER_ERROR
+    if isinstance(error, GoogleAuthError):  # the sign-in before the call (#1203)
+        return isinstance(error, GoogleTransportError) or error.retryable
     return isinstance(
         error, (ModelAPIError, httpx2.TransportError, APIConnectionError, APITimeoutError)
     )

@@ -2,11 +2,12 @@
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
+from markdown_it.rules_core import StateCore
 from markdown_it.token import Token
 
 from exactdocs.ingestion.constants import MAX_MARKUP_REASON
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
-from exactdocs.ingestion.constants._models import _MARKDOWN_INCLUDE
+from exactdocs.ingestion.constants._models import _INLINE_PART, _MARKDOWN_INCLUDE
 
 
 # markdown-it calls every block rule with ``silent`` positional.
@@ -47,10 +48,39 @@ def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> b
     return True
 
 
-commonmark = MarkdownIt("commonmark")
+def _inline_in_parts(state: StateCore) -> None:
+    """Parse each block's inline markup, a very long block in parts (``_INLINE_PART``).
+
+    Replaces markdown-it's ``inline`` rule and gives the same tokens up to one part; in a longer
+    block, markup that spans two parts stays text.
+
+    Args:
+        state: markdown-it's core state.
+    """
+    for token in state.tokens:
+        if token.type == "inline":
+            token.children = [
+                child
+                for part in _INLINE_PART.findall(token.content)
+                for child in state.md.inline.parse(part, state.md, state.env, [])
+            ]
 
 
-_include_markdown = MarkdownIt("commonmark")  # an admonition body is prose, so includes count
+def commonmark_parser() -> MarkdownIt:
+    """Make a CommonMark parser whose time stays in proportion to the text, however long a line is.
+
+    Returns:
+        A new parser, to configure further.
+    """
+    parser = MarkdownIt("commonmark")
+    parser.core.ruler.at("inline", _inline_in_parts)
+    return parser
+
+
+commonmark = commonmark_parser()
+
+
+_include_markdown = commonmark_parser()  # an admonition body is prose, so includes count
 _include_markdown.block.ruler.before("paragraph", "admonition", admonition_block)
 
 

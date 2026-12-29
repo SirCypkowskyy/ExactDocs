@@ -176,6 +176,9 @@ import never sees how a README is read:
       `EXACTDOCS_MAX_ARTICLE_BYTES` (2 MiB), and only valid UTF-8.
     - A skipped file (also an unreadable one or one with a file name that is not UTF-8) is recorded
       as a job problem (the first 1000) and counted as processed.
+    - DocFX includes in Markdown are expanded before the article is parsed (`DocfxIncludes`, #1201).
+      An article that includes a file is keyed by its text and those files, not by its blob, so it
+      is stored again when only one of them changed.
     - An unexpanded Markdown `{!path!}` include stays verbatim and is recorded as a `markup`
       problem naming its target, including when the stored article is reused. No docs build runs.
       Only Markdown articles are checked: in reStructuredText or AsciiDoc, `{!path!}` is text (#862).

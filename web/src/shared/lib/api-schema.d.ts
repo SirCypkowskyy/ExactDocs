@@ -3683,9 +3683,10 @@ export interface components {
         readonly CoverageOut: {
             /**
              * Candidates
-             * @description Lower bound: matching chunks the search looked at (`bm25`: at most `limit` + 1, or the
-             *     reranker's top N + 1 when that is more; `hybrid`: the chunks of its BM25 and vector halves,
-             *     each counted once).
+             * @description Lower bound: matching chunks the search looked at, also those it left out (bare headings,
+             *     repeated texts). It may rank deeper than `limit` to replace them or for a reranker, so this
+             *     can exceed `limit` + 1 (`hybrid`: the chunks of its BM25 and vector halves, each counted
+             *     once).
              */
             readonly candidates: number;
             /**
@@ -6906,6 +6907,18 @@ export interface components {
              * @description The results, best first, or grouped by article (`group`); empty when nothing matched.
              */
             readonly results: readonly components["schemas"]["SearchResultOut"][];
+            /**
+             * Missing Words
+             * @description Words of the query that none of the results holds, common English words aside: the results
+             *     may not answer that part of it. Absent when they hold every word or a reranker read them.
+             */
+            readonly missing_words?: readonly string[];
+            /**
+             * Related Libraries
+             * @description IDs of other libraries imported from the same repository, which may hold what this one
+             *     does not: named when nothing matched, the match is weak or the results miss words.
+             */
+            readonly related_libraries?: readonly string[];
             /**
              * Notes
              * @description How the request was read where it differs from what was sent: a ref read as the one

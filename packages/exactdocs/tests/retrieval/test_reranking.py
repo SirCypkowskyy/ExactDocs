@@ -9,7 +9,7 @@ import asyncio
 import math
 from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx2
@@ -206,10 +206,14 @@ class FallingBack:
     requests: list[PipelineRequest] = field(default_factory=list)
     ghost: bool = False
     """Put first a hit whose chunk is gone (its manifest was collected meanwhile)."""
+    works: int = 0
+    """How many requests it answers as ``hybrid`` before it falls back."""
 
     async def run(self, request: PipelineRequest) -> PipelineAnswer:
         self.requests.append(request)
         found = await self.bm25.run(request)
+        if len(self.requests) <= self.works:
+            return replace(found, mode=RetrievalMode.HYBRID)
         gone = (SearchHit(chunk_id=ChunkId("gone"), score=99.0, snippet="", highlights=()),)
         return PipelineAnswer(
             mode=RetrievalMode.BM25,
@@ -237,6 +241,7 @@ class _Span:
 @dataclass(slots=True)
 class RecordingTracer:
     opened: list[Opened] = field(default_factory=list)
+    fallbacks: list[tuple[str, str]] = field(default_factory=list)
 
     def span(
         self, name: str, *, mode: str, query: str | None = None, **attributes: str | None
@@ -246,7 +251,7 @@ class RecordingTracer:
         return nullcontext(_Span())
 
     def fallback(self, *, mode: str, reason: str) -> None:
-        del mode, reason
+        self.fallbacks.append((mode, reason))
 
     def cache_hit(self, *, cache: str, mode: str) -> None:
         del cache, mode
@@ -396,6 +401,15 @@ async def test_the_pipeline_is_asked_for_the_top_n_when_the_limit_is_smaller() -
     assert (asked.limit, asked.rerank) == (6, True)
 
 
+async def test_a_repeated_text_takes_no_place_when_the_limit_is_the_top_n() -> None:
+    same = "Retry, then retry again."  # found before the other: the word twice
+    world = await _world(limits=RerankLimits(top_n=2), sections=[same, same, "Another retry."])
+
+    result = await _search(world, limit=2)
+
+    assert len(result.results) == 2
+
+
 async def test_the_default_top_n_is_32() -> None:
     world = await _world()
 
@@ -512,6 +526,56 @@ async def test_a_reranked_search_says_whether_its_best_match_is_weak(
     assert result.retrieval.weak_match is weak
     assert len(result.results) == 3, "the results are still returned"
     assert result.results[0].score == best
+
+
+@pytest.mark.parametrize(("text", "weak"), [(0.1, True), (0.95, False)])
+async def test_a_heading_left_out_does_not_decide_whether_the_match_is_weak(
+    text: float, weak: bool
+) -> None:
+    world = await _world(
+        roles=InstanceRoles(reranker=ModelRef(profile="rr", model=GTE)),
+        reranker=ScriptedReranker(scores=[0.99, text]),
+        sections=["# Retry, retry again", "How to retry."],
+    )
+
+    result = await _search(world)
+
+    assert [r.score for r in result.results] == [text]
+    assert result.retrieval.weak_match is weak
+
+
+async def test_a_best_match_the_reranker_did_not_score_is_not_rated() -> None:
+    world = await _world(
+        roles=InstanceRoles(reranker=ModelRef(profile="rr", model=GTE)),
+        limits=RerankLimits(top_n=1),
+        reranker=ScriptedReranker(scores=[0.99]),
+        sections=["# Retry, retry again", "How to retry."],
+    )
+
+    result = await _search(world)
+
+    assert len(result.results) == 1
+    assert result.retrieval.weak_match is None
+
+
+async def test_results_the_reranker_did_not_read_name_the_words_they_miss() -> None:
+    world = await _world(
+        limits=RerankLimits(top_n=1), sections=["# Retry backoff", "How to retry."]
+    )
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query="retry backoff"))
+
+    assert [r.article_path for r in result.results] == ["docs/s1.md"]
+    assert result.coverage.reranked == 1  # the heading, left out since
+    assert result.missing_words == ["backoff"]
+
+
+async def test_results_a_reranker_read_name_no_missing_words() -> None:
+    world = await _world(limits=RerankLimits(top_n=1), sections=["How to retry.", "Retry it."])
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query="retry backoff"))
+
+    assert result.missing_words == []
 
 
 async def test_a_reranker_without_a_measured_threshold_says_nothing_of_the_match() -> None:
@@ -631,6 +695,47 @@ async def test_a_failed_reranker_keeps_the_order_and_says_so(reranker: ScriptedR
         False,
         FallbackReason.RERANKER_FAILED,
     )
+
+
+COPIES = [*["Retry retry retry."] * 20, *[f"Page {i} says retry among others." for i in range(3)]]
+"""More copies of the best text than a search ranks at first, then three texts of their own."""
+
+
+@pytest.mark.parametrize(("failure", "reason"), FAILED_RERANKERS)
+async def test_a_failed_reranker_does_not_leave_copies_places_empty(
+    failure: dict[str, Any], reason: FallbackReason
+) -> None:
+    reranker = ScriptedReranker(**failure)
+    world = await _world(
+        limits=RerankLimits(top_n=5, timeout=0.05), reranker=reranker, sections=COPIES
+    )
+
+    result = await _search(world)
+
+    assert len(result.results) == 3
+    assert (result.coverage.reranked, result.retrieval.fallback_reason) == (0, reason)
+    assert len(reranker.calls) == 1, "the deeper ranking is not reranked"
+
+
+@pytest.mark.parametrize("roles", [WITH_HYBRID, replace(WITH_HYBRID, reranker=None)])
+async def test_a_deeper_ranking_that_falls_back_says_why(roles: InstanceRoles) -> None:
+    world = await _world(
+        roles=roles,
+        limits=RerankLimits(top_n=5),
+        reranker=ScriptedReranker(fail=RerankerError("HTTP 503")),
+        sections=COPIES,
+    )
+    world.hybrid.works = 1  # the embedding model answers the first ranking only
+
+    result = await world.module.search_docs(
+        SearchDocsQuery(library=LIB, query=QUERY, limit=3, mode="hybrid")
+    )
+
+    assert len(result.results) == 3
+    assert (result.retrieval.mode, result.retrieval.wanted) == ("bm25", "hybrid")
+    assert result.retrieval.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
+    assert world.tracer.fallbacks == [("bm25", "embedding_in_progress")]
+    assert [r.rerank for r in world.hybrid.requests] == [roles.reranker is not None, False]
 
 
 async def test_a_profile_that_cannot_rerank_keeps_the_order_and_says_so() -> None:

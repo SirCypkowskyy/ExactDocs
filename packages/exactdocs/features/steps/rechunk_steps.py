@@ -51,7 +51,8 @@ def step_section(context: Context, query: str, ref: str, heading: str, path: str
     )
     assert response.status_code == HTTPStatus.OK, response.text
     found = [r["heading_path"] for r in response.json()["results"] if r["article_path"] == path]
-    assert [heading] in found, found
+    # The section, or one under it: a search leaves out a chunk that is only a heading (#1202).
+    assert heading in [section[0] for section in found if section], found
 
 
 @then('the job has no note on "{path}"')

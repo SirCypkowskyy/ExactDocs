@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 from unittest.mock import patch
 
 import pytest
+from google.auth.exceptions import GoogleAuthError, RefreshError, TransportError
 from pydantic_ai import Embedder
 from pydantic_ai.embeddings import EmbeddingResult, TestEmbeddingModel
 from pydantic_ai.exceptions import ModelHTTPError
@@ -125,6 +126,31 @@ async def test_a_failed_call_says_whether_asking_again_may_help(
         await model.embed_documents(["text"])
 
     assert raised.value.transient is transient
+
+
+@pytest.mark.parametrize(
+    ("error", "transient"),
+    [
+        (TransportError("no route to host"), True),
+        (RefreshError("try later", retryable=True), True),
+        (RefreshError("invalid_grant: sk-secret"), False),
+    ],
+)
+async def test_a_failed_google_sign_in_is_a_failed_call(
+    error: GoogleAuthError, *, transient: bool
+) -> None:
+    """#1203: a sign-in that cannot be reached is tried again, a refused one is not."""
+    model = _model(TestEmbeddingModel("e5"))
+
+    with (
+        patch.object(TestEmbeddingModel, "embed", side_effect=error),
+        pytest.raises(EmbeddingFailedError) as raised,
+    ):
+        await model.embed_documents(["text"])
+
+    assert raised.value.transient is transient
+    assert type(error).__name__ in str(raised.value)
+    assert "sk-secret" not in str(raised.value)
 
 
 @pytest.mark.parametrize("embeddings", [[], [["0.1", "not a number"]], [[0.1], [0.2]]])

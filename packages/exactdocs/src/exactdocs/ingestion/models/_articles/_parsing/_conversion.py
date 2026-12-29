@@ -34,6 +34,16 @@ class IncludeRefused:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ExpandedSource:
+    """A Markdown article's text with the text of other files put in (``IncludeExpander``)."""
+
+    text: str
+    """The text to parse, front matter included."""
+    problems: tuple[str, ...] = ()
+    """The includes that were not read, and why; their directives stay in the text."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ConvertedArticle:
     """An article in another markup written as Markdown (``MarkupConverter``)."""
 

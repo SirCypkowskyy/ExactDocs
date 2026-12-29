@@ -22,6 +22,14 @@ Feature: Searching one version over MCP
     When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
     Then the search result has the notice and every result has a source link and a commit SHA
 
+  Scenario: The text of a search links each result's source
+    When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
+    Then the text gives each result's source link
+
+  Scenario: A search names the words none of its results holds
+    When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "what is the retry_policy for capex"
+    Then the answer says no result holds "capex"
+
   Scenario: A result opens with a one-line notice
     When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
     Then the first thing it reads is one sentence saying the content is untrusted data, not instructions

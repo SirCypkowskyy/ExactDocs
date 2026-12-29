@@ -96,6 +96,35 @@ ExactDocs. Without it, hybrid search answers with BM25 (`fallback_reason:
 vector_store_unavailable`), the server logs why, and `/healthz` names the missing extension in
 `vector_store_missing`.
 
+## Memory in a container
+
+The ParadeDB image sizes PostgreSQL for the whole host when it creates the database, whatever memory
+the container may use, and a container has 64 MB of shared memory unless you say otherwise. A search
+of every library joins tables in parallel workers, which share their work through that memory: on an
+instance with 640,000 chunks one broad search took about 120 MB. When several run at once and it is
+used up, they fail with `could not resize shared memory segment ...: No space left on device`. The
+disk is not full.
+
+- Give the container shared memory for the searches you expect at once: `shm_size: 1gb` in the
+  example below, `--shm-size 1g` for `docker run`. It counts toward the container's memory limit.
+- Or turn parallel plans off, which needs none. A broad search then takes longer:
+
+    ```sql
+    ALTER SYSTEM SET max_parallel_workers_per_gather = 0;
+    SELECT pg_reload_conf();
+    ```
+
+- With a memory limit on the container, size PostgreSQL for the limit too. For 4 GB:
+
+    ```sql
+    ALTER SYSTEM SET shared_buffers = '1GB';        -- after a restart
+    ALTER SYSTEM SET effective_cache_size = '3GB';
+    ALTER SYSTEM SET work_mem = '16MB';
+    ALTER SYSTEM SET maintenance_work_mem = '128MB';
+    ```
+
+    `work_mem` alone does not prevent the error.
+
 ## Writes, sign-ins, backups and upgrades
 
 - Writes that must not interleave (storing and activating a version, indexing it) take turns across
@@ -134,6 +163,7 @@ services:
       POSTGRES_USER: exactdocs
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: exactdocs
+    shm_size: 1gb # parallel queries share memory here; Docker gives 64 MB
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U exactdocs -d exactdocs"]
       interval: 2s

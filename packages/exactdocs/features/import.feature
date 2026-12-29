@@ -56,6 +56,25 @@ Feature: An import publishes a complete version or nothing
     And the job lists "docs/guide/include.md" as imported with a markup problem naming ".tmp_examples/models_recursive.md" and "unexpanded Markdown include"
     And "/fixture/docs-repo/include-warning" has the article "docs/guide/include.md"
 
+  Scenario: A DocFX include is replaced by the file it names
+    Given branch "docfx" adds "docs/guide/keys.md" with a DocFX include of "docs/includes/steps.md" that says "Rotate the key twice."
+    When "docs/" of the fixture repository at "docfx" is imported
+    Then the import succeeds
+    And the job lists no problem for "docs/guide/keys.md"
+    And the article "docs/guide/keys.md" of "docfx" holds "Rotate the key twice." once and no include directive
+
+  Scenario Outline: A DocFX include of a file outside the selected paths is reported
+    Given branch "<branch>" adds "docs/guide/keys.md" with a DocFX include of "<file>" that says "Rotate the key twice."
+    When "docs/" of the fixture repository at "<branch>" is imported
+    Then the import succeeds
+    And the job lists "docs/guide/keys.md" as imported with a markup problem naming "<file>" and "not among the imported files"
+    And "/fixture/docs-repo/<branch>" has the article "docs/guide/keys.md"
+
+    Examples:
+      | branch       | file            |
+      | docfx-lost   | shared/steps.md |
+      | docfx-readme | README.md       |
+
   Scenario Outline: A literal include directive in <markup> prose is text, not a Markdown include
     Given branch "<branch>" adds "<path>" whose prose holds the literal text "{!snippet.md!}"
     When "<path>" of the fixture repository at "<branch>" is imported

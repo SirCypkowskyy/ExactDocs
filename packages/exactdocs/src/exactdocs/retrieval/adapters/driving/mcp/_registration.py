@@ -19,7 +19,7 @@ from exactdocs.retrieval.constants._queries import (
 )
 from exactdocs.retrieval.dtos import (
     SearchAllQuery,
-    SearchAllResult,
+    SearchAllToolResult,
     Tag,
 )
 from exactdocs.retrieval.models import (
@@ -101,12 +101,13 @@ def register_tools(
         tags_match: Annotated[TagMatch, Field(description="'any' or 'all' of tags")] = TagMatch.ANY,
         limit: SearchLimit = 10,
         path_prefix: PathPrefix = "",
-    ) -> SearchAllResult:
+    ) -> SearchAllToolResult:
         """Search every library at once when you do not know which one documents something.
 
         Only each library's default version is searched; each result names its library and
-        version, and `libraries` counts the matches per library (`path_prefix` aside). The
-        results come grouped by library and article, the best first (`group` is its rank).
+        version, and `libraries` counts the matches of the libraries with the most (`path_prefix`
+        aside; `more_libraries` says how many more match). The results come grouped by library
+        and article, the best first (`group` is its rank).
         Narrow with `library` (an ID or a name), or use `search_docs` with a `ref` for another
         version. Chunk IDs work with `read_chunk`. Words in double quotes ("too large") match
         only that exact phrase.
@@ -123,7 +124,7 @@ def register_tools(
             The results across libraries, grouped by library and article, with the matches per
             library.
         """
-        return await search_all_libraries(
+        found = await search_all_libraries(
             SearchAllQuery(
                 query=query,
                 library=library,
@@ -133,6 +134,7 @@ def register_tools(
                 path_prefix=path_prefix,
             )
         )
+        return SearchAllToolResult.leading(found)
 
     register_reading_tools(mcp, read_chunk=read_chunk, article_outline=article_outline)
     register_context7_tools(

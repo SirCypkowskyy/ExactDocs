@@ -12,6 +12,7 @@ from exactdocs.ingestion.models._articles._parsing._article import (
 from exactdocs.ingestion.models._articles._parsing._conversion import (
     Conversion,
     ConvertedArticle,
+    ExpandedSource,
     IncludeRefused,
     NotThisMarkup,
     converted_article,
@@ -24,6 +25,7 @@ from exactdocs.ingestion.models._articles._parsing._front_matter import (
 )
 from exactdocs.ingestion.models._articles._parsing._markdown import (
     admonition_block,
+    commonmark_parser,
     markdown_include_problems,
     token_text,
 )
@@ -31,10 +33,12 @@ from exactdocs.ingestion.models._articles._parsing._markdown import (
 __all__ = [
     "Conversion",
     "ConvertedArticle",
+    "ExpandedSource",
     "IncludeRefused",
     "NotThisMarkup",
     "ParsedArticle",
     "admonition_block",
+    "commonmark_parser",
     "converted_article",
     "converted_key",
     "front_matter_tags",

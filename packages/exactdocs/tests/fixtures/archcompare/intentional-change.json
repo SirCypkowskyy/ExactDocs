@@ -1,10 +1,10 @@
 {
-  "reason": "InterfacePreferences has an optional code_colours, on by default, and the descriptions say which settings a save may leave out. (#1192)",
+  "reason": "The description of a search's coverage.candidates no longer says it is at most limit + 1: search_docs ranks deeper than its limit to replace bare headings and repeated texts (#1207). Only the text changes; no query answers differently.",
   "fields": [
-    "openapi.components.schemas.InterfacePreferences.description",
-    "openapi.components.schemas.InterfacePreferences.properties.code_colours",
-    "openapi.components.schemas.InterfacePreferences.properties.leaderboard_opt_in.description",
+    "mcp.definitions.search_all_docs.output_schema.properties.coverage.properties.candidates.description",
+    "mcp.definitions.search_docs.output_schema.properties.coverage.properties.candidates.description",
+    "openapi.components.schemas.CoverageOut.properties.candidates.description",
     "openapi_bytes"
   ],
-  "sha256": "235ac9e1e626b8bdb38ee3d64a33d80a2800cb022d256096eae1815713200bc5"
+  "sha256": "678ed272f1be51ab08ca4d0100a4a619bfb362adf1ff570ec736dcfa3815eb2f"
 }

@@ -18,7 +18,7 @@ version with the commit) or a fresh ``UV_CACHE_DIR``: uv reuses a cached wheel o
 name, so another build of ``0.0.0.dev0`` would run instead of this one. Everything it starts is
 gone when it exits. Only the fields both releases return are compared: a release may add fields,
 not change them (except each answer's own fixed wording, ``NOT_STORED``: the notice, which
-must still be there and not empty).
+must still be there and not empty; and a search's ``coverage.candidates``, which may grow).
 """
 
 import argparse
@@ -208,13 +208,18 @@ NOT_STORED = frozenset({"notice"})
 stored: a release may reword the untrusted-content notice (#98 added its model-output clause)."""
 
 
+GROWS = frozenset(f".search {ref} {query}.coverage.candidates" for ref in REFS for query in QUERIES)
+"""Counts a release may raise and never lower: ``candidates`` is a lower bound of the matches, and
+a release may rank deeper than the one before (#1202)."""
+
+
 def differences(
     old: object, new: object, where: str = "", skip: frozenset[str] = frozenset()
 ) -> list[str]:
     """List where ``new`` changed a value ``old`` had.
 
     Keys only one side has are not compared, nor the keys of ``skip``, which apply to this level
-    only, never to nested objects.
+    only, never to nested objects. A count in ``GROWS`` may be higher in ``new``.
 
     Returns:
         One line per changed value, naming its key path, old and new value.
@@ -233,7 +238,8 @@ def differences(
             for i, (a, b) in enumerate(zip(old, new, strict=True))
             for d in differences(a, b, f"{where}[{i}]")
         ]
-    return [] if old == new else [f"{where}: {old!r} -> {new!r}"]
+    grew = where in GROWS and type(old) is type(new) is int and new > old
+    return [] if old == new or grew else [f"{where}: {old!r} -> {new!r}"]
 
 
 def answers_differ(before: dict[str, object], after: dict[str, object]) -> list[str]:

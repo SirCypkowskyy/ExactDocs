@@ -4,7 +4,8 @@ import pytest
 from fastmcp import Client, FastMCP
 
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
-from exactdocs.bootstrap.mcp import DomainErrorsAsToolErrors, build_mcp, build_stdio_mcp
+from exactdocs.bootstrap.mcp import build_mcp, build_stdio_mcp
+from exactdocs.bootstrap.serving.tool_errors import DomainErrorsAsToolErrors
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.errors import PreviewBusyError
 
