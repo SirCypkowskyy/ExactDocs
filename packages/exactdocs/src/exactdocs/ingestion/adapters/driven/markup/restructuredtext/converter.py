@@ -12,7 +12,10 @@ from exactdocs.ingestion.adapters.driven.markup.restructuredtext._document impor
     problems,
     source_root,
 )
-from exactdocs.ingestion.adapters.driven.markup.restructuredtext._registry import register
+from exactdocs.ingestion.adapters.driven.markup.restructuredtext._registry import (
+    file_roles,
+    register,
+)
 from exactdocs.ingestion.constants._restructuredtext import (
     _CONVERTER_VERSION,
     RESTRUCTUREDTEXT_SUFFIXES,
@@ -57,8 +60,9 @@ class RestructuredTextConverter:
         context = Context(path=path, files=files)
         context.root, context.highlight = source_root(context)
         try:
-            document = parse(source, context)
-            body = BlockWriter(context, document).write()
+            with file_roles():  # an unknown directive's content is parsed as it is written
+                document = parse(source, context)
+                body = BlockWriter(context, document).write()
         except Exception:
             logger.warning("could not convert %s from reStructuredText", path, exc_info=True)
             body = fence(source, "rst") + "\n"

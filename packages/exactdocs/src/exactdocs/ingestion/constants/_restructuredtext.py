@@ -42,7 +42,7 @@ MAX_MARKUP_REASON: Final[int] = 500
 _CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
 article's key, so every such article is converted and chunked again at its next import. Still 3
-after #1185 and #1186: ordinary articles read the same, so the stored ones stay valid."""
+after #1185, #1186 and #1223: ordinary articles read the same, so the stored ones stay valid."""
 _CONF: Final[str] = "conf.py"
 """The Sphinx configuration file: its folder is the source root (``/x`` paths start there)."""
 _HIGHLIGHT_CONF: Final[re.Pattern[str]] = re.compile(

@@ -1,7 +1,8 @@
 """Registers the Sphinx directives and roles with docutils."""
 
 import threading
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 
 import docutils
 from docutils.parsers.rst import Directive, directives, roles
@@ -40,6 +41,7 @@ from exactdocs.ingestion.constants._restructuredtext import (
 
 _registry_lock = threading.Lock()
 _registered: list[str] = []
+_conversion_lock = threading.Lock()
 
 
 def register() -> None:
@@ -72,3 +74,23 @@ def register() -> None:
         directives.register_directive("include", Include)
         directives.register_directive("literalinclude", LiteralInclude)
         _registered.append(docutils.__version__)
+
+
+@contextmanager
+def file_roles() -> Generator[None]:
+    """Forget the roles a file defines (``.. role::``) once its conversion ends, however it ends.
+
+    docutils keeps them in one table for the whole process, so one file is converted at a time.
+    That costs no throughput: conversions share one processor under Python's global lock anyway.
+
+    Yields:
+        Nothing.
+    """
+    with _conversion_lock:
+        table = roles._roles  # ruff: ignore[private-member-access] - docutils cannot remove a role
+        known = dict(table)
+        try:
+            yield
+        finally:
+            table.clear()
+            table.update(known)
