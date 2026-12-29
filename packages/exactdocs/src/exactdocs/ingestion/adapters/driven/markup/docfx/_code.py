@@ -4,12 +4,11 @@ from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from markdown_it import MarkdownIt
-
 from exactdocs.ingestion.constants._chunker import BACKTICKS, CELL_END, LINE_END
+from exactdocs.ingestion.models import commonmark_parser
 
 # Blocks only: `_inline` finds the inline code.
-_markdown = MarkdownIt("commonmark").enable("table").disable("inline")
+_markdown = commonmark_parser(tables=True, inline=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

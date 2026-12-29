@@ -237,6 +237,7 @@ exactdocs.ingestion.errors._jobs.JobFinishedError
 exactdocs.ingestion.errors._jobs.JobNotFoundError
 exactdocs.ingestion.errors._jobs.SyncFailedError
 exactdocs.ingestion.errors._jobs.UnknownJobKindError
+exactdocs.ingestion.errors._limits.FileTooSlowError
 exactdocs.ingestion.errors._limits.FilesOverBudgetError
 exactdocs.ingestion.errors._limits.ImportTooLargeError
 exactdocs.ingestion.errors._limits.PreviewBusyError

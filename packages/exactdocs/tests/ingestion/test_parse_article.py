@@ -11,6 +11,7 @@ from exactdocs.ingestion.constants import MAX_MARKUP_REASON, PARSER_VERSION
 from exactdocs.ingestion.models import (
     ParsedArticle,
     StoredArticle,
+    commonmark_parser,
     git_blob_sha,
     markdown_include_problems,
     parse_article,
@@ -153,6 +154,24 @@ def test_unsafe_front_matter_is_a_problem_and_never_reaches_the_metadata(
     assert article.tags == ()
     assert article.body == source  # nothing is lost
     assert article.title == "Heading"
+
+
+@pytest.mark.parametrize("number", ["1" * 2000, "0x" + "f" * 2000, "1" + ":1" * 1000])
+def test_a_front_matter_number_too_long_to_store_is_malformed(number: str) -> None:
+    article = parse_article("a.md", f"---\nbuild: {number}\n---\n# Title\n")
+
+    assert (article.title, article.front_matter) == ("Title", {})
+    assert [p.startswith("malformed front matter: values must be") for p in article.problems] == [
+        True
+    ]
+
+
+@pytest.mark.parametrize("options", [{}, {"tables": True, "admonitions": True}, {"inline": False}])
+def test_a_parser_is_ready_for_several_threads(options: dict[str, bool]) -> None:
+    """markdown-it builds its lists of rules at the first use; a second thread must find them."""
+    parser = commonmark_parser(**options)
+    for ruler in (parser.core.ruler, parser.block.ruler, parser.inline.ruler, parser.inline.ruler2):
+        assert ruler.__cache__
 
 
 def test_aliases_are_reported_with_their_line() -> None:

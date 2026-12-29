@@ -5,7 +5,7 @@ from pathlib import Path
 
 from exactdocs.ingestion.constants import CONTEXT7_FILE, CONTEXT7_MAX_BYTES
 from exactdocs.ingestion.errors import InvalidContext7Error
-from exactdocs.ingestion.models import ReadmeSummary, parse_context7
+from exactdocs.ingestion.models import ReadmeSummary, parse_context7, time_limit
 from exactdocs.ingestion.ports.driven import ReadmeParser
 from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
 from exactdocs.ingestion.use_cases._imports._reading._files import read_plain
@@ -35,7 +35,10 @@ def summarize_readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSu
     for name in ("README.md", "README.mdx"):
         try:
             data = read_plain(folder / name, limit)
-            return ReadmeSummary() if isinstance(data, Skip) else parser.summarize(data.decode())
+            if isinstance(data, Skip):
+                return ReadmeSummary()
+            with time_limit():
+                return parser.summarize(data.decode())
         except FileNotFoundError:
             continue
         except Exception:

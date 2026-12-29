@@ -60,7 +60,8 @@ import goes on from the first unfinished one.
 - Skipped files (binary, too large, undecodable...) do not fail the import. They are recorded as job
   problems with a code, and the version is published without them.
 - So is a file the parser or the chunker fails on (`unparsable`, naming the file and the error's
-  type, #430).
+  type, #430), or one that takes more than 120 seconds of processor time to convert, parse or
+  chunk. That work stops, and it runs in a thread, so the server answers requests meanwhile.
 - A failure that is not about one file (the store, the repository, running out of memory) still
   fails the import.
 - A re-chunk that meets such a file re-imports the version instead, which lists it.

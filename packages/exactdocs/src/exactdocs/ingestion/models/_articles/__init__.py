@@ -19,7 +19,7 @@ from exactdocs.ingestion.models._articles._parsing import (
     IncludeRefused,
     NotThisMarkup,
     ParsedArticle,
-    admonition_block,
+    check_time,
     commonmark_parser,
     converted_article,
     converted_key,
@@ -29,6 +29,7 @@ from exactdocs.ingestion.models._articles._parsing import (
     needs_conversion,
     parse_article,
     strip_invisible,
+    time_limit,
     token_text,
 )
 from exactdocs.ingestion.models._articles._readme import ReadmeSummary
@@ -84,8 +85,8 @@ __all__ = [
     "StoredTags",
     "TagRule",
     "TaggedPath",
-    "admonition_block",
     "article_tags",
+    "check_time",
     "commonmark_parser",
     "compose_renames",
     "converted_article",
@@ -100,5 +101,6 @@ __all__ = [
     "parse_article",
     "sniff_image",
     "strip_invisible",
+    "time_limit",
     "token_text",
 ]

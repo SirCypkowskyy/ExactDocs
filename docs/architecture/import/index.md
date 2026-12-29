@@ -162,6 +162,9 @@ import never sees how a README is read:
   with `import_too_large` instead of the process being killed.
 - The CPU-heavy part of storing and indexing (DTO validation, sorting, chunk-ID hashing) runs in a
   thread so the event loop keeps serving requests.
+- So does all parsing, converting and chunking. One file gets 120 seconds of its thread's processor
+  time for each of those steps (`time_limit`). The parsers look at the clock as they read
+  (`check_time`), so the work itself stops, and the file is listed as `unparsable`.
 - Progress is stored every 100 files or 250 ms, and at the end.
 
 ## Other rules

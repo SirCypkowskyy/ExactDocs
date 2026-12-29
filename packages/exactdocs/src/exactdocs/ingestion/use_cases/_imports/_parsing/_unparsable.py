@@ -8,4 +8,4 @@ class Unparsable:
     """Why one file could not be parsed or chunked."""
 
     reason: str
-    """The job problem's reason: the error's type only, never the file's text."""
+    """The job problem's reason: the error's type or the time limit, never the file's text."""

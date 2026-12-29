@@ -15,8 +15,7 @@ from exactdocs.ingestion.constants._chunker import _LINE, DEFAULT_CHUNKER
 from exactdocs.ingestion.errors import InvalidChunkingConfigError
 from exactdocs.ingestion.models import ArticleChunk, ChunkHeading, ChunkingConfig, ParsedArticle
 
-_markdown = models.commonmark_parser().enable("table")
-_markdown.block.ruler.before("paragraph", "admonition", models.admonition_block)
+_markdown = models.commonmark_parser(tables=True, admonitions=True)
 
 
 class MarkdownChunker:
@@ -92,6 +91,7 @@ class MarkdownChunker:
         chunks = []
         blank = ""  # blank text before the first heading rides along with that heading's chunk
         for piece in self._pieces(sections, offsets):
+            models.check_time()
             content = blank + "".join(lines[piece.first.start : piece.sections[-1].end])
             blank = ""
             if not content.strip():

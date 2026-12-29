@@ -384,6 +384,11 @@ def test_a_near_attribute_list_fails_fast(chunker: Chunker, tail: str) -> None:
     assert chunk.heading_path == (f"T {tail}",)
 
 
+def test_blanks_before_an_attribute_list_are_not_heading_text(chunker: Chunker) -> None:
+    (chunk,) = chunker.chunk(parse_article("a.md", "## Two  words  \t {#here}\n"))
+    assert (chunk.heading_path, chunk.anchor) == (("Two  words",), "here")
+
+
 def test_braces_inside_a_code_span_stay_in_the_heading(chunker: Chunker) -> None:
     (chunk,) = chunker.chunk(parse_article("a.md", "## The `{#x}` and `{}` forms\n"))
     assert chunk.heading_path == ("The {#x} and {} forms",)
@@ -961,6 +966,13 @@ def test_a_tag_in_an_html_comment_does_not_count() -> None:
     chunks = _chunks(ChunkingConfig(max_section_chars=100), body)
 
     assert len(chunks) > 1
+
+
+def test_a_tag_after_the_last_closed_html_comment_counts() -> None:
+    body = "## A\n\n<div><!-- <Tabs> --></div> <!-- <Tabs>\n\n" + _paragraphs(5)
+    chunks = _chunks(ChunkingConfig(max_section_chars=100), body)
+
+    assert len(chunks) == 1  # as an element never closed
 
 
 def test_inline_html_in_running_text_does_not_stop_the_split() -> None:

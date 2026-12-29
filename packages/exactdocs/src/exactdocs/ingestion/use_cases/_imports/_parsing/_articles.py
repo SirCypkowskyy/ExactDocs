@@ -1,16 +1,20 @@
 """Parsing and chunking a batch's files, one file's failure listed as that file's problem."""
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import partial
 
+from exactdocs.ingestion.errors import FileTooSlowError
 from exactdocs.ingestion.models import (
     ArticleChunk,
+    CopiedArticle,
     ExpandedSource,
     ParsedArticle,
     ProblemCode,
+    StoredArticle,
     markdown_include_problems,
     parse_article,
+    time_limit,
 )
 from exactdocs.ingestion.ports.driven import Chunker
 from exactdocs.ingestion.use_cases._imports._parsing._unparsable import Unparsable
@@ -25,6 +29,8 @@ def parse_batch(
     found: Mapping[tuple[str, str], ParsedArticle],
 ) -> tuple[list[tuple[str, str, ParsedArticle]], list[tuple[str, ProblemCode, str]]]:
     """Parse the files read, unless an earlier import stored them; list every file's problems.
+
+    CPU-bound: call it in a thread.
 
     A file skipped while reading, or that cannot be parsed, is left out with a problem; an
     article imported with notes on its front matter is listed with them, and unexpanded Markdown
@@ -54,23 +60,58 @@ def parse_batch(
             problems.extend((shown, ProblemCode.MARKUP, note) for note in text.problems)
             text = text.text
         code = ProblemCode.FRONT_MATTER
-        converted = isinstance(text, ParsedArticle)
-        if converted:
+        includes: tuple[str, ...] = ()
+        if isinstance(text, ParsedArticle):
             parsed, code = text, ProblemCode.MARKUP
         else:
-            parsed = found.get((path, blob_sha)) or _one_file(
-                shown, partial(parse_article, path, text)
-            )
-        if isinstance(parsed, Unparsable):  # the version imports without it
-            problems.append((shown, ProblemCode.UNPARSABLE, parsed.reason))
-            continue
+            known = found.get((path, blob_sha))
+            fresh = one_file(shown, partial(_parsed, path, text, known))
+            if isinstance(fresh, Unparsable):  # the version imports without it
+                problems.append((shown, ProblemCode.UNPARSABLE, fresh.reason))
+                continue
+            parsed, includes = fresh
         loaded.append((path, blob_sha, parsed))
         # The article is imported; the note is listed.
         problems.extend((shown, code, note) for note in parsed.problems)
-        if not converted:
-            includes = markdown_include_problems(parsed.body)
-            problems.extend((shown, ProblemCode.MARKUP, note) for note in includes)
+        problems.extend((shown, ProblemCode.MARKUP, note) for note in includes)
     return loaded, problems
+
+
+def _parsed(
+    path: str, text: str, known: ParsedArticle | None
+) -> tuple[ParsedArticle, tuple[str, ...]]:
+    """Parse one Markdown file, unless an earlier import stored it, and look for its includes.
+
+    Args:
+        path: The file's repository path.
+        text: Its text.
+        known: What an earlier import stored.
+
+    Returns:
+        The article, and a problem for each Markdown include it leaves unexpanded.
+    """
+    article = known or parse_article(path, text)
+    return article, markdown_include_problems(article.body)
+
+
+def rebuilt(
+    articles: Iterable[StoredArticle | CopiedArticle],
+) -> dict[tuple[str, str], ParsedArticle]:
+    """Rebuild what the parser gave stored articles (CPU-bound: call it in a thread).
+
+    Args:
+        articles: The stored articles.
+
+    Returns:
+        The parsed articles, by ``(path, blob SHA)``. One that only a parse of its file can
+        rebuild, or whose rebuild fails, is left out: parsing the file then says why.
+    """
+    found: dict[tuple[str, str], ParsedArticle] = {}
+    for article in articles:
+        parsed = one_file(shown_path(article.path), article.parsed)
+        if parsed is not None and not isinstance(parsed, Unparsable):
+            found[article.path, article.blob_sha] = parsed
+    return found
 
 
 def shown_path(path: str) -> str:
@@ -103,7 +144,7 @@ def cut_articles(
     chunks: dict[str, tuple[ArticleChunk, ...]] = {}
     failed: dict[str, str] = {}
     for sha, article in articles.items():
-        cut = _one_file(article.path, partial(_chunks_of, chunker, article))
+        cut = one_file(article.path, partial(_chunks_of, chunker, article))
         if isinstance(cut, Unparsable):
             failed[sha] = cut.reason
         else:
@@ -124,14 +165,16 @@ def _chunks_of(chunker: Chunker, article: ParsedArticle) -> tuple[ArticleChunk, 
     return tuple(chunker.chunk(article))
 
 
-def _one_file[T](path: str, work: Callable[[], T]) -> T | Unparsable:
-    """Parse or chunk one file; an error there is that file's problem, not the version's (#430).
+def one_file[T](path: str, work: Callable[[], T]) -> T | Unparsable:
+    """Parse, convert or chunk one file; an error is that file's problem, not the version's (#430).
+
+    So is taking longer than ``MAX_FILE_SECONDS``: the work stops there.
 
     Running out of memory is not about one file: it is raised, and fails the import.
 
     Args:
         path: The file's repository path, for the log.
-        work: The parse or the cut.
+        work: The parse, the conversion or the cut.
 
     Returns:
         What ``work`` returned, or why it failed.
@@ -140,9 +183,13 @@ def _one_file[T](path: str, work: Callable[[], T]) -> T | Unparsable:
         MemoryError: ``work`` ran out of memory.
     """
     try:
-        return work()
+        with time_limit():
+            return work()
     except MemoryError:
         raise
+    except FileTooSlowError as error:
+        log.warning("%s %s", path, error)
+        return Unparsable(reason=str(error))
     except Exception as error:  # one file's problem: listed on the job, the rest is imported
         log.warning("parsing or chunking %s failed", path, exc_info=True)
         return Unparsable(reason=f"could not be parsed or chunked: {type(error).__name__}")
