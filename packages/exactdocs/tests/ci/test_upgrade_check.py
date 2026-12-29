@@ -38,3 +38,33 @@ def test_searches_are_compared_only_while_the_index_format_stays(
 
     assert upgrade_check.comparable(answers, searches=True) == answers
     assert upgrade_check.comparable(answers, searches=False) == {"libraries": [1]}
+
+
+@pytest.mark.parametrize(
+    ("field", "old", "new", "same"),
+    [
+        ("candidates", 6, 9, True),
+        ("candidates", 6, 6, True),
+        ("candidates", 6, 5, False),
+        ("candidates", 6, None, False),
+        ("reranked", 0, 1, False),
+        ("complete", False, True, False),
+    ],
+)
+def test_only_the_candidates_of_a_search_may_differ_and_only_grow(
+    upgrade_check: SimpleNamespace, field: str, old: object, new: object, *, same: bool
+) -> None:
+    changed = upgrade_check.answers_differ(
+        {"search v1.4.0 token": {"coverage": {field: old}}},
+        {"search v1.4.0 token": {"coverage": {field: new}}},
+    )
+
+    lines = [] if same else [f".search v1.4.0 token.coverage.{field}: {old!r} -> {new!r}"]
+    assert changed == lines
+
+
+def test_the_candidates_may_not_change_during_a_reindex(upgrade_check: SimpleNamespace) -> None:
+    # check_reindex compares two answers of the same build, outside ``served``.
+    before, after = ({"coverage": {"candidates": n}} for n in (6, 9))
+
+    assert upgrade_check.differences(before, after) == [".coverage.candidates: 6 -> 9"]

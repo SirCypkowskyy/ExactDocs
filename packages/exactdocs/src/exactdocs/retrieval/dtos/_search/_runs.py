@@ -21,9 +21,10 @@ class CoverageOut(Dto):
     """How much of the index the answer stands on."""
 
     candidates: int
-    """Lower bound: matching chunks the search looked at (`bm25`: at most `limit` + 1, or the
-    reranker's top N + 1 when that is more; `hybrid`: the chunks of its BM25 and vector halves,
-    each counted once)."""
+    """Lower bound: matching chunks the search looked at, also those it left out (bare headings,
+    repeated texts). It may rank deeper than `limit` to replace them or for a reranker, so this
+    can exceed `limit` + 1 (`hybrid`: the chunks of its BM25 and vector halves, each counted
+    once)."""
     reranked: int
     """Of those, how many a reranker reordered (0 when it failed or timed out)."""
     complete: bool
