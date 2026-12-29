@@ -8,8 +8,8 @@ import yaml
 
 from exactdocs.ingestion.constants._models import (
     _FRONT_MATTER,
+    _MAX_BASE_60,
     _MAX_RAW_TAGS,
-    _MAX_YAML_INTEGER,
     _NO_ALIASES,
 )
 from exactdocs.ingestion.models._articles._parsing._time_limit import check_time
@@ -53,7 +53,7 @@ class _FrontMatterLoader(yaml.SafeLoader):
         return super().compose_node(parent, index)
 
     def construct_yaml_int(self, node: yaml.ScalarNode) -> int:
-        """Read an integer, refusing one too long to be stored (``_MAX_YAML_INTEGER``).
+        """Read an integer, refusing one in base 60 longer than ``_MAX_BASE_60``.
 
         Args:
             node: The scalar.
@@ -64,7 +64,7 @@ class _FrontMatterLoader(yaml.SafeLoader):
         Raises:
             NotJsonSafeError: It is too long.
         """
-        if len(node.value) > _MAX_YAML_INTEGER:
+        if ":" in node.value and len(node.value) > _MAX_BASE_60:
             raise NotJsonSafeError
         return super().construct_yaml_int(node)
 
