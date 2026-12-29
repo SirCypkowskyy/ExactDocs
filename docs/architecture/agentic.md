@@ -256,6 +256,10 @@ read-only workspace backend holding only those files:
 
 `Traversals` emits the harness's filesystem events after each read tool.
 
+Repo Context sends a file with the authority its workspace gives it, and one with none set speaks
+for the application. `guidance_workspace` therefore gives every file `none` (untrusted data), and
+`operator` only to the root's files of a `trusted` library.
+
 ### Safety
 
 - The tools, the browser and `AgentBounds` are set before the run, so a file can change none of

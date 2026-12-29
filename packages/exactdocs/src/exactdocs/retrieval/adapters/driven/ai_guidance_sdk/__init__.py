@@ -8,7 +8,8 @@ no checkout, no host path, no command. Harness ``RepoContext`` reads them from i
 
 - **nested traversal** (always): when the agent opens a folder (lists it, or reads an article or
   a chunk in it), that folder's file, and each one above it not yet seen, is enqueued as a
-  **user-channel** note, inside a ``<context_file>`` block, never as system instructions;
+  **user-channel** note, inside a ``<pyai:data kind="repo_context.context_file">`` block, never
+  as system instructions: the workspace marks it as nobody's authority (``guidance_workspace``);
 - **walk-up autoload** (only for a trusted library): the root's file becomes part of the system
   instructions too.
 
