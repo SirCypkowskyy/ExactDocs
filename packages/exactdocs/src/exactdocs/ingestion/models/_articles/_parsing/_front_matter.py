@@ -1,6 +1,7 @@
 """How an article's front matter is loaded, checked and read: its tags, title and description."""
 
 import math
+import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -11,7 +12,6 @@ from exactdocs.ingestion.constants._models import (
     _MAX_BASE_60,
     _MAX_RAW_TAGS,
     _NO_ALIASES,
-    _TOO_LONG_INTEGER,
 )
 from exactdocs.ingestion.models._articles._parsing._time_limit import check_time
 from exactdocs_kernel import MAX_TAGS, normalize_tag
@@ -186,8 +186,8 @@ def _is_json_safe(value: object) -> bool:
     match value:
         case None | bool() | str():
             return True
-        case int():
-            return abs(value) < _TOO_LONG_INTEGER
+        case int():  # Python does not write a longer one as text
+            return abs(value) < 10**sys.int_info.default_max_str_digits
         case float():
             return math.isfinite(value)
         case list():
