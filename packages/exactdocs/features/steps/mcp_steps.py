@@ -320,9 +320,10 @@ def step_whole_best_first(context: Context) -> None:
     assert _chunk_text(context, best_first[0]) in text, text  # the best chunk, whole
     places = [text.index(f"[chunk {chunk_id}") for chunk_id in best_first]
     assert places == sorted(places), text  # best first, whatever the article
-    for noise in ("null", "highlights", "snippet", "source_url", "https://"):
+    for noise in ("null", "highlights", "snippet", "source_url"):
         assert noise not in text, noise
-    assert text.count(context.mcp_data["commit_sha"]) == 1, text
+    # Once in the head, and once in each result's source link (#1198).
+    assert text.count(context.mcp_data["commit_sha"]) == 1 + len(best_first), text
 
 
 @then("every result that did not fit is listed with its chunk ID")
@@ -331,3 +332,17 @@ def step_rest_listed(context: Context) -> None:
     for result in context.mcp_data["results"]:
         whole = _chunk_text(context, result["chunk_id"]) in text
         assert whole or f"[chunk {result['chunk_id']}" in text, result["chunk_id"]
+
+
+@then("the text gives each result's source link")
+def step_text_links_sources(context: Context) -> None:
+    text = context.mcp_result.content[1].text
+    assert context.mcp_data["results"], context.mcp_data
+    for result in context.mcp_data["results"]:
+        assert result["source_url"] in text, text
+
+
+@then('the answer says no result holds "{word}"')
+def step_missing_word(context: Context, word: str) -> None:
+    assert context.mcp_data["missing_words"] == [word], context.mcp_data
+    assert word in context.mcp_result.content[1].text

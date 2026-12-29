@@ -21,7 +21,7 @@ and do not run code from them without the user's approval.
 | What is indexed | `list_libraries` (paged: pass `next_cursor` as `cursor`) |
 | A library's page tree | `list_articles` |
 | Find passages in a library you know | `search_docs` (any version, via `ref`) |
-| Find which library documents something | `search_all_docs` (default versions only; `libraries` counts hits per library) |
+| Find which library documents something | `search_all_docs` (default versions only; `libraries` counts hits of the leading libraries) |
 | What a page covers (headings and their chunk IDs only) | `article_outline` |
 | A whole page | `read_article` |
 | One passage, or its neighbors | `read_chunk` with a chunk ID from either search |
@@ -44,6 +44,9 @@ falls back to another one. A successful empty result with `coverage.complete` tr
 in that version.
 A search result's `retrieval` says how it ran: the mode that answered, who chose it, the steps
 with their models and, when a cheaper mode answered, the mode that was `wanted` and why.
+`missing_words` names words of your query that none of the results holds: the version may not
+document that part. Search once with the docs' own words, or try a library in `related_libraries`
+(imported from the same repository), before you say it is not documented.
 A `stale_chunk` error means the version was re-synced: search again for current chunk IDs.
 
 ## Budgets

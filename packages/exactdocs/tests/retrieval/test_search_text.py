@@ -13,11 +13,12 @@ from exactdocs.retrieval.dtos import (
     SearchResultOut,
 )
 from exactdocs.retrieval.kinds import Detail
-from exactdocs.retrieval.models import default_token_budget
+from exactdocs.retrieval.models import FallbackReason, default_token_budget
 from exactdocs.retrieval.use_cases._response_size import text_budget
 from exactdocs.retrieval.use_cases._results import article_groups
 
 SHA = "c" * 40
+LINK = f"https://example.com/blob/{SHA}"
 PACKAGE = Path(__file__).resolve().parents[2]
 
 
@@ -80,8 +81,14 @@ def test_the_text_holds_whole_chunks_best_first_whatever_their_article() -> None
     assert (
         text.index("[chunk id-alpha") < text.index("[chunk id-beta") < text.index("[chunk id-gamma")
     )
-    assert "1. docs/a.md > Guide > alpha [chunk id-alpha, part 1 of 2]\naaaaaaaaaa" in text
-    assert "2. docs/b.md > Guide > beta [chunk id-beta, part 1 of 2]\nbbbbbbbbbb" in text
+    assert (
+        f"1. docs/a.md > Guide > alpha [chunk id-alpha, part 1 of 2] {LINK}/docs/a.md\naaaaaaaaaa"
+        in text
+    )
+    assert (
+        f"2. docs/b.md > Guide > beta [chunk id-beta, part 1 of 2] {LINK}/docs/b.md\nbbbbbbbbbb"
+        in text
+    )
     assert NOT_SHOWN not in text
 
 
@@ -98,15 +105,15 @@ def test_the_text_follows_the_search_s_rank_not_scores_of_two_scales() -> None:
     assert text.index("[chunk id-alpha") < text.index("[chunk id-beta")
 
 
-def test_the_text_leaves_out_null_fields_offsets_and_repeated_shas_and_links() -> None:
+def test_the_text_links_each_source_and_leaves_out_null_fields_and_offsets() -> None:
     text = format_search(search(result(2.0, 10, name="alpha"), result(1.0, 10, name="beta")))
 
     assert text.startswith(
         f"2 results from /acme/payments version v1.4.0 (commit {SHA}, mode bm25 (default): "
         "full_text)."
     )
-    assert text.count(SHA) == 1
-    for noise in ("null", "None", "highlights", "snip", "https://"):
+    assert text.count(f"part 1 of 2] https://example.com/blob/{SHA}/docs/a.md\n") == 2
+    for noise in ("null", "None", "highlights", "snip"):
         assert noise not in text
 
 
@@ -115,7 +122,7 @@ def test_without_a_reranker_the_chunks_fill_3000_tokens_and_the_rest_are_listed(
         result(4.0, 5_000, name="alpha"),
         result(3.0, 5_000, name="beta"),
         result(2.0, 5_000, name="gamma"),  # 15,000 characters: past the 12,000 of the budget
-        result(1.0, 1_000, name="delta"),  # still fits after gamma is left out
+        result(1.0, 900, name="delta"),  # still fits after gamma is left out
     )
 
     text = format_search(found)
@@ -124,10 +131,10 @@ def test_without_a_reranker_the_chunks_fill_3000_tokens_and_the_rest_are_listed(
     assert "b" * 5_000 in text
     assert "g" * 5_000 not in text
     assert (
-        "3. docs/a.md > Guide > gamma [chunk id-gamma, part 1 of 2] not shown, about 1250 tokens"
-        in text
+        f"3. docs/a.md > Guide > gamma [chunk id-gamma, part 1 of 2] {LINK}/docs/a.md not shown, "
+        "about 1250 tokens" in text
     )
-    assert "d" * 1_000 in text
+    assert "d" * 900 in text
     assert text.endswith(NOT_SHOWN)
 
 
@@ -142,14 +149,14 @@ def test_after_a_reranker_the_chunks_fill_1000_tokens_and_the_best_comes_whole()
 
     assert "a" * 5_000 in text
     assert "b" * 100 not in text
-    assert "[chunk id-beta, part 1 of 2] not shown" in text
+    assert f"[chunk id-beta, part 1 of 2] {LINK}/docs/a.md not shown" in text
 
 
 def test_a_best_chunk_over_10000_tokens_is_listed_not_shown() -> None:
     text = format_search(search(result(1.0, 40_001, name="alpha")))
 
     assert "a" * 100 not in text
-    assert "[chunk id-alpha, part 1 of 2] not shown, about 10001 tokens" in text
+    assert f"[chunk id-alpha, part 1 of 2] {LINK}/docs/a.md not shown, about 10001 tokens" in text
 
 
 def test_the_best_chunk_is_capped_with_the_rest_of_the_text_as_query_docs_caps_it() -> None:
@@ -195,8 +202,24 @@ def test_an_operator_s_budget_is_a_hard_cap_on_the_best_chunk_too() -> None:
     text = format_search(search(result(1.0, 2_000, name="alpha"), operator_budget=500))
 
     assert "a" * 100 not in text
-    assert "[chunk id-alpha, part 1 of 2] not shown, about 500 tokens" in text
+    assert f"[chunk id-alpha, part 1 of 2] {LINK}/docs/a.md not shown, about 500 tokens" in text
     assert len(text) <= 2_000
+
+
+def test_source_links_that_do_not_fit_the_budget_are_left_out() -> None:
+    long = "docs/" + "%E6%96%87" * 60 + ".md"
+    found = search(
+        *(result(9.0 - i, 2_000, name=f"r{i}", article=f"docs/{i}.md") for i in range(5)),
+        operator_budget=500,
+    )
+    for ranked in found.ranked:
+        ranked.result.__dict__["source_url"] = f"{LINK}/{long}"
+
+    text = format_search(found)
+
+    assert len(text) <= 2_000
+    assert text.count("[chunk id-r") == 5  # every result is still listed
+    assert text.count(long) == 1  # the best result's link fits
 
 
 def test_the_budgets_the_tool_and_its_docs_name_are_the_ones_the_text_packs_to() -> None:
@@ -214,3 +237,22 @@ def test_the_budgets_the_tool_and_its_docs_name_are_the_ones_the_text_packs_to()
 
     for name, text in texts.items():
         assert all(figure in text for figure in figures), name
+
+
+def test_the_text_says_what_a_doubtful_search_lacks_and_where_else_to_look() -> None:
+    plain = search(result(1.0, 10, name="alpha"))
+    found = plain.found.model_copy(
+        update={
+            "retrieval": plain.found.retrieval.model_copy(
+                update={"fallback_reason": FallbackReason.EMBEDDING_IN_PROGRESS}
+            ),
+            "missing_words": ["tiering"],
+            "related_libraries": ["/acme/storage"],
+        }
+    )
+
+    head = format_search(plain.model_copy(update={"found": found})).split("\n\n")[0]
+
+    assert "not embedded yet: full-text search answered alone" in head
+    assert "None of these results holds: tiering." in head
+    assert "Other libraries from the same repository: /acme/storage." in head

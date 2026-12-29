@@ -145,8 +145,9 @@ chunks and keeps those inside the directory, so with a narrow prefix in a large 
 exist further down.
 
 **`search_all_docs` results** each name their library and version, and come grouped by library
-and article as `search_docs` results do; `libraries` counts the matches per library,
-`path_prefix` aside. At most 500 libraries are searched; `libraries_omitted`
+and article as `search_docs` results do; `libraries` counts the matches of the ten libraries
+with the most, `path_prefix` aside, and `more_libraries` says how many more match (the REST search
+lists them all). At most 500 libraries are searched; `libraries_omitted`
 says how many were left out.
 
 **In `article_outline`**, a heading merged into another heading's chunk points to that chunk, and a

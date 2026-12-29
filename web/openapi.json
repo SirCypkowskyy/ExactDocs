@@ -22289,6 +22289,22 @@
             "title": "Results",
             "description": "The results, best first, or grouped by article (`group`); empty when nothing matched."
           },
+          "missing_words": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Words",
+            "description": "Words of the query that none of the results holds, common English words aside: the results\nmay not answer that part of it. Absent when they hold every word or a reranker read them."
+          },
+          "related_libraries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Related Libraries",
+            "description": "IDs of other libraries imported from the same repository, which may hold what this one\ndoes not: named when nothing matched, the match is weak or the results miss words."
+          },
           "notes": {
             "items": {
               "type": "string"

@@ -5,6 +5,7 @@ from typing import Self
 
 from pydantic import ConfigDict, Field
 
+from exactdocs.retrieval.constants._doubts import MAX_LISTED_LIBRARY_COUNTS
 from exactdocs.retrieval.constants._queries import (
     EXPLORED_PATH_DESCRIPTION,
     JUSTIFICATION_DESCRIPTION,
@@ -118,7 +119,12 @@ class SearchDocsResult(Dto):
     """How much of the index the answer stands on."""
     results: list[SearchResultOut]
     """The results, best first, or grouped by article (`group`); empty when nothing matched."""
-
+    missing_words: list[str] = Field(default_factory=list, exclude_if=operator.not_)
+    """Words of the query that none of the results holds, common English words aside: the results
+    may not answer that part of it. Absent when they hold every word or a reranker read them."""
+    related_libraries: list[str] = Field(default_factory=list, exclude_if=operator.not_)
+    """IDs of other libraries imported from the same repository, which may hold what this one
+    does not: named when nothing matched, the match is weak or the results miss words."""
     notes: list[str] = Field(default_factory=list, exclude_if=operator.not_)
     """How the request was read where it differs from what was sent: a ref read as the one
     imported version it names but for a leading `v`. Absent when it was read as sent."""
@@ -227,3 +233,35 @@ class SearchAllResult(Dto):
     results: list[LibrarySearchResultOut]
     """The results, best first or grouped by library and article (`group`), each naming its
     library and version."""
+
+
+class SearchAllToolResult(SearchAllResult):
+    """What ``search_all_docs`` answers: ``libraries`` holds only the leading counts (#1198)."""
+
+    more_libraries: int = Field(default=0, exclude_if=operator.not_)
+    """Libraries that match too but are left out of `libraries`; absent when all are listed."""
+    more_without_vectors: int = Field(default=0, exclude_if=operator.not_)
+    """Libraries left out of `libraries_without_vectors`; absent when all are listed."""
+
+    @classmethod
+    def leading(cls, found: SearchAllResult) -> Self:
+        """Keep the first ``MAX_LISTED_LIBRARY_COUNTS`` of each list of libraries.
+
+        Args:
+            found: The search's whole result.
+
+        Returns:
+            The result, with how many libraries each list left out.
+        """
+        cap = MAX_LISTED_LIBRARY_COUNTS
+        whole = cls(
+            **dict(found),
+            more_libraries=max(0, len(found.libraries) - cap),
+            more_without_vectors=max(0, len(found.libraries_without_vectors) - cap),
+        )
+        return whole.model_copy(
+            update={
+                "libraries": found.libraries[:cap],
+                "libraries_without_vectors": found.libraries_without_vectors[:cap],
+            }
+        )
