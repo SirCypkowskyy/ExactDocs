@@ -4,15 +4,18 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from exactdocs.retrieval.constants._doubts import ATX_HEADING
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     Chunk,
     ChunkId,
+    ModeChoice,
     PipelineAnswer,
+    RerankWith,
     SearchableVersion,
     StoredChunk,
 )
 from exactdocs.retrieval.ports.driven import ChunkRepository
-from exactdocs.retrieval.use_cases._results import chunks_of
+from exactdocs.retrieval.use_cases._results import chunks_of, weak_match
 
 
 async def useful_hits(
@@ -50,6 +53,24 @@ async def useful_hits(
                 continue
         kept.append(hit)
     return replace(answer, hits=tuple(kept)), stored
+
+
+def rated(answer: PipelineAnswer, kept: PipelineAnswer, choice: ModeChoice) -> PipelineAnswer:
+    """Say whether the best hit kept is weak: the reranker may have liked a bare heading best.
+
+    Args:
+        answer: The search's answer, its reranked hits first.
+        kept: The same without the hits left out; at least one is kept.
+        choice: The search's choice, which names the reranker's or the judge's model.
+
+    Returns:
+        ``kept``, its ``weak_match`` that of its best hit; ``None`` when no measured reranker
+        scored that hit.
+    """
+    if answer.weak_match is None or kept.hits[0] not in answer.hits[: answer.reranked]:
+        return replace(kept, weak_match=None)
+    role = ModelRole.JUDGE if choice.reranker is RerankWith.JUDGE else ModelRole.RERANKER
+    return replace(kept, weak_match=weak_match(choice.models.get(role), kept.hits[0].score))
 
 
 def _bare_heading(chunk: Chunk) -> bool:

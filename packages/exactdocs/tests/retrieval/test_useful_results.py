@@ -1,6 +1,6 @@
 """What a search leaves out, and what it says when its results are doubtful (#1199, #1202)."""
 
-from datetime import UTC, datetime
+from collections.abc import Sequence
 
 import pytest
 
@@ -71,16 +71,21 @@ class AllBut:
         return frozenset(i.lower() for i in libraries if i != self.hidden)
 
 
-def listed(library: str, source: str) -> CatalogLibrary:
-    return CatalogLibrary(
-        id=library,
-        title=library,
-        description="",
-        source_url=source,
-        default_version="v1",
-        versions=("v1",),
-        version_count=1,
-        last_imported_at=datetime(2026, 12, 1, tzinfo=UTC),
+class Unlisted(InMemoryLibraries):
+    """The paged catalog list, which counts every page's articles: too slow for a search."""
+
+    async def all(self) -> Sequence[CatalogLibrary]:
+        pytest.fail("a search read the whole catalog list")
+
+
+def default(library: str, source: str) -> SearchableVersion:
+    return SearchableVersion(
+        library=library,
+        version="v1",
+        manifest_id=f"m{library}",
+        commit_sha="a" * 40,
+        repository_url=source,
+        host=SourceHost.GITHUB,
     )
 
 
@@ -89,15 +94,15 @@ async def module(articles: dict[str, list[str]]) -> RetrievalModule:
     index = InMemorySearchIndex(chunks=chunks)
     built = RetrievalModule.build(
         catalog=CatalogReads(
-            defaults=InMemoryDefaultVersions(),
-            libraries=InMemoryLibraries(
-                libraries=[
-                    listed(LIB, REPO),
-                    listed("/acme/storage", f"{REPO}.git"),
-                    listed("/acme/secret", REPO),
-                    listed("/other/docs", "https://github.com/other/docs"),
+            defaults=InMemoryDefaultVersions(
+                versions=[
+                    default(LIB, REPO),
+                    default("/acme/storage", f"{REPO}.git"),
+                    default("/acme/secret", REPO),
+                    default("/other/docs", "https://github.com/other/docs"),
                 ]
             ),
+            libraries=Unlisted(),
             searchable=OneVersion(),
             manifests=OneVersion(),
         ),
@@ -194,7 +199,7 @@ async def test_the_same_text_under_two_headings_of_one_article_is_two_results() 
     [
         ("## Install\n\n    # apt install token\n", True),  # a root prompt in indented code
         ("#1234 token\n#1235 token\n", True),
-        ("#token\n", True),
+        ("#define TOKEN 1\n", True),
         ("Part 0\n======\n", False),
         ("# Token\n\n## Use a token\n", False),
     ],

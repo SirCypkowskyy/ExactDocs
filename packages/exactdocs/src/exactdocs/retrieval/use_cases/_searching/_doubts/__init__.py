@@ -2,6 +2,6 @@
 
 from exactdocs.retrieval.use_cases._searching._doubts._missing import missing_words
 from exactdocs.retrieval.use_cases._searching._doubts._related import related_libraries
-from exactdocs.retrieval.use_cases._searching._doubts._useful import useful_hits
+from exactdocs.retrieval.use_cases._searching._doubts._useful import rated, useful_hits
 
-__all__ = ["missing_words", "related_libraries", "useful_hits"]
+__all__ = ["missing_words", "rated", "related_libraries", "useful_hits"]

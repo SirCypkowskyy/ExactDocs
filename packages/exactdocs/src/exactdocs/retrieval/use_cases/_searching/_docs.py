@@ -33,7 +33,7 @@ from exactdocs.retrieval.models import (
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
     ChunkRepository,
-    Libraries,
+    DefaultVersions,
     LibraryVersions,
     SearchableVersions,
     SearchSpan,
@@ -45,6 +45,7 @@ from exactdocs.retrieval.use_cases._results import chunks_of, grouped
 from exactdocs.retrieval.use_cases._search_text import SearchText
 from exactdocs.retrieval.use_cases._searching._doubts import (
     missing_words,
+    rated,
     related_libraries,
     useful_hits,
 )
@@ -66,9 +67,9 @@ class SearchDocsUseCase:
     known: LibraryVersions | None = None
     """The library's imported versions: a ref with or without a leading ``v`` finds its version,
     and a ref that names none is told them (#605); only the exact ref without it."""
-    libraries: Libraries | None = None
-    """The catalog's libraries, to name those of the same repository when a search is doubtful
-    (#1199); without it none is named."""
+    defaults: DefaultVersions | None = None
+    """Every library's default version, to name those of the same repository when a search is
+    doubtful (#1199); without it none is named."""
     tracer: SearchTracer = field(default_factory=UntracedSearches)
     """Observes the search and its stages (traces); records nothing by default."""
     access: AccessPolicy
@@ -222,7 +223,7 @@ class SearchDocsUseCase:
             results=results,
             notes=notes,
         )
-        return await self._with_doubts(found, text, ranked), ranked
+        return await self._with_doubts(found, text, ranked, version), ranked
 
     async def _useful(
         self,
@@ -251,7 +252,7 @@ class SearchDocsUseCase:
         wanted = min(query.limit or DEFAULT_SEARCH_LIMIT, len(answer.hits))
         ranked_deep = answer.complete or choice.rerank or bool(query.path_prefix)
         if len(kept.hits) >= wanted or ranked_deep:
-            return (kept if kept.hits else answer), read
+            return (rated(answer, kept, choice) if kept.hits else answer), read
         deeper = await self.modes.run(
             replace(choice, mode=answer.mode),
             version,
@@ -264,7 +265,11 @@ class SearchDocsUseCase:
         return (kept if kept.hits else deeper), read
 
     async def _with_doubts(
-        self, found: SearchDocsResult, text: SearchText, ranked: Sequence[RankedChunkOut]
+        self,
+        found: SearchDocsResult,
+        text: SearchText,
+        ranked: Sequence[RankedChunkOut],
+        version: SearchableVersion,
     ) -> SearchDocsResult:
         """Say which words of the query the results miss, and which libraries may hold them.
 
@@ -272,6 +277,7 @@ class SearchDocsUseCase:
             found: The search's result.
             text: The query.
             ranked: The results with their chunks.
+            version: The version searched.
 
         Returns:
             The result with ``missing_words``, unless a reranker read the results (its score says
@@ -283,8 +289,8 @@ class SearchDocsUseCase:
                 text.value, (" ".join([*r.result.heading_path, r.content]) for r in ranked)
             )
         related: list[str] = []
-        if self.libraries is not None and (missing or not ranked or found.retrieval.weak_match):
-            related = await related_libraries(self.libraries, self.access, found.library)
+        if self.defaults is not None and (missing or not ranked or found.retrieval.weak_match):
+            related = await related_libraries(self.defaults, self.access, version)
         return found.model_copy(
             update={
                 "missing_words": list(missing[:MAX_MISSING_WORDS]),

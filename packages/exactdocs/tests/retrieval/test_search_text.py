@@ -206,6 +206,22 @@ def test_an_operator_s_budget_is_a_hard_cap_on_the_best_chunk_too() -> None:
     assert len(text) <= 2_000
 
 
+def test_source_links_that_do_not_fit_the_budget_are_left_out() -> None:
+    long = "docs/" + "%E6%96%87" * 60 + ".md"
+    found = search(
+        *(result(9.0 - i, 2_000, name=f"r{i}", article=f"docs/{i}.md") for i in range(5)),
+        operator_budget=500,
+    )
+    for ranked in found.ranked:
+        ranked.result.__dict__["source_url"] = f"{LINK}/{long}"
+
+    text = format_search(found)
+
+    assert len(text) <= 2_000
+    assert text.count("[chunk id-r") == 5  # every result is still listed
+    assert text.count(long) == 1  # the best result's link fits
+
+
 def test_the_budgets_the_tool_and_its_docs_name_are_the_ones_the_text_packs_to() -> None:
     figures = [
         f"{default_token_budget(reranked=True):,}",

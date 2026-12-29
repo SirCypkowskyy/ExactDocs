@@ -523,6 +523,36 @@ async def test_a_reranked_search_says_whether_its_best_match_is_weak(
     assert result.results[0].score == best
 
 
+@pytest.mark.parametrize(("text", "weak"), [(0.1, True), (0.95, False)])
+async def test_a_heading_left_out_does_not_decide_whether_the_match_is_weak(
+    text: float, weak: bool
+) -> None:
+    world = await _world(
+        roles=InstanceRoles(reranker=ModelRef(profile="rr", model=GTE)),
+        reranker=ScriptedReranker(scores=[0.99, text]),
+        sections=["# Retry, retry again", "How to retry."],
+    )
+
+    result = await _search(world)
+
+    assert [r.score for r in result.results] == [text]
+    assert result.retrieval.weak_match is weak
+
+
+async def test_a_best_match_the_reranker_did_not_score_is_not_rated() -> None:
+    world = await _world(
+        roles=InstanceRoles(reranker=ModelRef(profile="rr", model=GTE)),
+        limits=RerankLimits(top_n=1),
+        reranker=ScriptedReranker(scores=[0.99]),
+        sections=["# Retry, retry again", "How to retry."],
+    )
+
+    result = await _search(world)
+
+    assert len(result.results) == 1
+    assert result.retrieval.weak_match is None
+
+
 async def test_a_reranker_without_a_measured_threshold_says_nothing_of_the_match() -> None:
     world = await _world(limits=RerankLimits(top_n=5), reranker=ScriptedReranker(scores=[0.0] * 5))
 

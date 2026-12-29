@@ -1,26 +1,28 @@
 """The other libraries imported from a library's repository (#1199)."""
 
 from exactdocs.retrieval.constants._doubts import MAX_RELATED_LIBRARIES
-from exactdocs.retrieval.ports.driven import AccessPolicy, Libraries
+from exactdocs.retrieval.models import SearchableVersion
+from exactdocs.retrieval.ports.driven import AccessPolicy, DefaultVersions
 
 
-async def related_libraries(libraries: Libraries, access: AccessPolicy, library: str) -> list[str]:
+async def related_libraries(
+    defaults: DefaultVersions, access: AccessPolicy, version: SearchableVersion
+) -> list[str]:
     """Name the libraries that import other parts of the same repository.
 
     Args:
-        libraries: The catalog's libraries.
+        defaults: Every library's default version, one catalog read (as ``search_all_docs``).
         access: Decides which of them the caller may read.
-        library: The library searched, as the catalog spells it.
+        version: The version searched.
 
     Returns:
         Their IDs, sorted, at most ``MAX_RELATED_LIBRARIES``; only those the caller may read.
     """
-    every = await libraries.all()
-    source = next((_repository(lib.source_url) for lib in every if lib.id == library), None)
-    if source is None:
-        return []
+    source = _repository(version.repository_url)
     others = [
-        lib.id for lib in every if lib.id != library and _repository(lib.source_url) == source
+        v.library
+        for v in await defaults.all()
+        if v.library != version.library and _repository(v.repository_url) == source
     ]
     readable = await access.readable(others) if others else frozenset()
     return sorted(i for i in others if i.lower() in readable)[:MAX_RELATED_LIBRARIES]

@@ -53,7 +53,8 @@ def _not_shown(content: str) -> str:
 def _search_lines(searched: SearchDocsTextResult) -> tuple[str, list[str]]:
     """The head line of a search's text, and each result's line without its chunk.
 
-    Paths and headings are untrusted repository text, flattened to one line.
+    Paths and headings are untrusted repository text, flattened to one line. A result's line ends
+    with its source link while the links, best first, fit the budget with every line listed.
 
     Args:
         searched: The search.
@@ -80,10 +81,30 @@ def _search_lines(searched: SearchDocsTextResult) -> tuple[str, list[str]]:
     lines = [
         f"{place}. {one_line(' > '.join([r.result.article_path, *r.result.heading_path]))} "
         f"[chunk {r.result.chunk_id}, part {r.result.position + 1} of {r.result.total}]"
-        + (f" {one_line(r.result.source_url)}" if r.result.source_url else "")
         for place, r in enumerate(searched.ranked, 1)
     ]
+    room = searched.token_budget * CHARS_PER_TOKEN - _overhead(searched, head, lines)
+    for i, r in enumerate(searched.ranked):
+        link = f" {one_line(r.result.source_url)}" if r.result.source_url else ""
+        if len(link) <= room:
+            lines[i] += link
+            room -= len(link)
     return head, lines
+
+
+def _overhead(searched: SearchDocsTextResult, head: str, lines: list[str]) -> int:
+    """The characters of a search's text besides its chunks, every result listed as not shown.
+
+    Args:
+        searched: The search.
+        head: Its head line.
+        lines: Each result's line.
+
+    Returns:
+        The size, the notice block and the blank lines between blocks included.
+    """
+    listed = [line + _not_shown(r.content) for line, r in zip(lines, searched.ranked, strict=True)]
+    return sum(len(block) + 2 for block in [NOTICE, head, *listed, NOT_SHOWN])
 
 
 def search_packing(searched: SearchDocsTextResult) -> list[Packed]:
@@ -99,12 +120,10 @@ def search_packing(searched: SearchDocsTextResult) -> list[Packed]:
         ``Packed.WHOLE`` for each chunk the text carries whole; any other is listed.
     """
     head, lines = _search_lines(searched)
-    listed = [line + _not_shown(r.content) for line, r in zip(lines, searched.ranked, strict=True)]
-    overhead = sum(len(block) + 2 for block in [NOTICE, head, *listed, NOT_SHOWN])
     return pack(
         [(len(r.content) + 1, 0) for r in searched.ranked],
         searched.token_budget * CHARS_PER_TOKEN,
-        overhead=overhead,
+        overhead=_overhead(searched, head, lines),
         whole_first=searched.whole_first,
     )
 
@@ -113,9 +132,9 @@ def format_search(searched: SearchDocsTextResult) -> str:
     """The text a model reads of a search: whole chunks, best first, within a budget (#748).
 
     The results come in the search's rank, best first whatever their article. Which chunks come
-    whole is ``search_packing``'s; one that does not is listed with its chunk ID. Every result has
-    its source link (#1198). No null fields or highlight offsets: the structured content keeps
-    those. The chunks are verbatim.
+    whole is ``search_packing``'s; one that does not is listed with its chunk ID. A result has
+    its source link (#1198) while the links fit the budget. No null fields or highlight offsets:
+    the structured content keeps those. The chunks are verbatim.
 
     Args:
         searched: The search, its chunks and its budget.
