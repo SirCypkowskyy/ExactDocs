@@ -39,10 +39,10 @@ _MAX_SOURCE_ROOT_DEPTH: Final[int] = 16
 """Folders above an article looked in for the Sphinx ``conf.py`` that marks its source root."""
 MAX_MARKUP_REASON: Final[int] = 500
 """Longest text of an article's markup problem, in characters."""
-_CONVERTER_VERSION: Final[int] = 4
+_CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
-article's key, so every such article is converted and chunked again at its next import. 4 since
-#1223: a stored article may have been written with a role another file defined."""
+article's key, so every such article is converted and chunked again at its next import. Still 3
+after #1185, #1186 and #1223: ordinary articles read the same, so the stored ones stay valid."""
 _CONF: Final[str] = "conf.py"
 """The Sphinx configuration file: its folder is the source root (``/x`` paths start there)."""
 _HIGHLIGHT_CONF: Final[re.Pattern[str]] = re.compile(
