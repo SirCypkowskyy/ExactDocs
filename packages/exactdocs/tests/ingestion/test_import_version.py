@@ -17,6 +17,7 @@ from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter, DocBookIndexer
+from exactdocs.ingestion.adapters.driven.markup.docfx import DocfxIncludes
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCheckpoints,
@@ -83,6 +84,7 @@ from exactdocs.ingestion.models import (
 from exactdocs.ingestion.ports import (
     GuidancePolicy,
     IncludedFiles,
+    IncludeExpander,
     LibraryLogos,
     MarkupConverter,
     MarkupIndexer,
@@ -437,6 +439,7 @@ def build_world(
     guidance: GuidancePolicy | None = None,
     reader: RepositoryFiles | None = None,
     converters: Sequence[MarkupConverter] = (),
+    includes: IncludeExpander | None = None,
     indexers: Sequence[MarkupIndexer] = (),
     readme: ReadmeParser = PARSER,
     logos: LibraryLogos | None = None,
@@ -465,7 +468,9 @@ def build_world(
         imported_tags=NoStoredTags(),
         copier=NoCopier(),
         extras=ImportExtras(files=reader, guidance=guidance, logos=logos),
-        markup=MarkupReaders(converters=converters, indexers=indexers, readme=readme),
+        markup=MarkupReaders(
+            converters=converters, includes=includes, indexers=indexers, readme=readme
+        ),
     )
     run = handlers[kind]
     return World(run, gateway, catalog, chunks, chunker, Progress())  # ty: ignore[invalid-argument-type]
@@ -2386,6 +2391,46 @@ async def test_a_converted_article_is_keyed_by_its_includes_not_its_blob(tmp_pat
     assert keys[0] != keys[1]
     assert keys[0] != git_blob_sha(page)
     assert all(len(key) == 64 for key in keys)
+
+
+async def test_a_markdown_article_holds_its_docfx_includes_and_changes_with_them(
+    tmp_path: Path,
+) -> None:
+    """#1201: keyed by the files it includes; without one that can be read, by its blob."""
+    page = b"---\ntitle: Page\n---\nIntro.\n\n[!INCLUDE [part](part.md)]\n"
+    lost = b"# Lost\n\n[!INCLUDE [gone](../other/gone.md)]\n"
+    articles = []
+    for number, part in enumerate((b"One.\n", b"Two.\n")):
+        folder = tmp_path / str(number)
+        folder.mkdir()
+        files = {"docs/page.md": page, "docs/part.md": part, "docs/lost.md": lost}
+        world = build_world(folder, files, includes=DocfxIncludes())
+        await world.run(make_job(), world.progress)
+        articles.append({a.path: a for a in world.catalog.stored[0].articles})
+        ((path, code, reason),) = world.progress.problems
+        assert (path, code) == ("docs/lost.md", ProblemCode.MARKUP)
+        assert "other/gone.md: not among the imported files" in reason
+
+    first, second = articles
+    assert first["docs/page.md"].title == "Page"
+    assert first["docs/page.md"].content == "Intro.\n\nOne.\n"
+    assert second["docs/page.md"].content == "Intro.\n\nTwo.\n"
+    assert first["docs/page.md"].blob_sha != second["docs/page.md"].blob_sha
+    assert first["docs/lost.md"].blob_sha == git_blob_sha(lost)
+    assert first["docs/lost.md"].content == lost.decode()
+
+
+async def test_docfx_includes_count_toward_the_import_byte_budget(tmp_path: Path) -> None:
+    page, part = b"[!INCLUDE [part](part.md)]\n\n" * 3, b"x" * 400 + b"\n"
+    world = build_world(
+        tmp_path,
+        {"docs/page.md": page, "docs/part.md": part},
+        includes=DocfxIncludes(),
+        max_import_bytes=len(page) + 3 * len(part),
+    )
+
+    with pytest.raises(ImportTooLargeError):
+        await world.run(make_job(), world.progress)
 
 
 async def test_includes_count_toward_the_import_byte_budget(tmp_path: Path) -> None:

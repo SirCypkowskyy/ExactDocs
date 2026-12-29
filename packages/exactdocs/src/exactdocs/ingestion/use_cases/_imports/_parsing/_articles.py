@@ -6,6 +6,7 @@ from functools import partial
 
 from exactdocs.ingestion.models import (
     ArticleChunk,
+    ExpandedSource,
     ParsedArticle,
     ProblemCode,
     markdown_include_problems,
@@ -20,7 +21,7 @@ log = logging.getLogger(__name__)
 
 def parse_batch(
     paths: Sequence[str],
-    read: Sequence[tuple[str, str, str | ParsedArticle] | Skip],
+    read: Sequence[tuple[str, str, str | ExpandedSource | ParsedArticle] | Skip],
     found: Mapping[tuple[str, str], ParsedArticle],
 ) -> tuple[list[tuple[str, str, ParsedArticle]], list[tuple[str, ProblemCode, str]]]:
     """Parse the files read, unless an earlier import stored them; list every file's problems.
@@ -34,7 +35,7 @@ def parse_batch(
     Args:
         paths: The batch's files.
         read: Each file's ``(path, blob SHA or key, text or converted article)`` or why it was
-            skipped, in ``paths`` order.
+            skipped, in ``paths`` order. The includes an expanded text still misses are listed.
         found: What earlier imports stored, by ``(path, blob SHA)``.
 
     Returns:
@@ -49,6 +50,9 @@ def parse_batch(
             problems.append((shown, result.code, result.reason))
             continue
         _, blob_sha, text = result
+        if isinstance(text, ExpandedSource):
+            problems.extend((shown, ProblemCode.MARKUP, note) for note in text.problems)
+            text = text.text
         code = ProblemCode.FRONT_MATTER
         converted = isinstance(text, ParsedArticle)
         if converted:

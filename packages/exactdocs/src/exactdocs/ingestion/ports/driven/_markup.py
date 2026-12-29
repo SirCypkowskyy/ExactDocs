@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from typing import Protocol
 
-from exactdocs.ingestion.models import Conversion, IncludeRefused, ReadmeSummary
+from exactdocs.ingestion.models import Conversion, ExpandedSource, IncludeRefused, ReadmeSummary
 
 
 class IncludedFiles(Protocol):
@@ -49,6 +49,30 @@ class MarkupConverter(Protocol):
 
         Returns:
             The Markdown body and the problems, or why the file is not in this markup (skipped).
+        """
+        ...
+
+
+class IncludeExpander(Protocol):
+    """Puts the text of other files into a Markdown article where its directives name them."""
+
+    @property
+    def version(self) -> str:
+        """The expander's identity: in the key of an article it read other files for."""
+        ...
+
+    def expand(self, path: str, source: str, files: IncludedFiles) -> ExpandedSource | None:
+        """Expand one article's includes; never raises for what a file holds.
+
+        CPU-bound and synchronous, like ``MarkupConverter.convert``.
+
+        Args:
+            path: The article's repository path.
+            source: Its text, front matter included.
+            files: Reads the files its includes name.
+
+        Returns:
+            The text and what was not read, or None when the article includes nothing.
         """
         ...
 
