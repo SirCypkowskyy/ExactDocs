@@ -63,6 +63,7 @@ from exactdocs.ingestion.models import (
     AccessToken,
     ArticleChunk,
     ChunkingConfig,
+    ConvertedArticle,
     Credential,
     FetchedFile,
     GitRename,
@@ -108,6 +109,7 @@ from exactdocs.ingestion.use_cases import (
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs.ingestion.use_cases._imports._parsing import _articles as parsing_code
 from exactdocs.ingestion.use_cases._imports._reading._files import decode_text
+from exactdocs.ingestion.use_cases._imports._version import _reading as reading_code
 from exactdocs.ingestion.use_cases._jobs._execution import _progress as progress_code
 from exactdocs_kernel import SystemClock
 
@@ -1031,6 +1033,36 @@ async def test_a_file_over_the_time_limit_is_listed_and_the_rest_imported(
     reason = f"took longer than {MAX_FILE_SECONDS} seconds to parse or chunk"
     assert sorted(world.progress.problems) == [
         (path, ProblemCode.UNPARSABLE, reason) for path in sorted(files) if "long" in path
+    ]
+
+
+async def test_converting_a_file_and_parsing_the_result_each_have_their_own_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock, most = [0.0], MAX_FILE_SECONDS * 0.6
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: clock[0])
+    convert, article = RestructuredTextConverter.convert, reading_code.converted_article
+
+    def slow_convert(
+        self: RestructuredTextConverter, path: str, source: str, files: IncludedFiles
+    ) -> ConvertedArticle:
+        clock[0] += most
+        return convert(self, path, source, files)
+
+    def slow_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
+        clock[0] += most if "long" not in path else MAX_FILE_SECONDS + 1
+        return article(path, converted)
+
+    monkeypatch.setattr(RestructuredTextConverter, "convert", slow_convert)
+    monkeypatch.setattr(reading_code, "converted_article", slow_article)
+    files = {"docs/a.rst": b"A\n=\n", "docs/long.rst": b"Long\n====\n"}
+    world = build_world(tmp_path, files, converters=(RestructuredTextConverter(),))
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/a.rst"]
+    assert [(p, c) for p, c, _ in world.progress.problems] == [
+        ("docs/long.rst", ProblemCode.UNPARSABLE)
     ]
 
 
