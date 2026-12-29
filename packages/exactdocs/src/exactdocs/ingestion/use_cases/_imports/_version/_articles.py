@@ -27,6 +27,7 @@ from exactdocs.ingestion.use_cases._imports._batches import Batch
 from exactdocs.ingestion.use_cases._imports._parsing._articles import (
     cut_articles,
     parse_batch,
+    rebuilt,
     shown_path,
 )
 from exactdocs.ingestion.use_cases._imports._parsing._batch_input import BatchInput
@@ -153,7 +154,7 @@ class ArticleBatches:
             if not needs_conversion(path)  # its key is not its blob: it is converted again
         ]
         found = await self._stored(given.library, given.ref, files)
-        loaded, problems = parse_batch(given.paths, read, found)
+        loaded, problems = await asyncio.to_thread(parse_batch, given.paths, read, found)
         known = given.known
         asked = [sha for sha in dict.fromkeys(sha for _, sha, _ in loaded) if sha not in known]
         chunked: dict[str, tuple[ArticleChunk, ...]] = {}
@@ -218,7 +219,6 @@ class ArticleBatches:
         found: dict[tuple[str, str], ParsedArticle] = {}
         for start in range(0, len(files), KNOWN_BATCH):
             batch = files[start : start + KNOWN_BATCH]
-            for article in await self.stored.find(library, ref, PARSER_VERSION, batch):
-                if (parsed := article.parsed()) is not None:
-                    found[article.path, article.blob_sha] = parsed
+            articles = await self.stored.find(library, ref, PARSER_VERSION, batch)
+            found |= await asyncio.to_thread(rebuilt, articles)
         return found

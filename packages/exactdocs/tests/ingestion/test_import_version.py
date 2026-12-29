@@ -3,7 +3,9 @@
 import asyncio
 import codecs
 import errno
+import itertools
 import os
+import threading
 from collections.abc import AsyncGenerator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -12,6 +14,9 @@ from pathlib import Path
 from typing import Self
 
 import pytest
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
+from markdown_it.utils import EnvType
 
 from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
@@ -40,6 +45,7 @@ from exactdocs.ingestion.constants import (
     MAX_WANTED_IMAGES,
     PARSER_VERSION,
 )
+from exactdocs.ingestion.constants._models import MAX_FILE_SECONDS
 from exactdocs.ingestion.errors import (
     CheckoutUnreadableError,
     CredentialsRequiredError,
@@ -81,6 +87,7 @@ from exactdocs.ingestion.models import (
     instruction_candidates,
     parse_article,
 )
+from exactdocs.ingestion.models._articles._parsing import _time_limit as time_limit_code
 from exactdocs.ingestion.ports import (
     GuidancePolicy,
     IncludedFiles,
@@ -952,6 +959,95 @@ async def test_a_file_that_cannot_be_parsed_is_skipped_and_the_rest_imported(
         ("docs/bad.md", ProblemCode.UNPARSABLE, "could not be parsed or chunked: RecursionError")
     ]
     assert world.chunker.chunked == ["docs/install.md"]
+
+
+async def test_no_file_is_parsed_on_the_event_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loop, parsed_on = threading.get_ident(), list[int]()
+    real = MarkdownIt.parse
+
+    def parse(self: MarkdownIt, src: str, env: EnvType | None = None) -> list[Token]:
+        parsed_on.append(threading.get_ident())
+        return real(self, src, env)
+
+    monkeypatch.setattr(MarkdownIt, "parse", parse)
+    files = {
+        "README.md": b"# Acme\n",
+        "docs/broken.md": b"---\ntitle: [\n---\n# Broken\n\n![a](a.png)\n",  # rebuilt by a parse
+        "docs/includes.md": b"# A\n\n[!INCLUDE [b](b.md)]\n\n{!c.md!}\n",
+        "docs/other.rst": b"Other\n=====\n\n.. image:: a.png\n",
+    }
+
+    def world(folder: str, stored: Stored | None) -> World:
+        (tmp_path / folder).mkdir()
+        converters, includes = (RestructuredTextConverter(),), DocfxIncludes()
+        return build_world(
+            tmp_path / folder, files, stored=stored, converters=converters, includes=includes
+        )
+
+    first = world("first", None)
+    await first.run(make_job(), first.progress)
+    again = world("again", Stored().keep(first.catalog.stored[0]))
+    await again.run(make_job(), again.progress)
+
+    assert again.progress.parses[-1] == (1, 2)  # the Markdown files were taken as stored
+    assert parsed_on
+    assert loop not in parsed_on
+
+
+async def test_a_file_over_the_time_limit_is_listed_and_the_rest_imported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = itertools.count()  # a second passes at every look: long files run out of time
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock))
+    long = b"Title\n=====\n\n" + b"Some *text*.\n\n" * MAX_FILE_SECONDS
+    files = {
+        "README.md": long,
+        "docs/install.md": INSTALL.encode(),
+        "docs/long.adoc": long,
+        "docs/long.md": long,
+        "docs/long.rst": long,
+        "docs/long_includes.md": b"[!INCLUDE [b](b.md)]\n\n" + long,
+        "docs/long.sgml": b"<chapter><title>Long</title>%s</chapter>"
+        % (b"<sect1><title>S</title></sect1>" * MAX_FILE_SECONDS),
+        "docs/short.rst": b"Short\n=====\n",
+    }
+    converters = (RestructuredTextConverter(), AsciiDocConverter())
+    world = build_world(
+        tmp_path,
+        files,
+        converters=converters,
+        includes=DocfxIncludes(),
+        indexers=(DocBookIndexer(),),
+    )
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == [
+        "docs/install.md",
+        "docs/short.rst",
+    ]
+    reason = f"took longer than {MAX_FILE_SECONDS} seconds to parse or chunk"
+    assert sorted(world.progress.problems) == [
+        (path, ProblemCode.UNPARSABLE, reason) for path in sorted(files) if "long" in path
+    ]
+
+
+async def test_an_article_that_takes_too_long_to_chunk_is_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {"docs/install.md": INSTALL.encode(), "docs/long.md": b"# A\n" * MAX_FILE_SECONDS}
+    world = build_world(tmp_path, files)
+    clock, cut = itertools.count(), world.chunker.chunked  # time passes in the chunker only
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock) if cut else 0)
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/install.md"]
+    assert [(p, c) for p, c, _ in world.progress.problems] == [
+        ("docs/long.md", ProblemCode.UNPARSABLE)
+    ]
 
 
 async def test_when_no_file_can_be_cut_the_import_has_no_articles(tmp_path: Path) -> None:

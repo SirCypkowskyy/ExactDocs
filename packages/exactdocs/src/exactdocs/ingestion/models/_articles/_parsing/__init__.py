@@ -24,11 +24,11 @@ from exactdocs.ingestion.models._articles._parsing._front_matter import (
     malformed_front_matter_length,
 )
 from exactdocs.ingestion.models._articles._parsing._markdown import (
-    admonition_block,
     commonmark_parser,
     markdown_include_problems,
     token_text,
 )
+from exactdocs.ingestion.models._articles._parsing._time_limit import check_time, time_limit
 
 __all__ = [
     "Conversion",
@@ -37,7 +37,7 @@ __all__ = [
     "IncludeRefused",
     "NotThisMarkup",
     "ParsedArticle",
-    "admonition_block",
+    "check_time",
     "commonmark_parser",
     "converted_article",
     "converted_key",
@@ -47,5 +47,6 @@ __all__ = [
     "needs_conversion",
     "parse_article",
     "strip_invisible",
+    "time_limit",
     "token_text",
 ]

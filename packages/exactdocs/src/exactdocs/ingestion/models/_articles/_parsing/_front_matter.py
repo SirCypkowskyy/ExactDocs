@@ -6,7 +6,13 @@ from typing import Any
 
 import yaml
 
-from exactdocs.ingestion.constants._models import _FRONT_MATTER, _MAX_RAW_TAGS, _NO_ALIASES
+from exactdocs.ingestion.constants._models import (
+    _FRONT_MATTER,
+    _MAX_BASE_60,
+    _MAX_RAW_TAGS,
+    _NO_ALIASES,
+)
+from exactdocs.ingestion.models._articles._parsing._time_limit import check_time
 from exactdocs_kernel import MAX_TAGS, normalize_tag
 
 
@@ -40,11 +46,30 @@ class _FrontMatterLoader(yaml.SafeLoader):
         Raises:
             MarkedYAMLError: The document uses an anchor or an alias.
         """
+        check_time()
         event = self.peek_event()
         if isinstance(event, yaml.AliasEvent) or getattr(event, "anchor", None):
             raise yaml.MarkedYAMLError(problem=_NO_ALIASES, problem_mark=event.start_mark)
         return super().compose_node(parent, index)
 
+    def construct_yaml_int(self, node: yaml.ScalarNode) -> int:
+        """Read an integer, refusing one in base 60 longer than ``_MAX_BASE_60``.
+
+        Args:
+            node: The scalar.
+
+        Returns:
+            Its value.
+
+        Raises:
+            NotJsonSafeError: It is too long.
+        """
+        if ":" in node.value and len(node.value) > _MAX_BASE_60:
+            raise NotJsonSafeError
+        return super().construct_yaml_int(node)
+
+
+_FrontMatterLoader.add_constructor("tag:yaml.org,2002:int", _FrontMatterLoader.construct_yaml_int)
 
 _FrontMatterLoader.yaml_implicit_resolvers = {
     first: [(tag, regexp) for tag, regexp in resolvers if tag != "tag:yaml.org,2002:timestamp"]

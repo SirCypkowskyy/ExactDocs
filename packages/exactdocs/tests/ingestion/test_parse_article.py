@@ -8,9 +8,11 @@ import pytest
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.constants import MAX_MARKUP_REASON, PARSER_VERSION
+from exactdocs.ingestion.constants._models import _MAX_BASE_60
 from exactdocs.ingestion.models import (
     ParsedArticle,
     StoredArticle,
+    commonmark_parser,
     git_blob_sha,
     markdown_include_problems,
     parse_article,
@@ -153,6 +155,40 @@ def test_unsafe_front_matter_is_a_problem_and_never_reaches_the_metadata(
     assert article.tags == ()
     assert article.body == source  # nothing is lost
     assert article.title == "Heading"
+
+
+@pytest.mark.parametrize(
+    ("number", "value"),
+    [
+        ("1" * 4300, int("1" * 4300)),
+        ("0x" + "f" * 3000, 16**3000 - 1),
+        ("0" + "7" * 4000, 8**4000 - 1),
+        ("0b" + "1" * 12_000, 2**12_000 - 1),
+        ("1:30", 90),
+        ("1" + ":0" * 2000, 60**2000),
+    ],
+)
+def test_a_long_front_matter_number_keeps_its_value(number: str, value: int) -> None:
+    article = parse_article("a.md", f"---\nbuild: {number}\n---\n# Title\n")
+
+    assert (article.front_matter, article.problems) == ({"build": value}, ())
+
+
+def test_a_base_60_front_matter_number_over_the_limit_is_malformed() -> None:
+    article = parse_article("a.md", f"---\nbuild: 1{':1' * _MAX_BASE_60}\n---\n# Title\n")
+
+    assert (article.title, article.front_matter) == ("Title", {})
+    assert [p.startswith("malformed front matter: values must be") for p in article.problems] == [
+        True
+    ]
+
+
+@pytest.mark.parametrize("options", [{}, {"tables": True, "admonitions": True}, {"inline": False}])
+def test_a_parser_is_ready_for_several_threads(options: dict[str, bool]) -> None:
+    """markdown-it builds its lists of rules at the first use; a second thread must find them."""
+    parser = commonmark_parser(**options)
+    for ruler in (parser.core.ruler, parser.block.ruler, parser.inline.ruler, parser.inline.ruler2):
+        assert ruler.__cache__
 
 
 def test_aliases_are_reported_with_their_line() -> None:

@@ -38,6 +38,7 @@ def cut_sections(tokens: list[Token], line_count: int, skip: int) -> list[Sectio
     depth = 0  # MDX components and block HTML elements open at this point
     inside = _in_admonitions(tokens)  # tokens in an admonition
     for i, token in enumerate(tokens):
+        models.check_time()
         if token.level == 0 and token.type == "heading_open":
             depth = 0
         opens = token.level == 0 and token.nesting >= 0 and token.type != "heading_open"
@@ -164,7 +165,8 @@ def _html_depth(html: str) -> int:
         Elements opened minus elements closed.
     """
     depth = 0
-    for match in _HTML_TAG.finditer(_HTML_COMMENT.sub("", html)):
+    closed = html.rfind("-->") + 3  # no comment ends after it, so none is looked for there
+    for match in _HTML_TAG.finditer(_HTML_COMMENT.sub("", html[:closed]) + html[closed:]):
         closing, name, attributes = match.groups()
         if not (name[0].isupper() or name.lower() in _BLOCK_TAGS):
             continue

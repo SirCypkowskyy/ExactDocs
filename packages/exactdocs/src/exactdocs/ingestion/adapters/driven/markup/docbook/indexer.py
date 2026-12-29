@@ -16,7 +16,8 @@ from exactdocs.ingestion.adapters.driven.markup.docbook._source import parsed, t
 from exactdocs.ingestion.adapters.driven.markup.docbook.converter import DocBookConverter
 from exactdocs.ingestion.adapters.driven.markup.markdown_writer import shown_text, slug
 from exactdocs.ingestion.constants._markup import _DOCBOOK_SUFFIXES
-from exactdocs.ingestion.models import NotThisMarkup
+from exactdocs.ingestion.errors import FileTooSlowError
+from exactdocs.ingestion.models import NotThisMarkup, time_limit
 from exactdocs.ingestion.ports import IncludedFiles
 
 
@@ -31,6 +32,9 @@ class DocBookIndexer:
     def index(self, sources: Iterable[tuple[str, str]], files: IncludedFiles) -> DocBookConverter:
         """Index a version's DocBook files; see the ``MarkupIndexer`` port.
 
+        Each file gets its own ``time_limit`` for its declarations and for its titles. One that
+        runs out of time is left out from there on, and its conversion raises the error.
+
         Args:
             sources: Each file's path and text; read twice.
             files: Reads the parameter entity files their DOCTYPEs name.
@@ -43,14 +47,25 @@ class DocBookIndexer:
         for path, source in sources:
             index.paths.add(path)
             try:
-                root, parts, index.unread[path] = parameters.declared(path, source)
+                with time_limit():
+                    root, parts, index.unread[path] = parameters.declared(path, source)
             except ET.ParseError:
                 continue  # its conversion says so
+            except FileTooSlowError:
+                index.slow.add(path)
+                continue
             index.entities.add(path, parts, 0)  # the texts are parts of the files read
             if root in {"book", "set"}:
                 index.books.add(path, parts, 0)
         for path, source in sources:
-            found = self._outlined(path, source, index)
+            if path in index.slow:
+                continue
+            try:
+                with time_limit():
+                    found = self._outlined(path, source, index)
+            except FileTooSlowError:
+                index.slow.add(path)
+                continue
             text = sum(len(t.label) + len(t.text) + len(t.anchor) for t in found.values())
             index.targets.add(path, [found], text)
         return DocBookConverter(index=index)

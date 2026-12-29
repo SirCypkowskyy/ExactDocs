@@ -27,6 +27,7 @@ from exactdocs.ingestion.errors._jobs import (
 )
 from exactdocs.ingestion.errors._limits import (
     FilesOverBudgetError,
+    FileTooSlowError,
     ImportTooLargeError,
     PreviewBusyError,
     RepositoryTooLargeError,
@@ -83,6 +84,7 @@ __all__ = [
     "CredentialProblem",
     "CredentialsRequiredError",
     "EmbeddingUnavailableError",
+    "FileTooSlowError",
     "FilesOverBudgetError",
     "GitNotInstalledError",
     "HostKeyChangedError",

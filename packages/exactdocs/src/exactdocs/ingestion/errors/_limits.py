@@ -5,7 +5,8 @@ from exactdocs.ingestion.constants._git import (
     FETCH_FILES_SETTING,
     TREE_LISTING_SETTING,
 )
-from exactdocs_kernel import BusyError, ValidationError
+from exactdocs.ingestion.constants._models import MAX_FILE_SECONDS
+from exactdocs_kernel import BusyError, DomainError, ValidationError
 
 
 def _size(limit: int) -> str:
@@ -117,3 +118,13 @@ class ImportTooLargeError(ValidationError):
         super().__init__(
             f"the selected articles are larger than {limit // 2**20} MiB: narrow the paths"
         )
+
+
+class FileTooSlowError(DomainError):
+    """One file took longer to parse, convert or chunk than a file may: it is left out."""
+
+    code = "file_too_slow"
+
+    def __init__(self) -> None:
+        """Name the time limit that was passed."""
+        super().__init__(f"took longer than {MAX_FILE_SECONDS} seconds to parse or chunk")

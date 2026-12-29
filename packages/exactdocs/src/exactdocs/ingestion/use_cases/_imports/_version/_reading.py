@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from exactdocs.ingestion.constants._use_cases import _CASE_CLASH
@@ -17,9 +18,11 @@ from exactdocs.ingestion.models import (
     converted_key,
     needs_conversion,
 )
-from exactdocs.ingestion.ports.driven import GitGateway, JobProgress
+from exactdocs.ingestion.ports.driven import GitGateway, IncludedFiles, JobProgress, MarkupConverter
 from exactdocs.ingestion.use_cases._imports._markup import MarkupReaders
+from exactdocs.ingestion.use_cases._imports._parsing._articles import one_file, shown_path
 from exactdocs.ingestion.use_cases._imports._parsing._batch_input import BatchInput
+from exactdocs.ingestion.use_cases._imports._parsing._unparsable import Unparsable
 from exactdocs.ingestion.use_cases._imports._reading._converters import VersionConverters
 from exactdocs.ingestion.use_cases._imports._reading._files import load_file
 from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFiles
@@ -143,20 +146,23 @@ class BatchReader:
                 result.append(Skip(code=ProblemCode.UNREADABLE, reason=reason))
                 continue
             files = CheckoutFiles(folder=folder, limit=self.max_article_bytes)
-            converted = await asyncio.to_thread(converter.convert, path, text, files)
+            converted = await asyncio.to_thread(
+                one_file, shown_path(path), partial(self._article, converter, path, text, files)
+            )
             used += files.used
             if used > self.max_import_bytes:
                 raise ImportTooLargeError(self.max_import_bytes)
-            if isinstance(converted, NotThisMarkup):
+            if isinstance(converted, NotThisMarkup | Unparsable):
                 result.append(Skip(code=ProblemCode.UNPARSABLE, reason=converted.reason))
                 continue
-            key = converted_key(path, text, files.read_files, converter.version, converted.used)
-            result.append((path, key, converted_article(path, converted)))
+            article, others = converted
+            key = converted_key(path, text, files.read_files, converter.version, others)
+            result.append((path, key, article))
         return result, used
 
     async def _with_includes(
         self, folder: Path, item: tuple[str, str, str], selection: PathSelection
-    ) -> tuple[tuple[str, str, str | ExpandedSource], int]:
+    ) -> tuple[tuple[str, str, str | ExpandedSource] | Skip, int]:
         """Expand the includes of one Markdown file.
 
         Args:
@@ -165,17 +171,42 @@ class BatchReader:
             selection: The library's paths.
 
         Returns:
-            The file, its text expanded and keyed by the files read when it has includes; and the
-            bytes those files had.
+            The file, its text expanded and keyed by the files read when it has includes, or why
+            it is left out; and the bytes those files had.
         """
         if self.markup.includes is None:
             return item, 0
         path, blob_sha, text = item
         files = CheckoutFiles(folder=folder, limit=self.max_article_bytes, within=selection)
-        expanded = await asyncio.to_thread(self.markup.includes.expand, path, text, files)
+        expanded = await asyncio.to_thread(
+            one_file, shown_path(path), partial(self.markup.includes.expand, path, text, files)
+        )
+        if isinstance(expanded, Unparsable):
+            return Skip(code=ProblemCode.UNPARSABLE, reason=expanded.reason), files.used
         if expanded is None:
             return item, 0
         key = blob_sha
         if files.read_files:  # another text than the blob's: it changes with those files
             key = converted_key(path, text, files.read_files, self.markup.includes.version)
         return (path, key, expanded), files.used
+
+    @staticmethod
+    def _article(
+        converter: MarkupConverter, path: str, text: str, files: IncludedFiles
+    ) -> tuple[ParsedArticle, Sequence[str]] | NotThisMarkup:
+        """Convert one file and read the Markdown it gives.
+
+        Args:
+            converter: The converter of its markup.
+            path: The file's repository path.
+            text: Its text.
+            files: Reads the files its includes name.
+
+        Returns:
+            The article and what else it was made from (``ConvertedArticle.used``), or why the file
+            is not in that markup.
+        """
+        converted = converter.convert(path, text, files)
+        if isinstance(converted, NotThisMarkup):
+            return converted
+        return converted_article(path, converted), converted.used

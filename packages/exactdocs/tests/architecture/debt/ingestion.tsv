@@ -9,7 +9,6 @@ packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	class-helper	_is_json_safe	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	wrong-declaration	NotJsonSafeError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	wrong-declaration	_FrontMatterLoader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_markdown.py	single-importer	admonition_block	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_markdown.py	single-importer	markdown_include_problems	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_versions.py	single-importer	compose_renames	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_versions.py	single-importer	instruction_candidates	1	packages/exactdocs/src/exactdocs/ingestion/models.py
