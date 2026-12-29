@@ -14,6 +14,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.server.auth import AccessToken
 from mcp.shared.exceptions import MCPError as McpError
+from psycopg.errors import DiskFull, QueryCanceled, StatementTooComplex, TooManyConnections
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
@@ -421,12 +422,28 @@ async def test_domain_errors_pass_as_tool_errors_with_their_message(
     assert code in str(result.content)
 
 
+def sqlite_error(message: str, code: int) -> sqlite3.OperationalError:
+    """An error as the driver raises it, with SQLite's result code."""
+    error = sqlite3.OperationalError(message)
+    error.sqlite_errorcode = code
+    return error
+
+
+def raised_after(error: Exception, earlier: Exception) -> Exception:
+    """``error`` as raised while ``earlier`` was handled: its context, not its cause."""
+    error.__context__ = earlier
+    return error
+
+
 @pytest.mark.parametrize(
     ("error", "code"),
     [
         (RuntimeError("secret internals"), "internal_error"),
         (sqlite3.OperationalError("no such table: secret internals"), "internal_error"),
-        (sqlite3.OperationalError("database is locked: secret internals"), PASSING),
+        (sqlite_error("no such column: locked", sqlite3.SQLITE_ERROR), "internal_error"),
+        (sqlite_error("database or disk is full", sqlite3.SQLITE_FULL), "internal_error"),
+        (sqlite_error("secret internals", sqlite3.SQLITE_BUSY_SNAPSHOT), PASSING),
+        (sqlite_error("secret internals", sqlite3.SQLITE_LOCKED), PASSING),
         (TimeoutError("secret internals"), PASSING),
         (ConnectionResetError("secret internals"), PASSING),
         (PoolTimeoutError("secret internals"), PASSING),
@@ -435,6 +452,13 @@ async def test_domain_errors_pass_as_tool_errors_with_their_message(
             OperationalError("secret internals", {}, sqlite3.OperationalError("no such column")),
             "internal_error",
         ),
+        (OperationalError("secret internals", {}, TooManyConnections()), PASSING),
+        (OperationalError("secret internals", {}, QueryCanceled()), PASSING),
+        (OperationalError("secret internals", {}, DiskFull()), "internal_error"),
+        (OperationalError("secret internals", {}, StatementTooComplex()), "internal_error"),
+        (ExceptionGroup("secret internals", [TimeoutError(), ConnectionResetError()]), PASSING),
+        (ExceptionGroup("secret internals", [TimeoutError(), KeyError()]), "internal_error"),
+        (raised_after(KeyError("secret internals"), TimeoutError()), "internal_error"),
     ],
 )
 async def test_an_unexpected_error_says_whether_to_retry_and_is_masked(
@@ -461,6 +485,30 @@ async def test_an_unexpected_error_says_whether_to_retry_and_is_masked(
     assert "list_libraries" in logged[0].getMessage()
     assert logged[0].exc_info
     assert logged[0].exc_info[1] is error
+
+
+async def test_a_failure_before_the_tool_runs_is_answered_the_same_way(
+    container: Container, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#1200: a database busy while the library's name is looked up is a tool error too."""
+
+    async def boom(_: object) -> None:
+        message = "secret internals"
+        raise TimeoutError(message)
+
+    broken = replace(container, retrieval=replace(container.retrieval, resolve_library_name=boom))
+    async with broken.running(), Client(build_mcp(broken)) as mcp:
+        result = await mcp.call_tool(
+            "search_docs", {"library": "payments", "query": "x"}, raise_on_error=False
+        )
+
+    text = str(result.content)
+    assert result.is_error
+    assert f"{PASSING}: " in text
+    assert "secret internals" not in text
+    reference = re.search(r"reference ([0-9a-f]{16})", text)
+    assert reference
+    assert reference[1] in caplog.text
 
 
 async def test_tool_schemas_match_the_snapshot(container: Container) -> None:

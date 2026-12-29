@@ -6,7 +6,8 @@ import sqlite3
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from fastmcp.exceptions import ResourceError, ToolError
+from fastmcp.exceptions import DisabledError, FastMCPError, ResourceError, ToolError
+from fastmcp.exceptions import NotFoundError as UnknownToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from mcp.shared.exceptions import MCPError
 from sqlalchemy.exc import DBAPIError, OperationalError
@@ -15,6 +16,8 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from exactdocs.bootstrap.constants import RESOURCE_NOT_FOUND
 from exactdocs.bootstrap.serving.constants import (
     INTERNAL_TOOL_ERROR,
+    PASSING_SQLITE_CODES,
+    PASSING_SQLSTATES,
     REQUEST_ID_BYTES,
     UNAVAILABLE_TOOL_ERROR,
 )
@@ -50,15 +53,20 @@ class DomainErrorsAsToolErrors(Middleware):
             return await call_next(context)
         except ToolError as exc:
             # FastMCP has already wrapped the tool's exception (masked); the original is the cause.
-            cause = exc.__cause__
-            if cause is None:  # the tool's own words for the agent
+            if exc.__cause__ is None:  # the tool's own words for the agent
                 raise
-            if not isinstance(cause, DomainError):
-                raise ToolError(self._unexpected(context.message.name, cause)) from cause
-            message = f"{cause.code}: {cause}"
-            if isinstance(cause, BusyError):  # e.g. `preview_busy: try again in 5 s`
-                message = f"{cause.code}: try again in {cause.retry_after} s"
-            raise ToolError(message) from cause
+            cause = exc.__cause__
+        except Exception as exc:
+            # Raised before the tool ran, e.g. while a library's name was looked up.
+            if isinstance(exc, FastMCPError | UnknownToolError | DisabledError | MCPError):
+                raise  # FastMCP answers these itself
+            cause = exc
+        if not isinstance(cause, DomainError):
+            raise ToolError(self._unexpected(context.message.name, cause)) from cause
+        message = f"{cause.code}: {cause}"
+        if isinstance(cause, BusyError):  # e.g. `preview_busy: try again in 5 s`
+            message = f"{cause.code}: try again in {cause.retry_after} s"
+        raise ToolError(message) from cause
 
     async def on_read_resource(
         self, context: MiddlewareContext[Any], call_next: CallNext[Any, Any]
@@ -119,29 +127,33 @@ class DomainErrorsAsToolErrors(Middleware):
         text = UNAVAILABLE_TOOL_ERROR if passing else INTERNAL_TOOL_ERROR
         return text.format(reference=reference)
 
-    @staticmethod
-    def _is_passing(error: BaseException) -> bool:
+    @classmethod
+    def _is_passing(cls, error: BaseException) -> bool:
         """Tell whether the same call may work in a moment: a timeout, or a busy or lost database.
 
         Args:
-            error: What the tool raised; its causes are looked at too.
+            error: What the tool raised; its causes are looked at too, but not an error it was
+                merely raised after (``__context__``): a bug in a fallback fails every time.
 
         Returns:
-            True when an error of the chain is a passing one.
+            True when an error of the chain is a passing one; for a group, when each of its
+            errors is.
         """
         seen: set[int] = set()
         link: BaseException | None = error
         while link is not None and id(link) not in seen:
             seen.add(id(link))
+            if isinstance(link, BaseExceptionGroup):
+                return all(cls._is_passing(member) for member in link.exceptions)
             if isinstance(link, TimeoutError | ConnectionError | PoolTimeoutError):
                 return True
             if isinstance(link, DBAPIError) and link.connection_invalidated:
                 return True
-            if isinstance(link, OperationalError) and not isinstance(
-                link.orig, sqlite3.OperationalError
-            ):
-                return True  # PostgreSQL: the server is gone, restarting or out of connections
-            if isinstance(link, sqlite3.OperationalError):
-                return "locked" in str(link) or "busy" in str(link)
-            link = link.__cause__ or link.__context__
+            if isinstance(link, sqlite3.Error):
+                return getattr(link, "sqlite_errorcode", 0) & 0xFF in PASSING_SQLITE_CODES
+            if isinstance(link, OperationalError) and not isinstance(link.orig, sqlite3.Error):
+                # PostgreSQL; a connection that could not be made has no SQLSTATE
+                state = getattr(link.orig, "sqlstate", None)
+                return state is None or state in PASSING_SQLSTATES
+            link = link.__cause__
         return False
