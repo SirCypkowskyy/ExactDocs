@@ -1,7 +1,7 @@
 """Qdrant for the external index contract suites and the Qdrant scenario (#355).
 
 ``EXACTDOCS_TEST_QDRANT_URL`` names a Qdrant server (CI: the pinned ``qdrant/qdrant`` service;
-locally ``docker run -p 6333:6333 qdrant/qdrant:v1.20.0`` and ``http://127.0.0.1:6333``), and
+locally ``docker run -p 6333:6333 qdrant/qdrant:v1.21.0`` and ``http://127.0.0.1:6333``), and
 ``EXACTDOCS_TEST_QDRANT_API_KEY`` its API key when it requires one. Without the URL the Qdrant
 cases are left out. ``:memory:`` runs the client's in-process local mode instead, an
 approximation for a machine without Docker (it ignores payload indexes): CI uses the server.
