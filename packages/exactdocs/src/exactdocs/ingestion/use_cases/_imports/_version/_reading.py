@@ -11,6 +11,7 @@ from exactdocs.ingestion.models import (
     ExpandedSource,
     NotThisMarkup,
     ParsedArticle,
+    PathSelection,
     ProblemCode,
     converted_article,
     converted_key,
@@ -98,6 +99,7 @@ class BatchReader:
         converters: VersionConverters,
         read: list[tuple[str, str, str] | Skip],
         used: int,
+        selection: PathSelection,
     ) -> tuple[list[tuple[str, str, str | ExpandedSource | ParsedArticle] | Skip], int]:
         """Convert the files read in other markups into articles, keyed by what they depend on.
 
@@ -111,6 +113,7 @@ class BatchReader:
             converters: The version's converters.
             read: Each file's ``(path, blob SHA, text)`` or skip.
             used: The bytes of text used so far.
+            selection: The library's paths, which a Markdown file's includes must be inside.
 
         Returns:
             The same list, a converted file as ``(path, key, article)``, and the bytes used.
@@ -124,7 +127,7 @@ class BatchReader:
                 result.append(item)
                 continue
             if not needs_conversion(item[0]):
-                markdown, size = await self._with_includes(folder, item)
+                markdown, size = await self._with_includes(folder, item, selection)
                 used += size
                 if used > self.max_import_bytes:
                     raise ImportTooLargeError(self.max_import_bytes)
@@ -152,13 +155,14 @@ class BatchReader:
         return result, used
 
     async def _with_includes(
-        self, folder: Path, item: tuple[str, str, str]
+        self, folder: Path, item: tuple[str, str, str], selection: PathSelection
     ) -> tuple[tuple[str, str, str | ExpandedSource], int]:
         """Expand the includes of one Markdown file.
 
         Args:
             folder: The checkout's folder.
             item: Its ``(path, blob SHA, text)``.
+            selection: The library's paths.
 
         Returns:
             The file, its text expanded and keyed by the files read when it has includes; and the
@@ -167,7 +171,7 @@ class BatchReader:
         if self.markup.includes is None:
             return item, 0
         path, blob_sha, text = item
-        files = CheckoutFiles(folder=folder, limit=self.max_article_bytes)
+        files = CheckoutFiles(folder=folder, limit=self.max_article_bytes, within=selection)
         expanded = await asyncio.to_thread(self.markup.includes.expand, path, text, files)
         if expanded is None:
             return item, 0

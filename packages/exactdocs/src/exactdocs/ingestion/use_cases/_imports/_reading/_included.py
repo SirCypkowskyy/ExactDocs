@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from exactdocs.ingestion.constants import MAX_INCLUDES
-from exactdocs.ingestion.models import IncludeRefused
+from exactdocs.ingestion.models import IncludeRefused, PathSelection
 from exactdocs.ingestion.use_cases._imports._reading._files import load_file, through_a_link
 from exactdocs.ingestion.use_cases._imports._skips import Skip
 
@@ -15,13 +15,16 @@ class CheckoutFiles:
 
     Each file is read as an article is (a plain file, decoded the same way, at most ``limit``
     bytes); together they may take at most ``limit`` bytes and ``MAX_INCLUDES`` files. A file
-    outside the checkout (the selected paths) is not fetched.
+    outside the checkout (the selected paths, the root README and ``context7.json``) is not fetched.
     """
 
     folder: Path
     """The checkout's folder."""
     limit: int
     """The most bytes one file, and all of them together, may have."""
+    within: PathSelection = field(default_factory=PathSelection)
+    """The paths a file must be inside, by default any: a DocFX include reads no root README that
+    only the checkout brought. reStructuredText and AsciiDoc includes have always read it."""
     read_files: list[tuple[str, str]] = field(default_factory=list)
     """``(path, text)`` of every file read, in order."""
     used: int = 0
@@ -63,7 +66,7 @@ class CheckoutFiles:
         try:
             if through_a_link(self.folder, path):
                 return "not a regular file"
-            if not (self.folder / path).is_file():
+            if not (self.within.covers(path) and (self.folder / path).is_file()):
                 return "not among the imported files"
         except OSError:
             return "unreadable"

@@ -91,7 +91,9 @@ class Expansion:
             self.repeats.notes.append(f"include {shown}{nested}: {reason}")
             return None
         text = text.replace("\r\n", "\n").replace("\r", "\n")
-        body = self.expanded(text[front_matter_length(text) :].strip("\n").rstrip(), (*chain, path))
+        body = text[front_matter_length(text) :].strip("\n")
+        blank = body.find("\n", len(body.rstrip()))  # the last line keeps a hard break's spaces
+        body = self.expanded(body if blank < 0 else body[:blank], (*chain, path))
         return rebased(body, posixpath.dirname(path), folder, self.repeats)
 
     def _read(self, path: str) -> str | IncludeRefused:

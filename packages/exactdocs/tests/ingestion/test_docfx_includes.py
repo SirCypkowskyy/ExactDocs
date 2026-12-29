@@ -83,6 +83,10 @@ def test_an_include_fits_where_it_stands(before: str, after: str, text: str) -> 
         f"Write `{DIRECTIVE}` there.\n",
         f"Write ``a ` {DIRECTIVE}`` there.\n",
         f"A \\` mark, then `{DIRECTIVE}` there.\n",
+        f"\\``{DIRECTIVE}`\n",
+        f"\\```{DIRECTIVE}``\n",
+        f"Write `a \\` b `{DIRECTIVE}` there.\n",
+        f"| a | b |\n|---|---|\n| ` | a \\| `{DIRECTIVE}` |\n",
         f"A\rb\rc\rd\re.\n\n~~~\n{DIRECTIVE}\n~~~\n",
     ],
 )
@@ -97,6 +101,9 @@ def test_a_directive_in_code_stays(source: str) -> None:
         "- A ` here.\n- {}\n- A ` there.\n",
         "# A ` here\n{}\n# A ` there\n",
         "| a | b |\n|---|---|\n| ` | x |\n| {} | x |\n| ` | x |\n",
+        "| a | b | c |\n|---|---|---|\n| ` | {} | ` |\n",
+        "| ` | {} | ` |\n|---|---|---|\n",
+        "A \\`` here, {} and `` there.\n",
         "A \\` here, {} and \\` there.\n",
     ],
 )
@@ -193,6 +200,13 @@ def test_an_indented_include_keeps_its_hard_breaks(before: str, lead: str) -> No
     assert expanded.text == (
         f"{before}One\n{lead}Two  \n{lead}Three\n{lead.rstrip()}\n{lead}Four\n"
     )
+
+
+@pytest.mark.parametrize("end", ["", "\n", "\n\n", "\n  \n\t\n"])
+def test_a_hard_break_at_the_end_of_an_included_file_stays(end: str) -> None:
+    expanded = expand(f"{DIRECTIVE}\nNext.\n", {PART: f"One.  {end}"})
+
+    assert expanded.text == "One.  \nNext.\n"
 
 
 def test_includes_nest_only_so_deep() -> None:

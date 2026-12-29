@@ -134,5 +134,7 @@ LINK_TARGET: Final[re.Pattern[str]] = re.compile(
 after the target but a title, and no footnote."""
 BACKTICKS: Final[re.Pattern[str]] = re.compile(r"`+")
 """A run of backticks: one that opens or closes inline code."""
+CELL_END: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
+"""A pipe that ends a table cell, also between backticks, as the Markdown parser splits a row."""
 LINE_END: Final[re.Pattern[str]] = re.compile(r"\r\n?|\n")
 """A line's end as the Markdown parser counts lines: not at U+2028 or a form feed."""
