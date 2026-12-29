@@ -195,6 +195,19 @@ as JSON, so such a client hands its model the JSON, with snippets instead of who
 | `resolve-library-id`, `query-docs` | the notice, then context7's text | none, as in context7 |
 | `view_article`, `view_search` | the notice, then the text fallback | `notice`, then the UI (see [MCP Apps](#mcp-apps)) |
 
+## When a tool fails
+
+An error the server expects (`not_found`, `mode_unavailable`, `busy`...) starts with its code and says
+what to change. Any other failure is one of two:
+
+| Code | What happened | What to do |
+|---|---|---|
+| `temporarily_unavailable` | a timeout, or a database that is busy, restarting or out of connections or memory | try the same call again once, in about 10 s |
+| `internal_error` | a failure the server did not expect | do not repeat the call: it will most likely fail again |
+
+Both end with a reference, such as `reference 3f9c0a51d2b7e846`. The server's log has the whole error
+under the same reference; the error's own text is never sent to the agent.
+
 ## MCP Apps
 
 Hosts that support [MCP Apps](https://gofastmcp.com/apps/overview), such as Claude and ChatGPT,

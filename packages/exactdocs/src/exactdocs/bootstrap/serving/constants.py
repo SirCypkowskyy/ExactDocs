@@ -5,6 +5,7 @@ Paths, probes, the REST envelope, MCP tool arguments, the usage meter and the re
 """
 
 import re
+import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -79,6 +80,41 @@ REQUEST_ID_HEADER: Final[str] = "X-Request-Id"
 """Header of every HTTP answer with the ID the server gave the request."""
 REQUEST_ID_BYTES: Final[int] = 8
 """Random bytes in a request ID: 16 hex digits, short enough to read out."""
+UNAVAILABLE_TOOL_ERROR: Final[str] = (
+    "temporarily_unavailable: the server could not answer in time. Try the same call again once, "
+    "in about 10 s; if it fails again, tell the user (reference {reference})"
+)
+"""What an agent reads when a tool failed on a timeout or a busy or lost database (#1200)."""
+INTERNAL_TOOL_ERROR: Final[str] = (
+    "internal_error: the server failed on this call. The same call will most likely fail again: "
+    "do not repeat it, tell the user (reference {reference})"
+)
+"""What an agent reads when a tool failed in a way the server did not expect (#1200)."""
+PASSING_SQLITE_CODES: Final[frozenset[int]] = frozenset(
+    {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
+)
+"""SQLite's primary result codes of a failure that passes: another connection holds the lock."""
+PASSING_SQLSTATES: Final[frozenset[str]] = frozenset(
+    {
+        "08000",  # connection exception
+        "08001",  # the client could not connect
+        "08003",  # the connection does not exist
+        "08004",  # the server refused the connection
+        "08006",  # connection failure
+        "40001",  # serialization failure
+        "40P01",  # deadlock
+        "53200",  # out of memory
+        "53300",  # too many connections
+        "55P03",  # lock not available
+        "57014",  # query canceled, by the statement timeout
+        "57P01",  # admin shutdown
+        "57P02",  # crash shutdown
+        "57P03",  # cannot connect now: starting up or shutting down
+        "57P05",  # idle session timeout
+    }
+)
+"""PostgreSQL's codes of a failure that passes. The driver has the same exception class for a full
+disk or a statement over a limit, which fail again."""
 V1_PREFIX: Final[str] = "/api/v1"
 """Path prefix of version 1 of the REST API."""
 OPENAPI_PATH: Final[str] = f"{V1_PREFIX}/openapi.json"
