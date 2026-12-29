@@ -110,10 +110,10 @@ _CODE_ROLES: Final[frozenset[str]] = frozenset(
         "samp",
         "token",
         "manpage",
-        "code",
     }
 )
-"""Sphinx roles whose text is shown as code."""
+"""Sphinx roles whose text is shown as code. ``code`` is docutils' own: it keeps the text as written
+and has the options of the roles files make from it (``.. role:: py(code)``)."""
 _TEXT_ROLES: Final[frozenset[str]] = frozenset({"term", "dfn", "guilabel", "menuselection", "abbr"})
 """Sphinx roles whose text is shown as plain text (``abbr``: without its explanation)."""
 _LINK_ROLES: Final[frozenset[str]] = frozenset({"ref", "numref", "doc", "download"})

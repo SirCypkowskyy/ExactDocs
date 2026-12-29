@@ -675,6 +675,27 @@ def test_substitutions_repeated_inside_each_other_are_counted_once() -> None:
     assert "substitutions past" in converted.problems[0]
 
 
+@pytest.mark.parametrize(
+    "code", ["std::vector<int>", r"\d+", "a <b>", "~a.b()", "x = 1", "<b>f(x)</b>"]
+)
+@pytest.mark.parametrize(
+    "definition",
+    [
+        ".. role:: py(code)\n   :language: python",
+        ".. role:: py(code)\n   :class: highlight\n   :language: none",
+        ".. role:: py(code)",
+    ],
+)
+def test_code_in_a_role_is_kept_as_written(definition: str, code: str) -> None:
+    converted = convert(f"{definition}\n\nUse :py:`{code}` or :code:`{code}`.\n")
+    assert (converted.body, converted.problems) == (f"Use `{code}` or `{code}`.\n", ())
+
+
+def test_a_role_with_raw_html_shows_it_as_code() -> None:
+    source = ".. role:: html(raw)\n   :format: html\n\nA :html:`<script>x()` b.\n"
+    assert body(source) == "A `<script>x()` b.\n"
+
+
 def test_superscripts_keep_their_meaning() -> None:
     text = body("2\\ :sup:`32` bytes, x\\ :superscript:`n+1`, H\\ :sub:`2`\\ O\n")
     assert text == "2^32 bytes, x^(n+1), H2O\n"
