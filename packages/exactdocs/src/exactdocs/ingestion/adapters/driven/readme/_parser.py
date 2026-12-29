@@ -2,15 +2,13 @@
 
 from dataclasses import dataclass
 
-from markdown_it import MarkdownIt
-
 from exactdocs.ingestion.adapters.driven.readme._logos import readme_logos
 from exactdocs.ingestion.adapters.driven.readme._text import inline_text
 from exactdocs.ingestion.adapters.driven.readme._title import readme_title
 from exactdocs.ingestion.constants import README_DESCRIPTION_MAX, README_TITLE_MAX
-from exactdocs.ingestion.models import ReadmeSummary, parse_article
+from exactdocs.ingestion.models import ReadmeSummary, commonmark_parser, parse_article
 
-_readme_markdown = MarkdownIt("commonmark").enable("table")  # a table is not a description
+_readme_markdown = commonmark_parser().enable("table")  # a table is not a description
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
