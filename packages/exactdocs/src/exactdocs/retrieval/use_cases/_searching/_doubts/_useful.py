@@ -40,7 +40,7 @@ async def useful_hits(
         matched); and the chunks read, by ID, for the later stages.
     """
     stored = await chunks_of(chunks, version, answer, read)
-    seen: dict[str, tuple[str, tuple[str, ...], ChunkId]] = {}
+    seen: dict[str, tuple[str, set[tuple[str, ...]]]] = {}  # its first article, the paths kept
     kept = []
     for hit in answer.hits:
         if hit.chunk_id in stored:  # one gone since the search is the caller's to count
@@ -48,9 +48,10 @@ async def useful_hits(
             if _bare_heading(chunk):
                 continue
             article, path = stored[hit.chunk_id].row.article_path, chunk.heading_path
-            first = seen.setdefault(chunk.content.strip(), (article, path, hit.chunk_id))
-            if first[2] != hit.chunk_id and (first[0] != article or first[1] == path):
+            first, paths = seen.setdefault(chunk.content.strip(), (article, set()))
+            if first != article or path in paths:
                 continue
+            paths.add(path)
         kept.append(hit)
     return replace(answer, hits=tuple(kept)), stored
 

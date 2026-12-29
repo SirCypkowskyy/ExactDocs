@@ -89,7 +89,8 @@ def default(library: str, source: str) -> SearchableVersion:
     )
 
 
-async def module(articles: dict[str, list[str]]) -> RetrievalModule:
+async def module(articles: dict[str, list[str]], headings: Sequence[str] = ()) -> RetrievalModule:
+    """An index of the articles' chunks, each under a heading of its own unless told which."""
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
     built = RetrievalModule.build(
@@ -121,8 +122,8 @@ async def module(articles: dict[str, list[str]]) -> RetrievalModule:
                     blob_sha=path,
                     chunks=[
                         ChunkIn(
-                            heading_path=[f"Part {i}"],
-                            occurrence_index=0,
+                            heading_path=[headings[i] if headings else f"Part {i}"],
+                            occurrence_index=headings[:i].count(headings[i]) if headings else 0,
                             content=content,
                             content_hash=f"{path}-{i}",
                             anchor=f"part-{i}",
@@ -194,12 +195,22 @@ async def test_the_same_text_under_two_headings_of_one_article_is_two_results() 
     assert {tuple(r.heading_path) for r in found.results} == {("Part 0",), ("Part 1",)}
 
 
+async def test_a_text_repeated_under_its_second_heading_is_left_out_too() -> None:
+    retrieval = await module({"api.md": ["A token."] * 4}, headings=["A", "B", "B", "A"])
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token"))
+
+    assert sorted(r.heading_path[0] for r in found.results) == ["A", "B"]
+
+
 @pytest.mark.parametrize(
     ("content", "shown"),
     [
         ("## Install\n\n    # apt install token\n", True),  # a root prompt in indented code
         ("#1234 token\n#1235 token\n", True),
         ("#define TOKEN 1\n", True),
+        ("#\u00a0token configuration is required.\n", True),  # no heading in CommonMark
+        ("#\tToken\n", False),
         ("Part 0\n======\n", False),
         ("# Token\n\n## Use a token\n", False),
     ],

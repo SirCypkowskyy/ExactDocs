@@ -54,7 +54,9 @@ def _search_lines(searched: SearchDocsTextResult) -> tuple[str, list[str]]:
     """The head line of a search's text, and each result's line without its chunk.
 
     Paths and headings are untrusted repository text, flattened to one line. A result's line ends
-    with its source link while the links, best first, fit the budget with every line listed.
+    with its source link while the links, best first, fit the budget with every line listed. The
+    words missing and the related libraries come before the links, each when it fits too: a query
+    may hold a word of 1,000 characters.
 
     Args:
         searched: The search.
@@ -72,18 +74,23 @@ def _search_lines(searched: SearchDocsTextResult) -> tuple[str, list[str]]:
         head += f" {MORE_MATCHES}"
     if note := FALLBACK_NOTES.get(found.retrieval.fallback_reason or ""):
         head += f" {note}"
-    if found.missing_words:
-        words = ", ".join(one_line(word) for word in found.missing_words)
-        head += f" None of these results holds: {words}. They may not answer that part."
-    if found.related_libraries:
-        others = ", ".join(one_line(library) for library in found.related_libraries)
-        head += f" Other libraries from the same repository: {others}."
     lines = [
         f"{place}. {one_line(' > '.join([r.result.article_path, *r.result.heading_path]))} "
         f"[chunk {r.result.chunk_id}, part {r.result.position + 1} of {r.result.total}]"
         for place, r in enumerate(searched.ranked, 1)
     ]
     room = searched.token_budget * CHARS_PER_TOKEN - _overhead(searched, head, lines)
+    doubts = []
+    if found.missing_words:
+        words = ", ".join(one_line(word) for word in found.missing_words)
+        doubts.append(f" None of these results holds: {words}. They may not answer that part.")
+    if found.related_libraries:
+        others = ", ".join(one_line(library) for library in found.related_libraries)
+        doubts.append(f" Other libraries from the same repository: {others}.")
+    for doubt in doubts:
+        if len(doubt) <= room:
+            head += doubt
+            room -= len(doubt)
     for i, r in enumerate(searched.ranked):
         link = f" {one_line(r.result.source_url)}" if r.result.source_url else ""
         if len(link) <= room:

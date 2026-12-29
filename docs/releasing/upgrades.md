@@ -53,7 +53,8 @@ started by hand (see [Fast and integration tests](tests.md#when-ci-runs-them)).
 2. This build starts on the same directory. It must migrate it to its head revision and serve the
    same libraries, articles and search results to the same API token. When the search index
    format changed between the two (`search_index_format` in `/api/health`), the ranking changed
-   on purpose and searches are not compared.
+   on purpose and searches are not compared. A search's `coverage.candidates` may grow, because
+   it is a lower bound and a release may rank deeper; a lower count fails.
 3. Last, `exactdocs reindex` runs while that server keeps answering searches.
 
 Run it locally with `python3 deploy/upgrade_check.py` (`--previous X.Y.Z` to pick the release).

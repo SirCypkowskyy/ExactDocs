@@ -9,8 +9,9 @@ RESULT_SPARES: Final[int] = 5
 """Chunks a search ranks beyond its limit, to take the places of the bare headings and repeated
 texts it leaves out (#1202). When more are left out, it ranks once more, as deep as
 ``PATH_PREFIX_POOL``."""
-ATX_HEADING: Final[re.Pattern[str]] = re.compile(r" {0,3}#{1,6}(?:\s|$)")
-"""The start of a heading line (``## Title``), not ``#1234`` or a comment in indented code."""
+ATX_HEADING: Final[re.Pattern[str]] = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
+"""The start of a heading line (``## Title``), not ``#1234``, a comment in indented code
+or ``#`` and a non-breaking space, which Markdown reads as text."""
 MAX_MISSING_WORDS: Final[int] = 10
 """Most words a search names as held by none of its results (#1199)."""
 MAX_RELATED_LIBRARIES: Final[int] = 5

@@ -3683,9 +3683,10 @@ export interface components {
         readonly CoverageOut: {
             /**
              * Candidates
-             * @description Lower bound: matching chunks the search looked at (`bm25`: at most `limit` + 1, or the
-             *     reranker's top N + 1 when that is more; `hybrid`: the chunks of its BM25 and vector halves,
-             *     each counted once).
+             * @description Lower bound: matching chunks the search looked at, also those it left out (bare headings,
+             *     repeated texts). It may rank deeper than `limit` to replace them or for a reranker, so this
+             *     can exceed `limit` + 1 (`hybrid`: the chunks of its BM25 and vector halves, each counted
+             *     once).
              */
             readonly candidates: number;
             /**
