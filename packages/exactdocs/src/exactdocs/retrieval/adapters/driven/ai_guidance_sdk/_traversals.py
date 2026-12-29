@@ -14,6 +14,7 @@ from pydantic_ai_harness.repo_context import RepoContext
 
 from exactdocs.retrieval.constants._agents import (
     GUIDANCE_CHUNK_READ,
+    GUIDANCE_EXCLUDED_FOLDERS,
     GUIDANCE_FOLDER_READS,
     GUIDANCE_LISTING,
     GUIDANCE_ROOT,
@@ -125,6 +126,7 @@ def guidance_capabilities(guidance: GuidanceFiles) -> list[AbstractCapability[ob
             walk_up=None,  # /repo is the whole repository: nothing above it to look for
             nested_traversal=True,
             nested_inject="contents",
+            nested_exclude=GUIDANCE_EXCLUDED_FOLDERS,
         ),
         Traversals(skip_root=guidance.trusted),
     ]
