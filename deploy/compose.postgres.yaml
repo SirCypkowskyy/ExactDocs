@@ -10,6 +10,7 @@ services:
       POSTGRES_USER: exactdocs
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: exactdocs
+    shm_size: 1gb # parallel queries share memory here; Docker gives 64 MB
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U exactdocs -d exactdocs"]
       interval: 2s
