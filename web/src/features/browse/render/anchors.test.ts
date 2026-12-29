@@ -29,6 +29,14 @@ describe("a near attribute list", () => {
   );
 });
 
+it.each([
+  ["Two  words  \t {#here}", "Two  words", "here"],
+  ["Two  words{#here}", "Two  words", "here"],
+  ["Two  words  {here}", "Two  words  {here}", "two--words--here"],
+])("takes the blanks before an attribute list with it: %j", (heading, text, anchor) => {
+  expect(headingAnchors(`## ${heading}\n`)).toMatchObject([{ text, anchor }]);
+});
+
 it("keeps suffixes across explicit IDs and repeated headings", () => {
   const headings = headingAnchors("# A\n# A\n# A-1\n# A\n# B {#a}\n" + "# A\n".repeat(20_000));
   expect(headings.slice(0, 5).map((h) => h.anchor)).toEqual(["a", "a-1", "a-1-1", "a-2", "a"]);
