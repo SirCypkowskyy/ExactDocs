@@ -5,7 +5,7 @@ import re
 
 from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
 from exactdocs.ingestion.adapters.driven.markup.docfx._code import CodeSpans
-from exactdocs.ingestion.constants._chunker import BLOCK_PREFIX, LINK_TARGET
+from exactdocs.ingestion.constants._chunker import BLOCK_PREFIX, DOCFX_INCLUDE, LINK_TARGET
 from exactdocs.ingestion.constants._models import _SCHEME
 
 
@@ -30,7 +30,8 @@ def placed(included: str, before: str, after: str) -> str:
     quote = prefix["quote"]
     lead = quote + " " * (len(before.expandtabs(4)) - len(quote.expandtabs(4)))
     first, *rest = included.split("\n")
-    return "\n".join([first, *((lead + line).rstrip() if lead else line for line in rest)])
+    # Only an empty line loses the spaces at its end: elsewhere two of them break the line.
+    return "\n".join([first, *(lead + line if line.strip() else lead.rstrip() for line in rest)])
 
 
 def rebased(text: str, source: str, target: str, repeats: Repeats) -> str:
@@ -43,12 +44,13 @@ def rebased(text: str, source: str, target: str, repeats: Repeats) -> str:
         repeats: What the longer links may add to the article.
 
     Returns:
-        The text; links in code, absolute ones, those that leave the repository and those past the
-        budget are kept.
+        The text; links in code, absolute ones, those that leave the repository, those past the
+        budget and the paths of directives that were not expanded are kept.
     """
     if source == target or not LINK_TARGET.search(text):
         return text
     code = CodeSpans.of(text)
+    directives = {match.start("target") for match in DOCFX_INCLUDE.finditer(text)}
 
     def moved(match: re.Match[str]) -> str:
         """Rewrite one link.
@@ -59,7 +61,7 @@ def rebased(text: str, source: str, target: str, repeats: Repeats) -> str:
         Returns:
             Both, the target relative to the new folder.
         """
-        if code.holds(match.start()):
+        if code.holds(match.start()) or match.start("target") in directives:
             return match[0]
         link = _moved(match["target"], source, target)
         if not repeats.spend(len(link) - len(match["target"]), "links of included files"):

@@ -157,7 +157,11 @@ def test_nested_includes_are_expanded_and_links_still_point_at_their_files() -> 
         ("../../../part.md", {}, "include ../../../part.md: not a path inside the repository"),
         ("https://example.com/a.md", {}, "not a path inside the repository"),
         ("keys.md", {}, "include keys.md: it includes itself"),
-        ("../includes/part.md", {PART: "[!INCLUDE [p](part.md)]"}, "include part.md: it includes"),
+        (
+            "../includes/part.md",
+            {PART: "[!INCLUDE [p](part.md)]"},
+            f"include part.md (in {PART}): it includes",
+        ),
     ],
 )
 def test_an_include_that_cannot_be_read_stays_and_is_a_problem(
@@ -169,6 +173,26 @@ def test_an_include_that_cannot_be_read_stays_and_is_a_problem(
     (problem,) = expanded.problems
     assert problem.startswith("DocFX: ")
     assert reason in problem
+
+
+def test_a_nested_directive_that_cannot_be_read_stays_as_written() -> None:
+    part = '[!INCLUDE [x](deep/gone.md "T")]\n\n[y](deep/y.md)'
+
+    expanded = expand(f"{DIRECTIVE}\n", {PART: f"{part}\n"})
+
+    assert expanded.text == ('[!INCLUDE [x](deep/gone.md "T")]\n\n[y](../includes/deep/y.md)\n')
+    assert expanded.problems == (
+        f"DocFX: include articles/includes/deep/gone.md (in {PART}): not among the imported files",
+    )
+
+
+@pytest.mark.parametrize(("before", "lead"), [("> ", "> "), ("- ", "  "), ("> 1. ", ">    ")])
+def test_an_indented_include_keeps_its_hard_breaks(before: str, lead: str) -> None:
+    expanded = expand(f"{before}{DIRECTIVE}\n", {PART: "One\nTwo  \nThree\n\nFour\n"})
+
+    assert expanded.text == (
+        f"{before}One\n{lead}Two  \n{lead}Three\n{lead.rstrip()}\n{lead}Four\n"
+    )
 
 
 def test_includes_nest_only_so_deep() -> None:

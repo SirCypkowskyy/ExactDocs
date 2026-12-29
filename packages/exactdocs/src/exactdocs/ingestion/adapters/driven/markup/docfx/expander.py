@@ -3,10 +3,8 @@
 from dataclasses import dataclass
 
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
-from exactdocs.ingestion.adapters.driven.markup.docfx._expansion import (
-    Expansion,
-    front_matter_length,
-)
+from exactdocs.ingestion.adapters.driven.markup.docfx._expansion import Expansion
+from exactdocs.ingestion.adapters.driven.markup.docfx._front_matter import front_matter_length
 from exactdocs.ingestion.constants._chunker import (
     DOCFX_MARKER,
     DOCFX_VERSION,

@@ -9,6 +9,7 @@ from urllib.parse import unquote
 from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
 from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
 from exactdocs.ingestion.adapters.driven.markup.docfx._code import CodeSpans
+from exactdocs.ingestion.adapters.driven.markup.docfx._front_matter import front_matter_length
 from exactdocs.ingestion.adapters.driven.markup.docfx._place import placed, rebased
 from exactdocs.ingestion.constants import MAX_INCLUDES
 from exactdocs.ingestion.constants._chunker import (
@@ -17,30 +18,8 @@ from exactdocs.ingestion.constants._chunker import (
     DOCFX_MARKER,
     DOCFX_ROOT,
 )
-from exactdocs.ingestion.constants._models import _FRONT_MATTER
 from exactdocs.ingestion.models import IncludeRefused
-from exactdocs.ingestion.models._articles._parsing._front_matter import load_front_matter
 from exactdocs.ingestion.ports.driven import IncludedFiles
-
-
-def front_matter_length(text: str) -> int:
-    """Length of a text's front matter; a block that is no YAML mapping is text, as in an article.
-
-    Args:
-        text: A file's text.
-
-    Returns:
-        Its length in characters, or 0.
-    """
-    front = _FRONT_MATTER.match(text)
-    if front is None:
-        return 0
-    try:
-        loaded = load_front_matter(front["yaml"] or "")
-    # Whatever YAML raises, the block is not front matter.
-    except Exception:  # ruff: ignore[catch-exception-or-base-exception]
-        return 0
-    return front.end() if loaded is None or isinstance(loaded, dict) else 0
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- collects its notes
@@ -108,7 +87,8 @@ class Expansion:
         if isinstance(path, IncludeRefused) or isinstance(text, IncludeRefused):
             reason = text.reason if isinstance(text, IncludeRefused) else ""
             shown = match["target"] if isinstance(path, IncludeRefused) else path
-            self.repeats.notes.append(f"include {shown}: {reason}")
+            nested = f" (in {chain[-1]})" if len(chain) > 1 else ""
+            self.repeats.notes.append(f"include {shown}{nested}: {reason}")
             return None
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         body = self.expanded(text[front_matter_length(text) :].strip("\n").rstrip(), (*chain, path))
