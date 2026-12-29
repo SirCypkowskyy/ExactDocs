@@ -1,6 +1,7 @@
 """How an article's front matter is loaded, checked and read: its tags, title and description."""
 
 import math
+import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -174,7 +175,7 @@ def load_front_matter(text: str) -> object:
 
 
 def _is_json_safe(value: object) -> bool:
-    """Tell whether standard JSON can hold it (no bytes, sets, dates, NaN or Infinity).
+    """Tell whether standard JSON can hold it (no bytes, sets, dates, NaN or huge integers).
 
     Args:
         value: A loaded YAML value.
@@ -183,8 +184,10 @@ def _is_json_safe(value: object) -> bool:
         True when it can be stored as JSON.
     """
     match value:
-        case None | bool() | str() | int():
+        case None | bool() | str():
             return True
+        case int():  # Python does not write a longer one as text
+            return abs(value) < 10**sys.int_info.default_max_str_digits
         case float():
             return math.isfinite(value)
         case list():
