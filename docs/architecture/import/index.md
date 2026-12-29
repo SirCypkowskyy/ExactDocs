@@ -165,6 +165,8 @@ import never sees how a README is read:
 - So does all parsing, converting and chunking. One file gets 120 seconds of its thread's processor
   time for each of those steps (`time_limit`). The parsers look at the clock as they read
   (`check_time`), so the work itself stops, and the file is listed as `unparsable`.
+  The DocBook index gives each file the same time for its declarations and again for its titles. A
+  file that runs out there is no target for other files, and its conversion lists it.
 - Progress is stored every 100 files or 250 ms, and at the end.
 
 ## Other rules

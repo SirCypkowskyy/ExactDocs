@@ -1009,10 +1009,18 @@ async def test_a_file_over_the_time_limit_is_listed_and_the_rest_imported(
         "docs/long.md": long,
         "docs/long.rst": long,
         "docs/long_includes.md": b"[!INCLUDE [b](b.md)]\n\n" + long,
+        "docs/long.sgml": b"<chapter><title>Long</title>%s</chapter>"
+        % (b"<sect1><title>S</title></sect1>" * MAX_FILE_SECONDS),
         "docs/short.rst": b"Short\n=====\n",
     }
     converters = (RestructuredTextConverter(), AsciiDocConverter())
-    world = build_world(tmp_path, files, converters=converters, includes=DocfxIncludes())
+    world = build_world(
+        tmp_path,
+        files,
+        converters=converters,
+        includes=DocfxIncludes(),
+        indexers=(DocBookIndexer(),),
+    )
 
     await world.run(make_job(), world.progress)
 
