@@ -174,8 +174,11 @@ def test_a_long_front_matter_number_keeps_its_value(number: str, value: int) -> 
     assert (article.front_matter, article.problems) == ({"build": value}, ())
 
 
-def test_a_base_60_front_matter_number_over_the_limit_is_malformed() -> None:
-    article = parse_article("a.md", f"---\nbuild: 1{':1' * _MAX_BASE_60}\n---\n# Title\n")
+@pytest.mark.parametrize(
+    "number", ["1" + ":1" * _MAX_BASE_60, "1" + ":0" * 3000, "0x" + "f" * 4000, "-0x" + "f" * 4000]
+)
+def test_a_front_matter_number_json_cannot_store_is_malformed(number: str) -> None:
+    article = parse_article("a.md", f"---\nbuild: {number}\n---\n# Title\n")
 
     assert (article.title, article.front_matter) == ("Title", {})
     assert [p.startswith("malformed front matter: values must be") for p in article.problems] == [

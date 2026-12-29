@@ -65,6 +65,9 @@ two separate braces (``{!open} or {close!}``, common in MDX) is not taken for on
 _MAX_BASE_60: Final[int] = 10_000
 """Characters a front matter integer in base 60 (``1:30``) may have: a longer one has more digits
 than Python writes as text, so JSON could not store it. The other forms have no limit here."""
+_TOO_LONG_INTEGER: Final[int] = 10**4300
+"""The first integer Python does not write as text (``sys.int_info.default_max_str_digits``), so
+JSON cannot store it."""
 _NO_ALIASES: Final[str] = "anchors and aliases are not allowed"
 """Why front matter with YAML anchors or aliases is refused (they can blow up in size)."""
 MAX_TAG_RULES: Final[int] = 64

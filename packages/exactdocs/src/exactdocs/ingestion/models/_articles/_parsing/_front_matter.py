@@ -11,6 +11,7 @@ from exactdocs.ingestion.constants._models import (
     _MAX_BASE_60,
     _MAX_RAW_TAGS,
     _NO_ALIASES,
+    _TOO_LONG_INTEGER,
 )
 from exactdocs.ingestion.models._articles._parsing._time_limit import check_time
 from exactdocs_kernel import MAX_TAGS, normalize_tag
@@ -174,7 +175,7 @@ def load_front_matter(text: str) -> object:
 
 
 def _is_json_safe(value: object) -> bool:
-    """Tell whether standard JSON can hold it (no bytes, sets, dates, NaN or Infinity).
+    """Tell whether standard JSON can hold it (no bytes, sets, dates, NaN or huge integers).
 
     Args:
         value: A loaded YAML value.
@@ -183,8 +184,10 @@ def _is_json_safe(value: object) -> bool:
         True when it can be stored as JSON.
     """
     match value:
-        case None | bool() | str() | int():
+        case None | bool() | str():
             return True
+        case int():
+            return abs(value) < _TOO_LONG_INTEGER
         case float():
             return math.isfinite(value)
         case list():
