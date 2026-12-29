@@ -6,7 +6,7 @@ from collections.abc import Mapping
 import pytest
 
 from exactdocs.ingestion.adapters.driven.markup.docfx import DocfxIncludes
-from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH
+from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_INCLUDES
 from exactdocs.ingestion.models import ExpandedSource, IncludeRefused
 
 PAGE = "articles/storage/keys.md"
@@ -19,8 +19,10 @@ class Files:
 
     def __init__(self, files: Mapping[str, str]) -> None:
         self.files = files
+        self.asked = 0
 
     def read(self, path: str) -> str | IncludeRefused:
+        self.asked += 1
         if path in self.files:
             return self.files[path]
         return IncludeRefused(reason="not among the imported files")
@@ -64,6 +66,7 @@ def test_a_block_include_becomes_the_file_without_its_front_matter(directive: st
         ("   ", "", "   One\n   two."),
         ("1. ", "", "1. One\n   two."),
         ("  - ", "", "  - One\n    two."),
+        ("-\t", "", "-\tOne\n    two."),
     ],
 )
 def test_an_include_fits_where_it_stands(before: str, after: str, text: str) -> None:
@@ -79,16 +82,57 @@ def test_an_include_fits_where_it_stands(before: str, after: str, text: str) -> 
         f"Text.\r\n\r\n```\r\n{DIRECTIVE}\r\n```\r\n",
         f"Write `{DIRECTIVE}` there.\n",
         f"Write ``a ` {DIRECTIVE}`` there.\n",
+        f"A \\` mark, then `{DIRECTIVE}` there.\n",
+        f"A\rb\rc\rd\re.\n\n~~~\n{DIRECTIVE}\n~~~\n",
     ],
 )
 def test_a_directive_in_code_stays(source: str) -> None:
     assert expand(source, {PART: "One.\n"}) == ExpandedSource(text=source)
 
 
-def test_backticks_of_two_paragraphs_make_no_code() -> None:
-    source = f"A ` here.\n\n{DIRECTIVE}\n\nA ` there.\n"
+@pytest.mark.parametrize(
+    "around",
+    [
+        "A ` here.\n\n{}\n\nA ` there.\n",
+        "- A ` here.\n- {}\n- A ` there.\n",
+        "# A ` here\n{}\n# A ` there\n",
+        "| a | b |\n|---|---|\n| ` | x |\n| {} | x |\n| ` | x |\n",
+        "A \\` here, {} and \\` there.\n",
+    ],
+)
+def test_backticks_that_make_no_code_hide_no_directive(around: str) -> None:
+    expanded = expand(around.format(DIRECTIVE), {PART: "One.\n"})
 
-    assert expand(source, {PART: "One.\n"}).text == "A ` here.\n\nOne.\n\nA ` there.\n"
+    assert expanded.text == around.format("One.")
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "---\nA rule above, and one below.\n\n---\n\nEnd.",
+        "---\nNote: this: that\n---\nEnd.",
+        '---\na: !!int ""\n---\nEnd.',
+    ],
+)
+def test_rules_around_prose_are_not_front_matter(part: str) -> None:
+    assert expand(f"{DIRECTIVE}\n", {PART: f"{part}\n"}).text == f"{part}\n"
+
+
+@pytest.mark.parametrize(
+    ("written", "moved"),
+    [
+        ("[a](<my file.md#x>)", "[a](<../includes/my file.md#x>)"),
+        ("[a]( b.md )", "[a]( ../includes/b.md )"),
+        ('[r]: b.md "T"', '[r]: ../includes/b.md "T"'),
+        ("[r]: <my file.md>", "[r]: <../includes/my file.md>"),
+        ("> [r]: b.md", "> [r]: ../includes/b.md"),
+        ("[^1]: Some text.", "[^1]: Some text."),
+        ("[^1]: Text", "[^1]: Text"),
+        ("[Optional]: The name.", "[Optional]: The name."),
+    ],
+)
+def test_only_the_links_of_an_included_text_change(written: str, moved: str) -> None:
+    assert expand(f"{DIRECTIVE}\n", {PART: f"{written}\n"}).text == f"{moved}\n"
 
 
 def test_nested_includes_are_expanded_and_links_still_point_at_their_files() -> None:
@@ -144,3 +188,40 @@ def test_odd_text_takes_no_long_time(text: str) -> None:
     expand(f"{DIRECTIVE}\n\n{text}", {PART: text})
 
     assert time.perf_counter() - started < 10
+
+
+@pytest.mark.parametrize("before", [">" * 20_000, "Text.\n" + " " * 20_000])
+def test_a_long_indent_does_not_multiply_an_included_text(before: str) -> None:
+    source = f"{before}{DIRECTIVE}"
+
+    expanded = expand(source, {PART: "x\n" * 20_000})
+
+    assert expanded.text == source
+    assert "indented includes past" in expanded.problems[0]
+
+
+def test_a_long_path_does_not_multiply_the_links_of_an_included_text() -> None:
+    folder = "/".join(["d" * 100] * 20)
+    text = "[a](b) " * 20_000
+
+    expanded = expand(f"[!INCLUDE [x](~/{folder}/part.md)]", {f"{folder}/part.md": text})
+
+    assert len(expanded.text) < 3 * 2**20
+    assert "links of included files past" in expanded.problems[0]
+
+
+def test_files_that_cannot_be_read_are_not_tried_without_end() -> None:
+    files = Files({})
+    source = "".join(f"[!INCLUDE [x]({n % 500}.md)]\n" for n in range(2_000))
+
+    expanded = DocfxIncludes().expand(PAGE, source, files)
+
+    assert expanded is not None
+    assert expanded.text == source
+    assert files.asked == MAX_INCLUDES
+
+
+def test_a_problem_names_the_path_as_written() -> None:
+    (problem,) = expand("[!INCLUDE [x](a%00%1b.md)]").problems
+
+    assert "include a%00%1b.md: not a path inside the repository" in problem

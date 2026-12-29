@@ -6,9 +6,10 @@ from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
 
-from exactdocs.ingestion.constants._chunker import BACKTICKS, BLANK_LINE
+from exactdocs.ingestion.constants._chunker import BACKTICKS, LINE_END
 
-_markdown = MarkdownIt("commonmark")
+# Blocks only: `_inline` finds the inline code.
+_markdown = MarkdownIt("commonmark").enable("table").disable("inline")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -30,17 +31,17 @@ class CodeSpans:
         Returns:
             Its code spans.
         """
-        lines = [0]
-        for line in text.split("\n"):  # as the parser counts them: not at U+2028 or a form feed
-            lines.append(lines[-1] + len(line) + 1)
+        lines = [0, *(m.end() for m in LINE_END.finditer(text)), len(text)]
         last = len(lines) - 1
+        tokens = [(token, token.map) for token in _markdown.parse(text) if token.map]
         blocks = sorted(
-            (lines[min(token.map[0], last)], lines[min(token.map[1], last)])
-            for token in _markdown.parse(text)
-            if token.type in {"fence", "code_block"} and token.map
+            (lines[min(place[0], last)], lines[min(place[1], last)])
+            for token, place in tokens
+            if token.type in {"fence", "code_block"}
         )
         found = cls(starts=[s for s, _ in blocks], ends=[e for _, e in blocks])
-        spans = sorted([*blocks, *found._inline(text)])
+        starts = sorted({lines[min(place[0], last)] for _, place in tokens})
+        spans = sorted([*blocks, *found._inline(text, starts)])
         return cls(starts=[s for s, _ in spans], ends=[e for _, e in spans])
 
     def holds(self, position: int) -> bool:
@@ -55,19 +56,19 @@ class CodeSpans:
         place = bisect_right(self.starts, position) - 1
         return place >= 0 and position < self.ends[place]
 
-    def _inline(self, text: str) -> list[tuple[int, int]]:
-        """Find the inline code: a run of backticks up to the next run as long, in one paragraph.
+    def _inline(self, text: str, breaks: Sequence[int]) -> list[tuple[int, int]]:
+        """Find the inline code: a run of backticks up to the next run as long, in one block.
 
         ``self`` holds the code blocks of the text, whose backticks do not count.
 
         Args:
             text: The Markdown text.
+            breaks: Where its blocks start, in order: a paragraph, a list item, a table row...
 
         Returns:
             ``(start, end)`` of each inline code.
         """
         runs = [m.span() for m in BACKTICKS.finditer(text) if not self.holds(m.start())]
-        breaks = sorted([*(m.start() for m in BLANK_LINE.finditer(text)), *self.starts])
         closing: list[int | None] = [None] * len(runs)
         later: dict[tuple[int, int], int] = {}
         for index in range(len(runs) - 1, -1, -1):
@@ -79,7 +80,10 @@ class CodeSpans:
         index = 0
         while index < len(runs):
             close = closing[index]
-            if close is None:
+            unescaped = start = runs[index][0]
+            while unescaped and text[unescaped - 1] == "\\":
+                unescaped -= 1
+            if close is None or (start - unescaped) % 2:  # an escaped backtick opens no code
                 index += 1
                 continue
             spans.append((runs[index][0], runs[close][1]))

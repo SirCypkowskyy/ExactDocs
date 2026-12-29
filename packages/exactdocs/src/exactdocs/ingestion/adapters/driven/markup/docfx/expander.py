@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
-from exactdocs.ingestion.adapters.driven.markup.docfx._expansion import Expansion
+from exactdocs.ingestion.adapters.driven.markup.docfx._expansion import (
+    Expansion,
+    front_matter_length,
+)
 from exactdocs.ingestion.constants._chunker import (
     DOCFX_MARKER,
     DOCFX_VERSION,
 )
-from exactdocs.ingestion.constants._models import _FRONT_MATTER
 from exactdocs.ingestion.models import ExpandedSource
 from exactdocs.ingestion.ports.driven import IncludedFiles
 
@@ -33,10 +35,9 @@ class DocfxIncludes:
         """
         if DOCFX_MARKER not in source.lower():
             return None
-        front = _FRONT_MATTER.match(source)
-        start = front.end() if front else 0
+        start = front_matter_length(source)
         run = Expansion(files=files)
         body = run.expanded(source[start:], (path,))
         return ExpandedSource(
-            text=source[:start] + body, problems=markup_problem("DocFX", run.notes)
+            text=source[:start] + body, problems=markup_problem("DocFX", run.repeats.notes)
         )

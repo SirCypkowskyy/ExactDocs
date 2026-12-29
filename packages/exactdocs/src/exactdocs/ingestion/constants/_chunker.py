@@ -125,10 +125,14 @@ BLOCK_PREFIX: Final[re.Pattern[str]] = re.compile(
 )
 """What may stand before a directive that takes whole lines: quote marks, spaces, a list marker."""
 LINK_TARGET: Final[re.Pattern[str]] = re.compile(
-    r"(?P<before>\]\(|^ {0,3}\[[^\[\]\n]+\]:[ \t]*)(?P<target>[^()\s<>]+)", re.MULTILINE
+    r"(?P<before>\]\([ \t]*<?"
+    r"|^[ \t>]*\[(?!\^)[^\[\]\n]+\]:[ \t]*(?=(?:<[^<>\n]+>|[^\s<>]+)[ \t]*(?:$|[ \t][\"'(]))<?)"
+    r"(?P<target>(?<=<)[^<>\n]+|[^()\s<>]+)",
+    re.MULTILINE,
 )
-"""The target of an inline link or image, or of a link reference definition."""
+"""The target of an inline link or image, or of a link reference definition: a line with nothing
+after the target but a title, and no footnote."""
 BACKTICKS: Final[re.Pattern[str]] = re.compile(r"`+")
 """A run of backticks: one that opens or closes inline code."""
-BLANK_LINE: Final[re.Pattern[str]] = re.compile(r"\n[ \t>]*(?=\n)")
-"""An empty line, which inline code cannot cross."""
+LINE_END: Final[re.Pattern[str]] = re.compile(r"\r\n?|\n")
+"""A line's end as the Markdown parser counts lines: not at U+2028 or a form feed."""

@@ -3,6 +3,7 @@
 import posixpath
 import re
 
+from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
 from exactdocs.ingestion.adapters.driven.markup.docfx._code import CodeSpans
 from exactdocs.ingestion.constants._chunker import BLOCK_PREFIX, LINK_TARGET
 from exactdocs.ingestion.constants._models import _SCHEME
@@ -26,21 +27,24 @@ def placed(included: str, before: str, after: str) -> str:
     prefix = BLOCK_PREFIX.fullmatch(before)
     if prefix is None or after.strip():
         return " ".join(line.strip() for line in included.splitlines() if line.strip())
-    lead = prefix["quote"] + " " * len(prefix["marker"] or "")
+    quote = prefix["quote"]
+    lead = quote + " " * (len(before.expandtabs(4)) - len(quote.expandtabs(4)))
     first, *rest = included.split("\n")
     return "\n".join([first, *((lead + line).rstrip() if lead else line for line in rest)])
 
 
-def rebased(text: str, source: str, target: str) -> str:
+def rebased(text: str, source: str, target: str, repeats: Repeats) -> str:
     """Rewrite the relative links of a text for an article in another folder.
 
     Args:
         text: The Markdown text.
         source: The folder its links are relative to.
         target: The folder they will be read from.
+        repeats: What the longer links may add to the article.
 
     Returns:
-        The text; links in code, absolute ones and those that leave the repository are kept.
+        The text; links in code, absolute ones, those that leave the repository and those past the
+        budget are kept.
     """
     if source == target or not LINK_TARGET.search(text):
         return text
@@ -57,7 +61,10 @@ def rebased(text: str, source: str, target: str) -> str:
         """
         if code.holds(match.start()):
             return match[0]
-        return match["before"] + _moved(match["target"], source, target)
+        link = _moved(match["target"], source, target)
+        if not repeats.spend(len(link) - len(match["target"]), "links of included files"):
+            return match[0]
+        return match["before"] + link
 
     return LINK_TARGET.sub(moved, text)
 
