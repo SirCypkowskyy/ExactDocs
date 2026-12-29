@@ -3,7 +3,14 @@
 from collections.abc import Mapping
 from dataclasses import replace
 
-from exactdocs.retrieval.models import ChunkId, PipelineAnswer, SearchableVersion, StoredChunk
+from exactdocs.retrieval.constants._doubts import ATX_HEADING
+from exactdocs.retrieval.models import (
+    Chunk,
+    ChunkId,
+    PipelineAnswer,
+    SearchableVersion,
+    StoredChunk,
+)
 from exactdocs.retrieval.ports.driven import ChunkRepository
 from exactdocs.retrieval.use_cases._results import chunks_of
 
@@ -16,8 +23,8 @@ async def useful_hits(
 ) -> tuple[PipelineAnswer, Mapping[ChunkId, StoredChunk]]:
     """Keep the hits with text of their own, each text once, at its best rank.
 
-    When every hit is a bare heading they all stay: an empty answer would say that the version
-    has no match.
+    A text repeated in the same article under another heading path stays: there the heading tells
+    the two apart (``Returns`` of two functions).
 
     Args:
         chunks: The chunk store.
@@ -30,25 +37,31 @@ async def useful_hits(
         matched); and the chunks read, by ID, for the later stages.
     """
     stored = await chunks_of(chunks, version, answer, read)
-    seen: set[str] = set()
+    seen: dict[str, tuple[str, tuple[str, ...], ChunkId]] = {}
     kept = []
     for hit in answer.hits:
         if hit.chunk_id in stored:  # one gone since the search is the caller's to count
-            text = stored[hit.chunk_id].chunk.content.strip()
-            if _bare_heading(text) or text in seen:
+            chunk = stored[hit.chunk_id].chunk
+            if _bare_heading(chunk):
                 continue
-            seen.add(text)
+            article, path = stored[hit.chunk_id].row.article_path, chunk.heading_path
+            first = seen.setdefault(chunk.content.strip(), (article, path, hit.chunk_id))
+            if first[2] != hit.chunk_id and (first[0] != article or first[1] == path):
+                continue
         kept.append(hit)
-    return (replace(answer, hits=tuple(kept)) if seen else answer), stored
+    return replace(answer, hits=tuple(kept)), stored
 
 
-def _bare_heading(text: str) -> bool:
-    """Tell whether a chunk holds only ATX headings (``## Title``).
+def _bare_heading(chunk: Chunk) -> bool:
+    """Tell whether a chunk holds only headings: ``## Title`` lines, or its own one underlined.
 
     Args:
-        text: The chunk's text, stripped.
+        chunk: The chunk.
 
     Returns:
         True when every line that is not blank is a heading.
     """
-    return all(line.lstrip().startswith("#") for line in text.splitlines() if line.strip())
+    lines = [line for line in chunk.content.splitlines() if line.strip()]
+    if set("".join(lines[1:]).strip()) in ({"="}, {"-"}) and chunk.heading_path:
+        return lines[0].strip() == chunk.heading_path[-1]
+    return all(ATX_HEADING.match(line) for line in lines)

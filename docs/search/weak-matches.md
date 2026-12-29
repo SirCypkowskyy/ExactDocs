@@ -38,7 +38,9 @@ A search nothing reranked gives facts instead of a verdict:
 
 - `missing_words`: words of the query that none of the results holds, common English words aside.
   Words are compared without case and common English endings, and `retryPolicy` is held by a text
-  that says `retry policy`. Absent when the results hold every word.
+  that says `retry policy`. Words in scripts written without spaces between words (Chinese,
+  Japanese, Thai) or with particles joined to them (Korean) are never named. Absent when the results
+  hold every word.
 - `related_libraries`: other libraries imported from the same repository, which may hold what this
   one does not. Named when nothing matched, words are missing or `weak_match` is true, and only
   those the caller may read.

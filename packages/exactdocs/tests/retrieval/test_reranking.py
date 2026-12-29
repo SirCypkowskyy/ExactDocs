@@ -396,6 +396,15 @@ async def test_the_pipeline_is_asked_for_the_top_n_when_the_limit_is_smaller() -
     assert (asked.limit, asked.rerank) == (6, True)
 
 
+async def test_a_repeated_text_takes_no_place_when_the_limit_is_the_top_n() -> None:
+    same = "Retry, then retry again."  # found before the other: the word twice
+    world = await _world(limits=RerankLimits(top_n=2), sections=[same, same, "Another retry."])
+
+    result = await _search(world, limit=2)
+
+    assert len(result.results) == 2
+
+
 async def test_the_default_top_n_is_32() -> None:
     world = await _world()
 

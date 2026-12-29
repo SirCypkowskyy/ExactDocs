@@ -160,6 +160,53 @@ async def test_a_repeated_text_is_one_result_and_takes_no_place_of_another() -> 
     assert found.coverage.complete
 
 
+async def test_more_repeated_texts_than_spares_still_leave_the_limit_full() -> None:
+    same = "token token token"
+    copies = {f"copy-{i}.md": [same] for i in range(20)}
+    others = {f"own-{i}.md": [f"Page {i} says one token among many other words."] for i in range(3)}
+    retrieval = await module(copies | others)
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token", limit=3))
+
+    assert len(found.results) == 3
+    assert sum(r.article_path.startswith("copy-") for r in found.results) == 1
+
+
+async def test_a_text_below_more_bare_headings_than_spares_is_found() -> None:
+    headings = {f"bare-{i}.md": ["# Token token\n"] for i in range(20)}
+    retrieval = await module(headings | {"own.md": ["One token among many other words here."]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token", limit=3))
+
+    assert [r.article_path for r in found.results] == ["own.md"]
+
+
+async def test_the_same_text_under_two_headings_of_one_article_is_two_results() -> None:
+    retrieval = await module({"api.md": ["### Returns\n\nA token.", "### Returns\n\nA token."]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token"))
+
+    assert {tuple(r.heading_path) for r in found.results} == {("Part 0",), ("Part 1",)}
+
+
+@pytest.mark.parametrize(
+    ("content", "shown"),
+    [
+        ("## Install\n\n    # apt install token\n", True),  # a root prompt in indented code
+        ("#1234 token\n#1235 token\n", True),
+        ("#token\n", True),
+        ("Part 0\n======\n", False),
+        ("# Token\n\n## Use a token\n", False),
+    ],
+)
+async def test_only_a_chunk_of_headings_alone_is_left_out(content: str, *, shown: bool) -> None:
+    retrieval = await module({"a.md": [content], "b.md": ["Send the token."]})
+
+    found = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token Part"))
+
+    assert ("a.md" in {r.article_path for r in found.results}) is shown
+
+
 async def test_a_search_names_missing_words_and_readable_libraries_of_the_repository() -> None:
     retrieval = await module({"a.md": ["Send the token in a header."]})
 
@@ -201,6 +248,16 @@ async def test_an_empty_search_names_the_libraries_of_the_repository() -> None:
         ("capex CapEx", "Pay as you go.", ("capex",)),
         ("zażółć gęślą", "zażółć", ("gęślą",)),
         ("?!", "anything", ()),
+        ("databases", "one database", ()),
+        ("caching", "a cache", ()),
+        ("retention policies", "a retention policy", ()),
+        ("retrying", "it retries", ()),
+        ("logging", "write a log", ()),
+        ("processes", "a process", ()),
+        ("Why doesn't it work? What's wrong, e.g. here", "wrong", ()),
+        ("Why doesn\u2019t it work?", "anything", ()),
+        ("如何配置重试策略", "重试策略可以这样配置。", ()),
+        ("リトライの設定 capex", "リトライを設定する", ("capex",)),
     ],
 )
 def test_missing_words(query: str, text: str, missing: tuple[str, ...]) -> None:

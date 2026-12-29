@@ -152,8 +152,9 @@ when there is something to doubt:
 [Weak matches](../search/weak-matches.md#without-a-reranker) says how both are worked out. The text
 of `search_docs` says the same in its first lines, and gives each result its link to the source.
 
-A chunk that is only a heading, and one whose text an earlier result already has, are left out of
-the results; the counts in `coverage` still include them.
+A chunk that is only a heading, and one that repeats an earlier result's text, are left out of the
+results; the counts in `coverage` still include them. The same text under another heading of the same
+article stays, because the heading tells the two apart.
 
 ## The `mode` argument lists what can run
 
