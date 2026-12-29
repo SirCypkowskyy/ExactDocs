@@ -142,7 +142,10 @@ class ArticleBatches:
         """
         folder = await checkout.folder()
         read, used = await self.reader.converted(
-            folder, given.converters, *await self.reader.read(folder, given, progress)
+            folder,
+            given.converters,
+            *await self.reader.read(folder, given, progress),
+            given.source.selection,
         )
         files = [
             (path, sha)

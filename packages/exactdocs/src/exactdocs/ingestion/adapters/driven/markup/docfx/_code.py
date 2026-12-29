@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
 
-from exactdocs.ingestion.constants._chunker import BACKTICKS, LINE_END
+from exactdocs.ingestion.constants._chunker import BACKTICKS, CELL_END, LINE_END
 
 # Blocks only: `_inline` finds the inline code.
 _markdown = MarkdownIt("commonmark").enable("table").disable("inline")
@@ -40,8 +40,14 @@ class CodeSpans:
             if token.type in {"fence", "code_block"}
         )
         found = cls(starts=[s for s, _ in blocks], ends=[e for _, e in blocks])
-        starts = sorted({lines[min(place[0], last)] for _, place in tokens})
-        spans = sorted([*blocks, *found._inline(text, starts)])
+        starts = {lines[min(place[0], last)] for _, place in tokens}
+        starts.update(
+            pipe.end()
+            for token, place in tokens
+            if token.type == "tr_open"
+            for pipe in CELL_END.finditer(text, lines[place[0]], lines[min(place[1], last)])
+        )
+        spans = sorted([*blocks, *found._inline(text, sorted(starts))])
         return cls(starts=[s for s, _ in spans], ends=[e for _, e in spans])
 
     def holds(self, position: int) -> bool:
@@ -63,7 +69,7 @@ class CodeSpans:
 
         Args:
             text: The Markdown text.
-            breaks: Where its blocks start, in order: a paragraph, a list item, a table row...
+            breaks: Where its blocks start, in order: a paragraph, a list item, a table cell...
 
         Returns:
             ``(start, end)`` of each inline code.
@@ -73,17 +79,18 @@ class CodeSpans:
         later: dict[tuple[int, int], int] = {}
         for index in range(len(runs) - 1, -1, -1):
             start, end = runs[index]
-            key = (bisect_right(breaks, start), end - start)
-            closing[index] = later.get(key)
-            later[key] = index
+            unescaped = start
+            while unescaped and text[unescaped - 1] == "\\":
+                unescaped -= 1
+            escaped = (start - unescaped) % 2  # opens no code; what is left of the run may
+            block = bisect_right(breaks, start)
+            closing[index] = later.get((block, end - start - escaped))
+            later[block, end - start] = index
         spans = []
         index = 0
         while index < len(runs):
             close = closing[index]
-            unescaped = start = runs[index][0]
-            while unescaped and text[unescaped - 1] == "\\":
-                unescaped -= 1
-            if close is None or (start - unescaped) % 2:  # an escaped backtick opens no code
+            if close is None:
                 index += 1
                 continue
             spans.append((runs[index][0], runs[close][1]))

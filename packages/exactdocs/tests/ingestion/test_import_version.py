@@ -2420,6 +2420,34 @@ async def test_a_markdown_article_holds_its_docfx_includes_and_changes_with_them
     assert first["docs/lost.md"].content == lost.decode()
 
 
+@pytest.mark.parametrize(
+    ("selection", "target", "read"),
+    [
+        (PathSelection.of(["docs/"]), "README.md", False),
+        (PathSelection.of(["docs/"]), "context7.json", False),
+        (PathSelection.of([], ["README.md"]), "README.md", False),
+        (PathSelection.of(["docs/", "README.md"]), "README.md", True),
+        (PathSelection.of(), "README.md", True),
+        (PathSelection.of(["docs/"]), "docs/part.txt", True),
+    ],
+)
+async def test_a_docfx_include_reads_only_the_selected_paths(
+    tmp_path: Path, selection: PathSelection, target: str, read: bool
+) -> None:
+    """The checkout holds the root README and ``context7.json`` whatever the selection says."""
+    page = f"# Page\n\n[!INCLUDE [part](~/{target})]\n"
+    files = {"docs/page.md": page.encode(), target: b"{}\n"}
+    world = build_world(tmp_path, files, selection=selection, includes=DocfxIncludes())
+
+    await world.run(make_job(), world.progress)
+
+    article = next(a for a in world.catalog.stored[0].articles if a.path == "docs/page.md")
+    assert article.content == ("# Page\n\n{}\n" if read else page)
+    reasons = [reason for _, code, reason in world.progress.problems if code == ProblemCode.MARKUP]
+    refused = f"DocFX: include {target}: not among the imported files"
+    assert reasons == ([] if read else [refused])
+
+
 async def test_docfx_includes_count_toward_the_import_byte_budget(tmp_path: Path) -> None:
     page, part = b"[!INCLUDE [part](part.md)]\n\n" * 3, b"x" * 400 + b"\n"
     world = build_world(

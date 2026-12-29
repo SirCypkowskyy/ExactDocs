@@ -426,3 +426,24 @@ def test_a_very_long_block_keeps_its_images_and_heading_text() -> None:
 
     assert article.title == heading
     assert article.images == tuple(f"img/{n}.png" for n in range(60))
+
+
+@pytest.mark.parametrize("indent", [" ", "\t", "   "])
+def test_an_indented_line_after_a_cut_in_a_very_long_block_still_starts_with_its_tag(
+    indent: str,
+) -> None:
+    body = (
+        f"## A\n\n{'x' * 16_382}\n{indent}<Note>\n\nfirst paragraph\n\nsecond paragraph\n"
+        "</Note>\n\nAfter.\n"
+    )
+
+    chunks = MarkdownChunker().chunk(ParsedArticle(path="a.md", title="a", body=body))
+
+    (chunk,) = [c for c in chunks if "<Note>" in c.content]
+    assert "</Note>" in chunk.content
+
+
+def test_a_very_long_line_keeps_the_space_it_is_cut_at() -> None:
+    heading = "x" * 16_384 + " y"
+
+    assert parse_article("a.md", f"# {heading}\n").title == heading
