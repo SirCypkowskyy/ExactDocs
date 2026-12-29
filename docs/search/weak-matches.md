@@ -34,7 +34,8 @@ it does not carry it.
 
 ## Without a reranker
 
-A search nothing reranked gives facts instead of a verdict:
+A search nothing reranked, or one that shows no result its reranker read, gives facts instead of a
+verdict:
 
 - `missing_words`: words of the query that none of the results holds, common English words aside.
   Words are compared without case and common English endings, and `retryPolicy` is held by a text

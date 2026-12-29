@@ -16,6 +16,7 @@ from exactdocs.retrieval.kinds import Detail
 from exactdocs.retrieval.models import FallbackReason, default_token_budget
 from exactdocs.retrieval.use_cases._response_size import text_budget
 from exactdocs.retrieval.use_cases._results import article_groups
+from exactdocs_kernel import NOTICE
 
 SHA = "c" * 40
 LINK = f"https://example.com/blob/{SHA}"
@@ -256,3 +257,19 @@ def test_the_text_says_what_a_doubtful_search_lacks_and_where_else_to_look() -> 
     assert "not embedded yet: full-text search answered alone" in head
     assert "None of these results holds: tiering." in head
     assert "Other libraries from the same repository: /acme/storage." in head
+
+
+def test_what_a_doubtful_search_lacks_stays_within_an_operator_s_budget() -> None:
+    plain = search(result(1.0, 10, name="alpha"), operator_budget=500)
+    found = plain.found.model_copy(
+        update={
+            "missing_words": ["z" * 994],
+            "related_libraries": [f"/acme/{str(i) * 194}" for i in range(5)],
+        }
+    )
+
+    text = format_search(plain.model_copy(update={"found": found}))
+
+    assert len(NOTICE) + 2 + len(text) <= 2_000
+    assert "z" * 994 in text  # it fits; the libraries after it do not
+    assert "Other libraries" not in text

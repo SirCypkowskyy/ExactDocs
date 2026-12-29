@@ -146,12 +146,13 @@ when there is something to doubt:
 
 | Field | What it says |
 |---|---|
-| `missing_words` | only when nothing reranked the results: words of the query that none of them holds |
+| `missing_words` | only when no reranker read the results shown: words of the query that none of them holds |
 | `related_libraries` | only when nothing matched, words are missing or `weak_match` is true: other libraries from the same repository |
 
 [Weak matches](../search/weak-matches.md#without-a-reranker) says how both are worked out. The text
 of `search_docs` says the same in its first lines, and gives each result its link to the source,
-best first while the links fit the size budget (the structured content has them all).
+best first. Each of these is left out of the text when it does not fit the size budget; the
+structured content has them all.
 
 A chunk that is only a heading, and one that repeats an earlier result's text, are left out of the
 results; the counts in `coverage` still include them. The same text under another heading of the same
