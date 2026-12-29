@@ -207,7 +207,8 @@ def _replaced(text: str, expansion: Expansion, depth: int) -> str:
         if value is None:
             value = expansion.lookup.entity(name)
         if isinstance(value, EntityFile):
-            if value.path not in expansion.lookup.index.paths:
+            index = expansion.lookup.index
+            if value.path not in index.paths or value.path in index.slow:
                 expansion.undefined.setdefault(name)
         elif value is None:
             character = html.entities.html5.get(f"{name};")
