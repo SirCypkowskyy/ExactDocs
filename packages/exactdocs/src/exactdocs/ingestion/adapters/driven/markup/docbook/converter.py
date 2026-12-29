@@ -19,6 +19,7 @@ from exactdocs.ingestion.constants._markup import (
     _MAX_ELEMENT_DEPTH,
     _MAX_WRITTEN,
 )
+from exactdocs.ingestion.errors import FileTooSlowError
 from exactdocs.ingestion.models import ConvertedArticle, NotThisMarkup
 from exactdocs.ingestion.ports import IncludedFiles
 
@@ -60,8 +61,13 @@ class DocBookConverter:
 
         Returns:
             The Markdown body and the problems, or why the file is no DocBook.
+
+        Raises:
+            FileTooSlowError: The file ran out of time while it was indexed.
         """
         del files  # DocBook has no include ExactDocs follows; XInclude stays as written
+        if path in self.index.slow:
+            raise FileTooSlowError
         context, lookup = Context(), Lookup(path=path, index=self.index)
         try:
             root = parsed(source, context, lookup)

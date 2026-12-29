@@ -13,7 +13,7 @@ from exactdocs.ingestion.constants._markup import (
     _SLUG_DROP,
     _UNDERSCORE_EDGE,
 )
-from exactdocs.ingestion.models import commonmark_parser, token_text
+from exactdocs.ingestion.models import check_time, commonmark_parser, token_text
 
 _markdown = commonmark_parser()
 
@@ -65,12 +65,15 @@ def code_span(text: str) -> str:
 def escape(text: str) -> str:
     """Escape running text so Markdown reads it as text (line ends become spaces).
 
+    Every converter writes its text through here, so this also looks at the file's time limit.
+
     Args:
         text: Plain text.
 
     Returns:
         The Markdown.
     """
+    check_time()
     text = _INLINE_SPECIAL.sub(lambda m: "\\" + m[0], re.sub(r"\r\n?|\n", " ", text))
     return _UNDERSCORE_EDGE.sub(r"\\_", text)
 

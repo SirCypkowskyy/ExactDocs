@@ -4,9 +4,11 @@ import io
 
 from docutils import nodes
 from docutils.core import publish_doctree
+from docutils.parsers.rst import Parser
 
 from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
 from exactdocs.ingestion.adapters.driven.markup._reader import LimitedReader
+from exactdocs.ingestion.adapters.driven.markup._timed import timed_inliner
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext._code import code_language
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext._context import Context
 from exactdocs.ingestion.constants._restructuredtext import (
@@ -64,6 +66,7 @@ def parse(source: str, context: Context) -> nodes.document:
         source,
         source_path=context.path,
         reader=LimitedReader(),
+        parser=Parser(inliner=timed_inliner()),
         settings_overrides={
             "report_level": 5,
             "halt_level": 5,

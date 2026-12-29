@@ -55,9 +55,16 @@ _INLINE_PART: Final[re.Pattern[str]] = re.compile(
 longer one (a big table, one very long line) cut at a line end where there is one, without the next
 line's indent, which markdown-it's ``newline`` rule skips. markdown-it's inline rules copy or scan
 the rest of the text at each special character."""
+MAX_FILE_SECONDS: Final[int] = 120
+"""Processor time one file may take in one step of an import (convert, parse or chunk); over it the
+file is left out and listed. On a laptop, real files of ``DEFAULT_MAX_ARTICLE_BYTES`` finish in it
+in every markup: Markdown with a wide margin, reStructuredText in less than half of it."""
 _MARKDOWN_INCLUDE: Final[re.Pattern[str]] = re.compile(r"\{!(?P<target>[^{}\r\n]+?)!\}")
 """A markdown-include directive and its target, without a line break or a brace, so text between
 two separate braces (``{!open} or {close!}``, common in MDX) is not taken for one."""
+_MAX_BASE_60: Final[int] = 10_000
+"""Characters a front matter integer in base 60 (``1:30``) may have: a longer one has more digits
+than Python writes as text, so JSON could not store it. The other forms have no limit here."""
 _NO_ALIASES: Final[str] = "anchors and aliases are not allowed"
 """Why front matter with YAML anchors or aliases is refused (they can blow up in size)."""
 MAX_TAG_RULES: Final[int] = 64

@@ -3,11 +3,13 @@
 from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
 from markdown_it.rules_core import StateCore
+from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
 
 from exactdocs.ingestion.constants import MAX_MARKUP_REASON
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import _INLINE_PART, _MARKDOWN_INCLUDE
+from exactdocs.ingestion.models._articles._parsing._time_limit import check_time
 
 
 # markdown-it calls every block rule with ``silent`` positional.
@@ -66,22 +68,79 @@ def _inline_in_parts(state: StateCore) -> None:
             ]
 
 
-def commonmark_parser() -> MarkdownIt:
-    """Make a CommonMark parser whose time stays in proportion to the text, however long a line is.
+def _block_in_time(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-annotated-positional-parameter]
+    """Match nothing: markdown-it tries the first block rule at every line, so look at the time.
+
+    Args:
+        state: markdown-it's block state.
+        start: The line.
+        end: One past the last line.
+        silent: Only tell whether a block starts here.
 
     Returns:
-        A new parser, to configure further.
+        False.
+    """
+    del state, start, end, silent
+    check_time()
+    return False
+
+
+def _inline_in_time(state: StateInline, silent: bool) -> bool:  # ruff: ignore[boolean-annotated-positional-parameter]
+    """Match nothing: markdown-it tries this at every special character, so look at the time.
+
+    Args:
+        state: markdown-it's inline state.
+        silent: Only tell whether markup starts here.
+
+    Returns:
+        False.
+    """
+    del state, silent
+    check_time()
+    return False
+
+
+def commonmark_parser(
+    *, tables: bool = False, admonitions: bool = False, inline: bool = True
+) -> MarkdownIt:
+    """Make a CommonMark parser that stops at the file's time limit (``time_limit``).
+
+    Its time stays in proportion to the text, however long a line is. It may be shared between
+    threads as long as it is not configured further: markdown-it builds its lists of rules at the
+    first parse, and another thread could read one half built, so they are built here.
+
+    Args:
+        tables: Read pipe tables.
+        admonitions: Read MkDocs admonitions (``admonition_block``).
+        inline: Parse inline markup too, not only blocks.
+
+    Returns:
+        A new parser.
     """
     parser = MarkdownIt("commonmark")
     parser.core.ruler.at("inline", _inline_in_parts)
+    if tables:
+        parser.enable("table")
+    if admonitions:
+        parser.block.ruler.before("paragraph", "admonition", admonition_block)
+    if not inline:
+        parser.core.ruler.disable("inline")
+    parser.block.ruler.before(
+        "table",
+        "time_limit",
+        _block_in_time,
+        {"alt": ["paragraph", "reference", "blockquote", "list"]},  # also where a block may end
+    )
+    parser.inline.ruler.after("text", "time_limit", _inline_in_time)
+    for ruler in (parser.core.ruler, parser.block.ruler, parser.inline.ruler, parser.inline.ruler2):
+        ruler.getRules()
     return parser
 
 
 commonmark = commonmark_parser()
 
 
-_include_markdown = commonmark_parser()  # an admonition body is prose, so includes count
-_include_markdown.block.ruler.before("paragraph", "admonition", admonition_block)
+_include_markdown = commonmark_parser(admonitions=True)  # its body is prose, so includes count
 
 
 def token_text(inline: Token) -> str:

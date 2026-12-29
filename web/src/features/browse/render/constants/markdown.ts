@@ -41,9 +41,10 @@ export const DROP = /[^\p{L}\p{N}_\- ]/gu;
 
 // A heading's trailing attribute list, `{ #id }` / `{#id}` / `{: #id .class key=value }`: the
 // same patterns as `_ATTRIBUTE_LIST` and `_ATTRIBUTE_ID` in the chunker's constants. Each item
-// ends at a blank or the `}`, so the items split one way only (no exponential backtracking).
+// ends at a blank or the `}`, so the items split one way only (no exponential backtracking), and a
+// run of blanks before the list is tried once, from its start.
 export const ATTRIBUTE_LIST =
-  /\s*\{:?[ \t]*(?:(?:#[\p{L}\p{N}_.:-]+|\.[\p{L}\p{N}_:-]+|[\p{L}\p{N}_-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))(?=[ \t}])[ \t]*)+\}\s*$/u;
+  /(?<!\s)\s*\{:?[ \t]*(?:(?:#[\p{L}\p{N}_.:-]+|\.[\p{L}\p{N}_:-]+|[\p{L}\p{N}_-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))(?=[ \t}])[ \t]*)+\}\s*$/u;
 
 export const ATTRIBUTE_ID = /(?<![^\s{:])#([\p{L}\p{N}_.:-]+)/gu;
 

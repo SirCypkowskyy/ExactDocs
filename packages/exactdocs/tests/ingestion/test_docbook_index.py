@@ -1,6 +1,7 @@
 """What a version's DocBook files take from each other: entities (#1094) and titles (#863)."""
 
 import hashlib
+import itertools
 import time
 from collections.abc import Mapping
 from pathlib import PurePosixPath
@@ -16,13 +17,16 @@ from exactdocs.ingestion.constants._markup import (
     _MAX_FOLDERS,
     _MAX_INDEXED,
 )
+from exactdocs.ingestion.constants._models import MAX_FILE_SECONDS
 from exactdocs.ingestion.constants._restructuredtext import _MAX_PARAMETER_REFERENCES
+from exactdocs.ingestion.errors import FileTooSlowError
 from exactdocs.ingestion.models import (
     ConvertedArticle,
     IncludeRefused,
     converted_article,
     converted_key,
 )
+from exactdocs.ingestion.models._articles._parsing import _time_limit as time_limit_code
 
 
 class Files:
@@ -473,3 +477,54 @@ def test_a_very_deep_path_looks_in_a_limited_number_of_folders() -> None:
     assert isinstance(article, ConvertedArticle)
     assert "found" in article.body
     assert len(PurePosixPath(f"{deep}/ch.sgml").parents) > _MAX_FOLDERS
+
+
+# Time limit
+
+
+def test_a_file_whose_declarations_take_too_long_is_left_out_of_the_index(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [0.0]
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: clock[0])
+
+    class SlowFiles(Files):
+        """Reading a file of declarations uses up the time of the book that names it."""
+
+        def read(self, path: str) -> str | IncludeRefused:
+            clock[0] += MAX_FILE_SECONDS + 1
+            return super().read(path)
+
+    files = {
+        "doc/a.sgml": book('<!ENTITY % e SYSTEM "e.ent"> %e; <!ENTITY own "x">'),
+        "doc/b.sgml": book('<!ENTITY other "words">'),
+        "doc/ch.sgml": chapter("&other; &own;"),
+        "doc/e.ent": "",
+    }
+    converter = indexed(files, SlowFiles(files))
+
+    with pytest.raises(FileTooSlowError):
+        converter.convert("doc/a.sgml", files["doc/a.sgml"], Files(files))
+    result = converter.convert("doc/ch.sgml", files["doc/ch.sgml"], Files(files))
+    assert isinstance(result, ConvertedArticle)
+    assert "words" in result.body
+    assert result.problems == ("DocBook: undefined entities left as written: own",)
+
+
+def test_a_file_whose_titles_take_too_long_is_no_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = itertools.count()  # a second passes at every look: long files run out of time
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock))
+    sections = "<sect1><title>S</title></sect1>" * MAX_FILE_SECONDS
+    files = {
+        "doc/ch.sgml": chapter('<xref linkend="long"/> <xref linkend="short"/>'),
+        "doc/long.sgml": f'<chapter id="long"><title>Long</title>{sections}</chapter>',
+        "doc/short.sgml": '<chapter id="short"><title>Short</title></chapter>',
+    }
+    converter = indexed(files)
+
+    with pytest.raises(FileTooSlowError):
+        converter.convert("doc/long.sgml", files["doc/long.sgml"], Files(files))
+    result = converter.convert("doc/ch.sgml", files["doc/ch.sgml"], Files(files))
+    assert isinstance(result, ConvertedArticle)
+    assert "[Short](short.sgml#short)" in result.body
+    assert "long.sgml" not in result.body

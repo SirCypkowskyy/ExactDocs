@@ -1,5 +1,6 @@
 """Re-chunking every version of a library from what it stores, after its chunking changed."""
 
+import itertools
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -15,6 +16,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryLibrarySources,
 )
 from exactdocs.ingestion.constants import PARSER_VERSION
+from exactdocs.ingestion.constants._models import MAX_FILE_SECONDS
 from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     ReprocessFailedError,
@@ -43,6 +45,7 @@ from exactdocs.ingestion.models import (
     git_blob_sha,
     parse_article,
 )
+from exactdocs.ingestion.models._articles._parsing import _time_limit as time_limit_code
 from exactdocs.ingestion.use_cases import RechunkLibraryUseCase, StopOnCancel, TagLocks
 
 LIBRARY = "/acme/docs"
@@ -438,6 +441,20 @@ async def test_an_article_only_its_file_can_rebuild_has_its_version_re_imported(
     assert "activate main-copy2" not in world.log
     assert world.publisher.active["v1.0.0"] == "v1.0.0-copy1"  # the others are cut from the copy
     assert world.progress.counters[-1] == (8, 0)  # 3 cut from v1.0.0's copy, 5 by the re-import
+
+
+async def test_an_article_that_takes_too_long_to_rebuild_has_its_version_re_imported(
+    world, monkeypatch
+):
+    clock = itertools.count()  # a second passes at every look: a long file runs out of time
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock))
+    long = stored("docs/long.md", BROKEN + "Text.\n\n" * MAX_FILE_SECONDS)
+    world.copier.articles["main"] = (*ARTICLES[:1], long)
+
+    await world.run()
+
+    assert [(j.kind, j.version) for j in world.importer.seen] == [(JobKind.REFRESH, "main")]
+    assert world.publisher.active["v1.0.0"] == "v1.0.0-copy1"
 
 
 async def test_an_article_the_chunker_cannot_cut_has_its_version_re_imported(world):

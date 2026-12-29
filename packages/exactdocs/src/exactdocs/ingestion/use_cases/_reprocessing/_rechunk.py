@@ -9,13 +9,13 @@ from exactdocs.ingestion.constants import KNOWN_BATCH, PARSER_VERSION
 from exactdocs.ingestion.errors import ReprocessFailedError, StoredTextOutdatedError
 from exactdocs.ingestion.models import (
     ArticleChunk,
+    CopiedArticle,
     CopiedVersion,
     ImportedArticle,
     ImportedRef,
     ImportedVersion,
     ImportSource,
     Job,
-    ParsedArticle,
     StoredArticleTags,
 )
 from exactdocs.ingestion.ports.driven import (
@@ -32,7 +32,7 @@ from exactdocs.ingestion.ports.driven import (
 )
 from exactdocs.ingestion.use_cases._activation import activate
 from exactdocs.ingestion.use_cases._failures import describe_failure, failure_code
-from exactdocs.ingestion.use_cases._imports._parsing._articles import cut_articles
+from exactdocs.ingestion.use_cases._imports._parsing._articles import cut_articles, rebuilt
 from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
 from exactdocs.ingestion.use_cases._reprocessing._one_version import OneVersion
 from exactdocs.ingestion.use_cases._reprocessing._outcome import VersionOutcome
@@ -188,13 +188,14 @@ class RechunkLibraryUseCase:
         found: dict[str, tuple[ArticleChunk, ...]] = {}
         for start in range(0, len(blobs), KNOWN_BATCH):
             found |= await self.index.known(chunker.config_hash, blobs[start : start + KNOWN_BATCH])
-        unknown: dict[str, ParsedArticle] = {}
+        uncut: dict[str, CopiedArticle] = {}
         for article in copied.articles:
-            if article.blob_sha not in found and article.blob_sha not in unknown:
-                parsed = article.parsed()
-                if parsed is None:
-                    return False
-                unknown[article.blob_sha] = parsed
+            if article.blob_sha not in found:
+                uncut.setdefault(article.blob_sha, article)
+        parsed = await asyncio.to_thread(rebuilt, uncut.values())
+        if len(parsed) < len(uncut):
+            return False
+        unknown = {blob_sha: article for (_, blob_sha), article in parsed.items()}
         wanted = {
             a.path: StoredArticleTags(
                 path=a.path, front_matter=a.front_matter, tags=a.tags

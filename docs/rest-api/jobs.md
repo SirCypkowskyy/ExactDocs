@@ -174,7 +174,7 @@ Asking again while it stops answers the same job.
 | `not_a_file` | true | not a regular file (for example a symlink) |
 | `unreadable` | true | the file could not be read |
 | `bad_file_name` | true | the file name is not valid UTF-8 |
-| `unparsable` | true | the file was read but could not be parsed or cut into chunks;<br/>the rest of the version is imported |
+| `unparsable` | true | the file was read but could not be parsed or cut into chunks, or took too long;<br/>the rest of the version is imported |
 | `not_an_image` | true | a referenced image is not a PNG, JPEG, GIF, WebP or SVG by its content |
 | `image_budget` | true | an image was left out because the version's images already use their count or byte budget |
 | `missing_image` | true | an article references an image the repository does not have at this commit |

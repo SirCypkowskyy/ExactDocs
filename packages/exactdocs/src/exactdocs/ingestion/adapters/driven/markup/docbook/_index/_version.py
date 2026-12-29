@@ -21,3 +21,6 @@ class VersionIndex:
     """Each element with an ``id``."""
     unread: dict[str, list[str]] = field(default_factory=dict)
     """The parameter entity files each DOCTYPE names that were not read, in words for users."""
+    slow: set[str] = field(default_factory=set)
+    """The files that ran out of time while they were indexed: no article links to them, and
+    their conversion says why they are left out."""
