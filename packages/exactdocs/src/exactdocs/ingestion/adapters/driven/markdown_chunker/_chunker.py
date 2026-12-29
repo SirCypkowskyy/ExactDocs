@@ -5,7 +5,6 @@ import itertools
 from collections.abc import Sequence
 
 import markdown_it
-from markdown_it import MarkdownIt
 
 from exactdocs.ingestion import models
 from exactdocs.ingestion.adapters.driven.markdown_chunker._parts import bound, split_section
@@ -16,7 +15,7 @@ from exactdocs.ingestion.constants._chunker import _LINE, DEFAULT_CHUNKER
 from exactdocs.ingestion.errors import InvalidChunkingConfigError
 from exactdocs.ingestion.models import ArticleChunk, ChunkHeading, ChunkingConfig, ParsedArticle
 
-_markdown = MarkdownIt("commonmark").enable("table")
+_markdown = models.commonmark_parser().enable("table")
 _markdown.block.ruler.before("paragraph", "admonition", models.admonition_block)
 
 

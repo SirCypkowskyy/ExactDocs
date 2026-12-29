@@ -48,6 +48,10 @@ _FRONT_MATTER: Final[re.Pattern[str]] = re.compile(
     r"\A---[ \t]*\r?\n(?:(?P<yaml>.*?)\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.DOTALL
 )
 """A YAML front matter block at the start of an article."""
+_INLINE_PART: Final[re.Pattern[str]] = re.compile(r".{1,16384}(?:\n|\Z)|.{1,16384}", re.DOTALL)
+"""The parts a paragraph's text is parsed for inline markup in: whole up to 16,384 characters, a
+longer one (a big table, one very long line) cut at a line end where there is one. markdown-it's
+inline rules copy or scan the rest of the text at each special character."""
 _MARKDOWN_INCLUDE: Final[re.Pattern[str]] = re.compile(r"\{!(?P<target>[^{}\r\n]+?)!\}")
 """A markdown-include directive and its target, without a line break or a brace, so text between
 two separate braces (``{!open} or {close!}``, common in MDX) is not taken for one."""

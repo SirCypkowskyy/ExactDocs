@@ -24,6 +24,7 @@ from exactdocs.ingestion.models._articles._parsing._front_matter import (
 )
 from exactdocs.ingestion.models._articles._parsing._markdown import (
     admonition_block,
+    commonmark_parser,
     markdown_include_problems,
     token_text,
 )
@@ -35,6 +36,7 @@ __all__ = [
     "NotThisMarkup",
     "ParsedArticle",
     "admonition_block",
+    "commonmark_parser",
     "converted_article",
     "converted_key",
     "front_matter_tags",

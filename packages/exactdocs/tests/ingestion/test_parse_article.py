@@ -1,11 +1,15 @@
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.constants import MAX_MARKUP_REASON, PARSER_VERSION
 from exactdocs.ingestion.models import (
+    ParsedArticle,
     StoredArticle,
     git_blob_sha,
     markdown_include_problems,
@@ -390,3 +394,35 @@ def test_a_stored_text_only_a_parse_can_tell_from_malformed_front_matter_needs_o
 
 def test_an_article_without_an_image_marker_has_no_images() -> None:
     assert parse_article("a.md", "# A\n\n[link](b.png) <img src='c.png'>\n").images == ()
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda text: parse_article("a.md", text),
+        lambda text: markdown_include_problems("{!" + text),
+        lambda text: MarkdownChunker().chunk(ParsedArticle(path="a.md", title="a", body=text)),
+        lambda text: MarkdownReadmeParser().summarize(text),
+    ],
+    ids=["article", "includes", "chunks", "readme"],
+)
+def test_a_very_long_line_takes_about_as_long_as_short_ones(read: Callable[[str], object]) -> None:
+    def seconds(text: str) -> float:
+        started = time.process_time()
+        read(text)
+        return time.process_time() - started
+
+    short = seconds(("&" * 1_000 + "\n\n") * 500)
+    assert seconds("&" * 500_000) < 5 * short
+
+
+def test_a_very_long_block_keeps_its_images_and_heading_text() -> None:
+    table = "| a | b |\n| - | - |\n" + "".join(
+        f"| ![{n}](img/{n}.png) | {'text ' * 200}|\n" for n in range(60)
+    )
+    heading = "word & " * 6_000 + "end"
+
+    article = parse_article("a.md", f"# {heading}\n\n{table}")
+
+    assert article.title == heading
+    assert article.images == tuple(f"img/{n}.png" for n in range(60))

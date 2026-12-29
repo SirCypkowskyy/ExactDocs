@@ -8,16 +8,14 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
-from markdown_it import MarkdownIt
-
 from exactdocs.ingestion.constants._markup import (
     _INLINE_SPECIAL,
     _SLUG_DROP,
     _UNDERSCORE_EDGE,
 )
-from exactdocs.ingestion.models import token_text
+from exactdocs.ingestion.models import commonmark_parser, token_text
 
-_markdown = MarkdownIt("commonmark")
+_markdown = commonmark_parser()
 
 
 def longest_backticks(text: str) -> int:
