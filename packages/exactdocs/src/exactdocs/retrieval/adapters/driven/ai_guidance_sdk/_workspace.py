@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Never
 
 from pydantic_ai.workspaces import (
+    AuthorityWorkspace,
     FileEntry,
     ReadOnlyWorkspace,
     Workspace,
@@ -16,6 +17,7 @@ from pydantic_ai.workspaces import (
 from exactdocs.retrieval.constants._agents import (
     GUIDANCE_READ_ONLY,
     GUIDANCE_ROOT,
+    INSTRUCTION_FILE_NAMES,
 )
 from exactdocs.retrieval.models import GuidanceFiles
 
@@ -213,10 +215,21 @@ class GuidanceBackend:
 def guidance_workspace(guidance: GuidanceFiles) -> Workspace:
     """The read-only workspace that holds a run's files and nothing else.
 
+    Repo Context sends a file in the voice of its authority, and one with none set speaks for the
+    application. So every file is ``none`` (untrusted data), but the root's of a trusted library.
+    A path's authority also covers what is below it, so only files that exist get one: a folder can
+    be named ``AGENTS.md`` too.
+
     Args:
         guidance: The searched manifest's files.
 
     Returns:
         The workspace to run the agent in.
     """
-    return ReadOnlyWorkspace(Workspace(GuidanceBackend.of(guidance)))
+    trusted = [
+        f.path for f in guidance.files if guidance.trusted and f.path in INSTRUCTION_FILE_NAMES
+    ]
+    return AuthorityWorkspace(
+        ReadOnlyWorkspace(Workspace(GuidanceBackend.of(guidance))),
+        authority={".": "none", **dict.fromkeys(trusted, "operator")},
+    )

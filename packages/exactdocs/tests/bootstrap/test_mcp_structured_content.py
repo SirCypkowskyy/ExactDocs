@@ -257,6 +257,7 @@ async def test_over_stdio_a_model_reads_the_whole_article_too(container: Contain
 
     model_input = _map_mcp_call_tool_result(result)
     assert notice_first(model_input)
+    assert isinstance(model_input, dict)
     assert model_input["content"] == ARTICLE
 
 

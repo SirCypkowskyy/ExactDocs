@@ -19,7 +19,7 @@ from exactdocs.ingestion.constants._markup import (
     _ROOTS,
 )
 from exactdocs.ingestion.constants._restructuredtext import _MAX_PARAMETER_REFERENCES
-from exactdocs.ingestion.models import IncludeRefused
+from exactdocs.ingestion.models import IncludeRefused, check_time
 from exactdocs.ingestion.ports import IncludedFiles
 
 
@@ -66,6 +66,7 @@ class ParameterFiles:
             parts.append(declared.entities)
             parameters.maps.append(declared.parameters)  # ty: ignore[invalid-argument-type]
             for name in declared.references:
+                check_time()
                 file = parameters.get(name)
                 if file is None or name in followed or self.room <= 0:
                     continue

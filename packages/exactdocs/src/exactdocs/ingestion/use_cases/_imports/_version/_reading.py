@@ -146,9 +146,7 @@ class BatchReader:
                 result.append(Skip(code=ProblemCode.UNREADABLE, reason=reason))
                 continue
             files = CheckoutFiles(folder=folder, limit=self.max_article_bytes)
-            converted = await asyncio.to_thread(
-                one_file, shown_path(path), partial(self._article, converter, path, text, files)
-            )
+            converted = await asyncio.to_thread(self._article, converter, path, text, files)
             used += files.used
             if used > self.max_import_bytes:
                 raise ImportTooLargeError(self.max_import_bytes)
@@ -193,8 +191,8 @@ class BatchReader:
     @staticmethod
     def _article(
         converter: MarkupConverter, path: str, text: str, files: IncludedFiles
-    ) -> tuple[ParsedArticle, Sequence[str]] | NotThisMarkup:
-        """Convert one file and read the Markdown it gives.
+    ) -> tuple[ParsedArticle, Sequence[str]] | NotThisMarkup | Unparsable:
+        """Convert one file and read the Markdown it gives, each within its own time limit.
 
         Args:
             converter: The converter of its markup.
@@ -204,9 +202,11 @@ class BatchReader:
 
         Returns:
             The article and what else it was made from (``ConvertedArticle.used``), or why the file
-            is not in that markup.
+            is not in that markup or could not be read.
         """
-        converted = converter.convert(path, text, files)
-        if isinstance(converted, NotThisMarkup):
+        shown = shown_path(path)
+        converted = one_file(shown, partial(converter.convert, path, text, files))
+        if isinstance(converted, NotThisMarkup | Unparsable):
             return converted
-        return converted_article(path, converted), converted.used
+        article = one_file(shown, partial(converted_article, path, converted))
+        return article if isinstance(article, Unparsable) else (article, converted.used)

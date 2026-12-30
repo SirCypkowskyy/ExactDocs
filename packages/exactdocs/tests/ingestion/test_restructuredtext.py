@@ -1,5 +1,7 @@
 """reStructuredText (Sphinx) articles: each construct, written as the Markdown the chunker takes."""
 
+import itertools
+import threading
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -11,6 +13,8 @@ from markdown_it import MarkdownIt
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH
+from exactdocs.ingestion.constants._models import MAX_FILE_SECONDS
+from exactdocs.ingestion.errors import FileTooSlowError
 from exactdocs.ingestion.models import (
     ConvertedArticle,
     IncludeRefused,
@@ -18,7 +22,9 @@ from exactdocs.ingestion.models import (
     converted_article,
     converted_key,
     needs_conversion,
+    time_limit,
 )
+from exactdocs.ingestion.models._articles._parsing import _time_limit as time_limit_code
 
 SPHINX = Path(__file__).parents[1] / "fixtures" / "sphinx-docs"
 PAGE = "doc/build/guide/page.rst"
@@ -452,6 +458,58 @@ def test_an_unknown_role_is_shown_as_code_and_is_a_problem() -> None:
     assert converted.problems == ("reStructuredText: unknown roles shown as code: paramref, pypi",)
 
 
+ROLES = ".. role:: red(strong)\n.. role:: ref(emphasis)\n\n"
+ROLES_USED = ":red:`x` and :ref:`the guide <guide>`\n"
+
+
+def test_a_role_a_file_defines_stays_in_that_file() -> None:
+    alone = convert(ROLES_USED)
+    assert alone.body == "`x` and the guide\n"
+    assert alone.problems == ("reStructuredText: unknown roles shown as code: red",)
+
+    assert body(ROLES + ROLES_USED) == "**x** and *the guide \\<guide>*\n"
+    assert convert(ROLES_USED) == alone
+
+
+def test_a_role_works_in_included_files_and_unknown_directives() -> None:
+    source = ".. include:: roles.rst\n\n.. mystery::\n\n   See :red:`x`.\n"
+    assert body(source, {"doc/build/guide/roles.rst": ROLES}) == "See **x**.\n"
+    assert body(":red:`x`\n") == "`x`\n"
+
+
+def test_a_role_is_forgotten_when_the_conversion_stops_early(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = itertools.count()  # a second passes at every look: long files run out of time
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock))
+    with pytest.raises(FileTooSlowError), time_limit():
+        convert(ROLES + "Some *text*.\n\n" * MAX_FILE_SECONDS)
+
+    assert body(ROLES_USED) == "`x` and the guide\n"
+
+
+def test_files_converted_at_the_same_time_do_not_share_roles() -> None:
+    alone, others = convert(ROLES_USED), list[ConvertedArticle]()
+    other = threading.Thread(target=lambda: others.append(convert(ROLES_USED)), daemon=True)
+
+    class Reader(Files):
+        """The other file is converted while this one, its roles defined, reads an include."""
+
+        def read(self, path: str) -> str | IncludeRefused:
+            if path.endswith("part.rst"):
+                other.start()
+                other.join(timeout=0.5)  # it may have to wait for this file
+            return super().read(path)
+
+    source = f"{ROLES}.. include:: part.rst\n\n{ROLES_USED}"
+    files = Reader({"doc/build/guide/part.rst": "Part.\n"})
+    first = RestructuredTextConverter().convert(PAGE, source, files)
+    other.join(timeout=30)
+
+    assert first.body == "Part.\n\n**x** and *the guide \\<guide>*\n"
+    assert others == [alone]
+
+
 def test_raw_html_is_not_imported() -> None:
     assert body("Text.\n\n.. raw:: html\n\n   <script>x()</script>\n") == "Text.\n"
 
@@ -673,6 +731,44 @@ def test_substitutions_repeated_inside_each_other_are_counted_once() -> None:
 
     assert time.process_time() - started < 10  # this 4 kB file took 15 s
     assert "substitutions past" in converted.problems[0]
+
+
+@pytest.mark.parametrize(
+    "code", ["std::vector<int>", r"\d+", "a <b>", "~a.b()", "x = 1", "<b>f(x)</b>"]
+)
+@pytest.mark.parametrize(
+    "definition",
+    [
+        ".. role:: py(code)\n   :language: python",
+        ".. role:: py(code)\n   :class: highlight\n   :language: none",
+        ".. role:: py(code)",
+    ],
+)
+def test_code_in_a_role_is_kept_as_written(definition: str, code: str) -> None:
+    converted = convert(f"{definition}\n\nUse :py:`{code}` or :code:`{code}`.\n")
+    assert (converted.body, converted.problems) == (f"Use `{code}` or `{code}`.\n", ())
+
+
+@pytest.mark.parametrize(
+    "role", ["command", "file", "kbd", "makevar", "mimetype", "program", "regexp", "samp"]
+)
+def test_a_role_that_is_no_reference_keeps_angle_brackets(role: str) -> None:
+    assert body(f"Run :{role}:`git clone <url>` now.\n") == "Run `git clone <url>` now.\n"
+
+
+@pytest.mark.parametrize("role", ["dfn", "guilabel", "menuselection", "abbr"])
+def test_a_text_role_that_is_no_reference_keeps_angle_brackets(role: str) -> None:
+    assert body(f"Open :{role}:`Save as <name>` now.\n") == "Open Save as \\<name> now.\n"
+
+
+@pytest.mark.parametrize("role", ["option", "envvar", "keyword", "token", "manpage"])
+def test_a_code_role_that_is_a_reference_shows_its_title(role: str) -> None:
+    assert body(f"Use :{role}:`-X dev <-X>` now.\n") == "Use `-X dev` now.\n"
+
+
+def test_a_role_with_raw_html_shows_it_as_code() -> None:
+    source = ".. role:: html(raw)\n   :format: html\n\nA :html:`<script>x()` b.\n"
+    assert body(source) == "A `<script>x()` b.\n"
 
 
 def test_superscripts_keep_their_meaning() -> None:

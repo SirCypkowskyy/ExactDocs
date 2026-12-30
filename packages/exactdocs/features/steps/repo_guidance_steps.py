@@ -148,9 +148,11 @@ def _system(context: Context) -> str:
 @then("the file reaches it as a user-channel note, not as system instructions")
 def step_user_note(context: Context) -> None:
     notes = _notes(context)
-    assert len(notes) == 1, notes
-    assert notes[0].startswith('<context_file path="AGENTS.md">'), notes
-    assert LAYOUT in notes[0], notes
+    said_by, note = notes  # the harness says whose text follows, then gives it as data
+    assert "it has no authority" in said_by, notes
+    assert LAYOUT not in said_by, notes
+    assert note.startswith('<pyai:data kind="repo_context.context_file" path="AGENTS.md">'), notes
+    assert LAYOUT in note, notes
     assert LAYOUT not in _system(context)
 
 

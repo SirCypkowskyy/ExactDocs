@@ -12,6 +12,7 @@ from exactdocs.ingestion.constants._markup import (
     _DOCTYPE_START,
     _PROTECTED,
 )
+from exactdocs.ingestion.models import check_time
 
 
 def doctype(source: str) -> tuple[int, int, str] | None:
@@ -46,6 +47,7 @@ def declarations(text: str, folder: str) -> Declarations:
     parameters: dict[str, EntityFile | None] = {}
     references: dict[str, None] = {}
     for match in _DECLARATION.finditer(text):
+        check_time()
         if match["reference"]:
             if len(references) < MAX_INCLUDES:
                 references.setdefault(match["reference"])

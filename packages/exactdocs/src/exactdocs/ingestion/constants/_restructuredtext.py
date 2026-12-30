@@ -42,7 +42,7 @@ MAX_MARKUP_REASON: Final[int] = 500
 _CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
 article's key, so every such article is converted and chunked again at its next import. Still 3
-after #1185 and #1186: ordinary articles read the same, so the stored ones stay valid."""
+after #1185, #1186 and #1223: ordinary articles read the same, so the stored ones stay valid."""
 _CONF: Final[str] = "conf.py"
 """The Sphinx configuration file: its folder is the source root (``/x`` paths start there)."""
 _HIGHLIGHT_CONF: Final[re.Pattern[str]] = re.compile(
@@ -110,12 +110,17 @@ _CODE_ROLES: Final[frozenset[str]] = frozenset(
         "samp",
         "token",
         "manpage",
-        "code",
     }
 )
-"""Sphinx roles whose text is shown as code."""
+"""Sphinx roles whose text is shown as code. ``code`` is docutils' own: it keeps the text as written
+and has the options of the roles files make from it (``.. role:: py(code)``)."""
 _TEXT_ROLES: Final[frozenset[str]] = frozenset({"term", "dfn", "guilabel", "menuselection", "abbr"})
 """Sphinx roles whose text is shown as plain text (``abbr``: without its explanation)."""
+_LITERAL_ROLES: Final[frozenset[str]] = frozenset(
+    {"command", "file", "kbd", "makevar", "mimetype", "program", "regexp", "samp"}
+    | (_TEXT_ROLES - {"term"})
+)
+"""Roles that are no reference in Sphinx, so ``<...>`` at the end is text, not a target."""
 _LINK_ROLES: Final[frozenset[str]] = frozenset({"ref", "numref", "doc", "download"})
 """Roles that point at a section label or another document."""
 _ADMONITIONS: Final[dict[str, str]] = {

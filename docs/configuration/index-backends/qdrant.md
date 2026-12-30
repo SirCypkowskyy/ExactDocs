@@ -13,7 +13,7 @@
 (`EXACTDOCS_VECTOR_BACKEND=qdrant`, #355). Its client is an optional extra, not in the images:
 `pip install 'exactdocs[qdrant]'` or `uvx --from 'exactdocs[qdrant]' exactdocs serve` (combine it
 with `ai` for hosted embedding models: `exactdocs[ai,qdrant]`). It is tested against
-`qdrant/qdrant:v1.20.0` (the client is `qdrant-client` 1.20.0); use a server of the same minor
+`qdrant/qdrant:v1.21.0` (the client is `qdrant-client` 1.21.0); use a server of the same minor
 version or the one next to it.
 
 ```toml

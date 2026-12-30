@@ -496,19 +496,25 @@ def test_a_file_whose_declarations_take_too_long_is_left_out_of_the_index(
             return super().read(path)
 
     files = {
-        "doc/a.sgml": book('<!ENTITY % e SYSTEM "e.ent"> %e; <!ENTITY own "x">'),
+        "doc/a.sgml": book(
+            '<!ENTITY % e SYSTEM "e.ent"> %e; <!ENTITY % f SYSTEM "f.ent"> %f; <!ENTITY own "x">'
+        ),
         "doc/b.sgml": book('<!ENTITY other "words">'),
-        "doc/ch.sgml": chapter("&other; &own;"),
+        "doc/ch.sgml": '<!DOCTYPE chapter [<!ENTITY a SYSTEM "a.sgml">]>'
+        + chapter("&other; &own; &a;"),
         "doc/e.ent": "",
+        "doc/f.ent": "",
     }
-    converter = indexed(files, SlowFiles(files))
+    reader = SlowFiles(files)
+    converter = indexed(files, reader)
 
+    assert reader.asked == ["doc/e.ent"]
     with pytest.raises(FileTooSlowError):
         converter.convert("doc/a.sgml", files["doc/a.sgml"], Files(files))
     result = converter.convert("doc/ch.sgml", files["doc/ch.sgml"], Files(files))
     assert isinstance(result, ConvertedArticle)
     assert "words" in result.body
-    assert result.problems == ("DocBook: undefined entities left as written: own",)
+    assert result.problems == ("DocBook: undefined entities left as written: own, a",)
 
 
 def test_a_file_whose_titles_take_too_long_is_no_target(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -516,7 +522,8 @@ def test_a_file_whose_titles_take_too_long_is_no_target(monkeypatch: pytest.Monk
     monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock))
     sections = "<sect1><title>S</title></sect1>" * MAX_FILE_SECONDS
     files = {
-        "doc/ch.sgml": chapter('<xref linkend="long"/> <xref linkend="short"/>'),
+        "doc/ch.sgml": '<!DOCTYPE chapter [<!ENTITY file SYSTEM "long.sgml">]>'
+        + chapter('<xref linkend="long"/> <xref linkend="short"/> &file;'),
         "doc/long.sgml": f'<chapter id="long"><title>Long</title>{sections}</chapter>',
         "doc/short.sgml": '<chapter id="short"><title>Short</title></chapter>',
     }
@@ -528,3 +535,17 @@ def test_a_file_whose_titles_take_too_long_is_no_target(monkeypatch: pytest.Monk
     assert isinstance(result, ConvertedArticle)
     assert "[Short](short.sgml#short)" in result.body
     assert "long.sgml" not in result.body
+    assert "undefined entities left as written: file" in result.problems[0]
+
+
+def test_a_file_out_of_time_while_its_declarations_are_read_stops_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = itertools.count()  # a second passes at every look: long files run out of time
+    monkeypatch.setattr(time_limit_code, "thread_time", lambda: next(clock))
+    many = '<!ENTITY a "x">' * MAX_FILE_SECONDS
+    files = {"doc/a.sgml": book(f'{many} <!ENTITY % e SYSTEM "e.ent"> %e;'), "doc/e.ent": ""}
+    reader = Files(files)
+    indexed(files, reader)
+
+    assert reader.asked == []
