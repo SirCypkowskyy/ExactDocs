@@ -749,6 +749,23 @@ def test_code_in_a_role_is_kept_as_written(definition: str, code: str) -> None:
     assert (converted.body, converted.problems) == (f"Use `{code}` or `{code}`.\n", ())
 
 
+@pytest.mark.parametrize(
+    "role", ["command", "file", "kbd", "makevar", "mimetype", "program", "regexp", "samp"]
+)
+def test_a_role_that_is_no_reference_keeps_angle_brackets(role: str) -> None:
+    assert body(f"Run :{role}:`git clone <url>` now.\n") == "Run `git clone <url>` now.\n"
+
+
+@pytest.mark.parametrize("role", ["dfn", "guilabel", "menuselection", "abbr"])
+def test_a_text_role_that_is_no_reference_keeps_angle_brackets(role: str) -> None:
+    assert body(f"Open :{role}:`Save as <name>` now.\n") == "Open Save as \\<name> now.\n"
+
+
+@pytest.mark.parametrize("role", ["option", "envvar", "keyword", "token", "manpage"])
+def test_a_code_role_that_is_a_reference_shows_its_title(role: str) -> None:
+    assert body(f"Use :{role}:`-X dev <-X>` now.\n") == "Use `-X dev` now.\n"
+
+
 def test_a_role_with_raw_html_shows_it_as_code() -> None:
     source = ".. role:: html(raw)\n   :format: html\n\nA :html:`<script>x()` b.\n"
     assert body(source) == "A `<script>x()` b.\n"
