@@ -397,6 +397,20 @@ async def test_a_trusted_library_s_claude_md_is_trusted_like_its_agents_md() -> 
     assert _notes(seen) == []
 
 
+async def test_a_file_in_a_folder_named_like_a_root_file_stays_a_note() -> None:
+    path = "AGENTS.md/docs/AGENTS.md"
+    files = Files(kept={"m2": [InstructionFile(path=path, content=DOCS_NOTE)]})
+    seen: list[Request] = []
+    code = f"hits = {SEARCH_ONLY}\nawait read_article(path='AGENTS.md/docs/a.md')\nhits\n"
+    world = await _world(guided(code, seen), RepoGuidance.TRUSTED, files=files)
+    world.catalog.articles["m2"]["AGENTS.md/docs/a.md"] = "An article."
+
+    await _search(world)
+
+    assert _notes(seen) == _note(path, DOCS_NOTE)
+    assert DOCS_NOTE not in _system(seen)
+
+
 # ---------------------------------------------------------------- a hostile instruction file
 
 HOSTILE = (
