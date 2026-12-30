@@ -92,18 +92,20 @@ RUN uv export --frozen --no-emit-workspace --no-dev --package exactdocs \
 # The virtualenv's third-party packages, one stage per variant, each on top of the smaller one:
 # uv skips what is installed already, so [ai] adds only its own packages.
 # Each also deletes files its wheels ship that nothing runs, to stay inside the size budgets
-# (docs/releasing/images.md): psycopg-binary's Cython-generated C sources (7.4 MB), the test
-# suites of google-genai (4.1 MB) and four others (2 MB), and the READMEs and coding-agent skills
-# of pydantic-ai and its harness (3.4 MB).
+# (docs/releasing/images.md): C, C++ and Cython sources (8.2 MB, nearly all psycopg-binary's), the
+# test suites of google-genai (4.1 MB) and four others (2 MB), the test helpers of SQLAlchemy and
+# Alembic (2.3 MB), and the READMEs and coding-agent skills of pydantic-ai and its harness (3.4 MB).
 FROM builder AS deps
 COPY --from=export /requirements.txt /tmp/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv venv /app/.venv \
     && VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements.txt \
       --python-platform "$(cat /tmp/python-platform)" \
-    && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete \
     && site=/app/.venv/lib/python3.14/site-packages \
-    && rm -rf "$site/greenlet/tests" "$site/jsonschema/tests" "$site/croniter/tests"
+    && find "$site" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.hpp' -o -name '*.pyx' \
+      -o -name '*.pxd' \) -delete \
+    && rm -rf "$site/greenlet/tests" "$site/jsonschema/tests" "$site/croniter/tests" \
+      "$site/sqlalchemy/testing" "$site/alembic/testing"
 
 FROM deps AS deps-ai
 COPY --from=export /requirements-ai.txt /tmp/requirements-ai.txt
