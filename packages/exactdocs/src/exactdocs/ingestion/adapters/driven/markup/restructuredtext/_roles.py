@@ -11,6 +11,7 @@ from exactdocs.ingestion.adapters.driven.markup.restructuredtext._document impor
 from exactdocs.ingestion.constants._restructuredtext import (
     _CALLABLE_ROLES,
     _EXPLICIT_TITLE,
+    _LITERAL_ROLES,
     _PY_ROLES,
     _REF_ATTRIBUTE,
     _ROLE_TEXT,
@@ -63,8 +64,10 @@ def _shown(text: str, role: str) -> str:
         role: The role, without its domain.
 
     Returns:
-        The text.
+        The text (all of it for a role that is no reference).
     """
+    if role in _LITERAL_ROLES:
+        return text.strip()
     title, target = _split_title(text)
     if title is not None:
         return title
@@ -113,8 +116,9 @@ def text_role(
         A text node, and no messages.
     """
     del lineno, inliner, options, content
-    shown = _shown(utils.unescape(text), "")
-    if name.lower().endswith("abbr"):
+    role = name.lower().rsplit(":", 1)[-1]
+    shown = _shown(utils.unescape(text), role)
+    if role == "abbr":
         shown = re.sub(r"\s*\([^()]*\)$", "", shown)
     return [nodes.inline(rawtext, shown.replace("&", "").strip())], []
 

@@ -116,6 +116,11 @@ _CODE_ROLES: Final[frozenset[str]] = frozenset(
 and has the options of the roles files make from it (``.. role:: py(code)``)."""
 _TEXT_ROLES: Final[frozenset[str]] = frozenset({"term", "dfn", "guilabel", "menuselection", "abbr"})
 """Sphinx roles whose text is shown as plain text (``abbr``: without its explanation)."""
+_LITERAL_ROLES: Final[frozenset[str]] = frozenset(
+    {"command", "file", "kbd", "makevar", "mimetype", "program", "regexp", "samp"}
+    | (_TEXT_ROLES - {"term"})
+)
+"""Roles that are no reference in Sphinx, so ``<...>`` at the end is text, not a target."""
 _LINK_ROLES: Final[frozenset[str]] = frozenset({"ref", "numref", "doc", "download"})
 """Roles that point at a section label or another document."""
 _ADMONITIONS: Final[dict[str, str]] = {
