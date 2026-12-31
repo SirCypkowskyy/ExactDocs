@@ -94,7 +94,7 @@ class LibraryEdits:
         """
         store = settings or NoSettings()
         locks = settings_locks or TagLocks()
-        sources, vault = fallbacks.sources, fallbacks.vault
+        sources, vault, github_app = fallbacks.sources, fallbacks.vault, fallbacks.github_app
         return cls(
             add_library=AddLibraryUseCase(
                 access=access,
@@ -103,6 +103,7 @@ class LibraryEdits:
                 libraries=libraries,
                 enqueue_job=enqueue_job,
                 vault=vault,
+                github_app=github_app,
                 tree=tree,
             ),
             # Edits and retries take turns under one lock.
@@ -114,6 +115,7 @@ class LibraryEdits:
                 jobs=jobs,
                 enqueue_job=enqueue_job,
                 vault=vault,
+                github_app=github_app,
                 access=access,
             ),
             update_library_settings=UpdateLibrarySettingsUseCase(

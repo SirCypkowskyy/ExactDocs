@@ -1,4 +1,4 @@
-"""The credential a private repository is read with: an access token or a deploy key."""
+"""The credential a private repository is read with: a token, a deploy key or the GitHub App."""
 
 import base64
 import json
@@ -104,10 +104,28 @@ def _has_passphrase(lines: Sequence[str]) -> bool:
     return rest[4 : 4 + size] not in {b"none", b""}
 
 
-Credential = AccessToken | DeployKey
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GitHubAppAccess:
+    """A repository the instance's GitHub App reads: GitHub's IDs, nothing secret.
+
+    The repository's ID, not its name, says which one: another repository created later under
+    the same name is never read.
+    """
+
+    installation_id: int
+    """The app's installation on the repository's owner."""
+    repository_id: int
+    """The repository."""
 
 
-def check_credential_fits(repository: RepositoryUrl, credential: Credential) -> None:
+GitSecret = AccessToken | DeployKey
+"""What git itself can be given."""
+
+Credential = GitSecret | GitHubAppAccess
+"""What a library stores; the GitHub App's is exchanged for a token before git runs."""
+
+
+def check_credential_fits(repository: RepositoryUrl, credential: GitSecret) -> None:
     """Refuse a credential the repository's transport cannot carry safely.
 
     A token over plain ``http://`` would cross the network in the clear, so only localhost (a
@@ -139,15 +157,23 @@ def dump_credential(library: str, scope: str, credential: Credential) -> str:
     Args:
         library: The library ID.
         scope: The repository's ``credential_scope``.
-        credential: The token or deploy key.
+        credential: The token, the deploy key or the GitHub App's access.
 
     Returns:
         JSON text holding the secret.
     """
-    if isinstance(credential, AccessToken):
-        body = {"kind": "token", "token": credential.token, "username": credential.username}
-    else:
-        body = {"kind": "ssh_key", "private_key": credential.private_key}
+    body: dict[str, str | int]
+    match credential:
+        case AccessToken():
+            body = {"kind": "token", "token": credential.token, "username": credential.username}
+        case DeployKey():
+            body = {"kind": "ssh_key", "private_key": credential.private_key}
+        case GitHubAppAccess():
+            body = {
+                "kind": "github_app",
+                "installation_id": credential.installation_id,
+                "repository_id": credential.repository_id,
+            }
     return json.dumps({"library": library, "scope": scope, **body})
 
 
@@ -170,4 +196,8 @@ def load_credential(library: str, scope: str, text: str) -> Credential:
         raise ValueError(library)  # a copied row, or the library now lives on another host
     if body["kind"] == "token":
         return AccessToken(token=body["token"], username=body["username"])
+    if body["kind"] == "github_app":
+        return GitHubAppAccess(
+            installation_id=body["installation_id"], repository_id=body["repository_id"]
+        )
     return DeployKey(private_key=body["private_key"])

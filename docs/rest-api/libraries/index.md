@@ -28,6 +28,7 @@
 | `DELETE` | `/libraries/{owner}/{repo}` | remove the library | `creator` |
 | `GET` | `/libraries/{owner}/{repo}/logo` | the library's logo | `viewer` |
 | `GET` | `/libraries/{owner}/{repo}/access` | whether a credential is stored | `viewer` |
+| `PUT` | `/libraries/{owner}/{repo}/credential` | replace the stored credential | `admin`[^credential] |
 | `PUT` | `/libraries/{owner}/{repo}/default-version` | pin the default version | `admin` |
 | `DELETE` | `/libraries/{owner}/{repo}/default-version` | unpin it | `admin` |
 | `GET` | `/libraries/{owner}/{repo}/versions` | list versions | `viewer` |

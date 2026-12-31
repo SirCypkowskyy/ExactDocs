@@ -25,6 +25,7 @@ from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
 from exactdocs.ingestion import IngestionModule
+from exactdocs.ingestion.adapters.driven.github_app import GitHubAppReader
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.adapters.driving.mcp import ResolveHost, resolve_addresses
 from exactdocs.ingestion.dtos import QueueEmbeddingCommand
@@ -90,6 +91,8 @@ class ContainerUpkeep:
     """The instance roles on local profiles, loaded at start."""
     sign_in_client: httpx2.AsyncClient | None = field(default=None, repr=False)
     """Calls the identity providers; ``None`` when none is configured. Closed by ``running()``."""
+    github_app: GitHubAppReader | None = field(default=None, repr=False)
+    """The GitHub App; ``None`` when none is configured. ``running()`` closes its client."""
     index_backends: IndexBackends = field(default_factory=IndexBackends, repr=False)
     """The external search and vector backends (#352), opened in ``running()``."""
     resolve_host: ResolveHost = field(default=resolve_addresses, repr=False)

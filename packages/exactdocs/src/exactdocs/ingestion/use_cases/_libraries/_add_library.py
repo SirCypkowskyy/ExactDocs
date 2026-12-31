@@ -16,6 +16,7 @@ from exactdocs.ingestion.models import (
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     CredentialVault,
+    GitHubApp,
     GitRemote,
     LibraryIds,
     NewLibraries,
@@ -51,6 +52,8 @@ class AddLibraryUseCase:
     """Queues the import."""
     vault: CredentialVault
     """Where the credential is kept."""
+    github_app: GitHubApp
+    """Reads repositories when the client chose the instance's GitHub App."""
     tree: RepositoryTree | None = None
     """Reads the root ``context7.json``; None: there is none."""
 
@@ -82,7 +85,7 @@ class AddLibraryUseCase:
         repository = RepositoryUrl.parse(command.url)
         if not await self.access.can_create(command.library_id or repository.library_id):
             raise LibraryCreationDeniedError
-        credential = checked_credential(command.credential, repository)
+        credential = await checked_credential(command.credential, repository, self.github_app)
         selection = PathSelection.of(command.include_paths, command.exclude_paths)
         tag_rules = TagRule.many([(r.pattern, r.tag) for r in command.tag_rules])
         chunking = chunking_of(command.chunking)

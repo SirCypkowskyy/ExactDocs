@@ -13,6 +13,7 @@ from exactdocs.ingestion.models import Access, PathSelection, RefKind, resolve_r
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     CredentialVault,
+    GitHubApp,
     GitRemote,
     JobRepository,
     LibraryLocks,
@@ -42,6 +43,8 @@ class AddVersionUseCase:
     """Queues the import."""
     vault: CredentialVault
     """Where the credential is kept."""
+    github_app: GitHubApp
+    """Reads repositories when the client chose the instance's GitHub App."""
     access: AccessPolicy
     """Decides what the caller may do with the library."""
     settings: LibrarySettingsStore
@@ -74,7 +77,7 @@ class AddVersionUseCase:
             await require_role(self.access, library, Access.ADMINISTER)
             PathSelection.of(command.include_paths, source.selection.exclude)
         existing = {v.ref: v for v in await self.sources.imported_versions(library)}
-        sent = checked_credential(command.credential, source.url)
+        sent = await checked_credential(command.credential, source.url, self.github_app)
         scope = source.url.credential_scope
         credential = sent or await self.vault.load(library, scope)
         refs = await self.remote.list_refs(source.url, credential=credential)

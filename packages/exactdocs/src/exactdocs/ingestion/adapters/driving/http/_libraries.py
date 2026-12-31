@@ -1,24 +1,31 @@
 """Routes that add a library or a version, and sync a library."""
 
-from collections.abc import Awaitable, Callable
-
 from fastapi import APIRouter, Request, Response, status
 
-from exactdocs.ingestion.adapters.driving.http._repositories import session_for
+from exactdocs.ingestion.adapters.driving.http._senders import CredentialSenders
 from exactdocs.ingestion.dtos import (
     AddedLibrary,
     AddedVersion,
     AddLibraryCommand,
     AddVersionBody,
     AddVersionCommand,
+    LibraryAccess,
     ReimportedVersion,
     ReimportVersionBody,
     ReimportVersionCommand,
+    ReplaceCredentialBody,
+    ReplaceCredentialCommand,
     SyncedLibrary,
     SyncLibraryCommand,
 )
 from exactdocs.ingestion.models import SyncStatus
-from exactdocs.ingestion.ports.driving import AddLibrary, AddVersion, ReimportVersion, SyncLibrary
+from exactdocs.ingestion.ports.driving import (
+    AddLibrary,
+    AddVersion,
+    ReimportVersion,
+    ReplaceCredential,
+    SyncLibrary,
+)
 
 
 def add_library_routes(
@@ -27,7 +34,8 @@ def add_library_routes(
     add_library: AddLibrary,
     add_version: AddVersion,
     reimport_version: ReimportVersion,
-    require_session: Callable[[Request], Awaitable[object]],
+    replace_credential: ReplaceCredential,
+    senders: CredentialSenders,
 ) -> None:
     """Add the routes that import a library, another version of it, or a moved tag.
 
@@ -36,7 +44,8 @@ def add_library_routes(
         add_library: Creates a library and queues its import.
         add_version: Pins another ref of a library and queues its import.
         reimport_version: Re-imports a tag version that moved upstream.
-        require_session: Refuses (401) a request without a session cookie.
+        replace_credential: Reads a library's repository with another credential.
+        senders: Refuses a caller who may not send the credential of a request.
     """
 
     @router.post(
@@ -74,7 +83,7 @@ def add_library_routes(
         Returns:
             The new library and its queued import.
         """
-        await session_for(require_session, command.credential, request)
+        await senders.check(command.credential, request)
         added = await add_library(command)
         response.headers["Location"] = f"{request.url.path.rstrip('/')}{added.library_id}"
         return added
@@ -110,7 +119,7 @@ def add_library_routes(
         Returns:
             The pinned version and its queued import.
         """
-        await session_for(require_session, body.credential, request)
+        await senders.check(body.credential, request)
         added = await add_version(
             AddVersionCommand(
                 library=f"/{owner}/{repo}".lower(), ref=body.ref, credential=body.credential
@@ -118,6 +127,30 @@ def add_library_routes(
         )
         response.headers["Location"] = request.url_for("get_job", job_id=added.job_id).path
         return added
+
+    @router.put("/libraries/{owner}/{repo}/credential")
+    async def replace(
+        owner: str, repo: str, body: ReplaceCredentialBody, request: Request
+    ) -> LibraryAccess:
+        """Read the library's repository with another credential from now on.
+
+        The credential is tried on the repository first: one that cannot read it changes
+        nothing. The old one is deleted; versions are kept. For the library's admins signed in
+        with a session, not an API token; `github_app` is for instance admins only.
+
+        Args:
+            owner: The library ID's owner.
+            repo: The library ID's repository name.
+            body: The new credential.
+            request: The HTTP request, for the caller's session.
+
+        Returns:
+            The library's access: private.
+        """
+        await senders.check(body.credential, request)
+        return await replace_credential(
+            ReplaceCredentialCommand(library=f"/{owner}/{repo}".lower(), credential=body.credential)
+        )
 
     # Not `/versions/{ref}/reimport`: a ref may hold slashes, so nothing can follow it in a path.
     @router.post(

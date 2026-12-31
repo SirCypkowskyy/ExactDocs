@@ -29,6 +29,7 @@ from exactdocs.ingestion.ports.driving import (
     ReimportVersion,
     RemoveLibrary,
     RemoveVersion,
+    ReplaceCredential,
     RunJob,
     RunNextJob,
     RunScheduledChecks,
@@ -94,6 +95,8 @@ class IngestionPorts:
     """On start: cleans up after interrupted jobs and hands the queued ones to the runner."""
     reimport_version: ReimportVersion
     """Re-imports a tag version that moved upstream."""
+    replace_credential: ReplaceCredential
+    """Reads a library's repository with another credential from now on."""
     remove_library: RemoveLibrary
     """Removes a library and its versions, and queues the job that frees their content."""
     remove_version: RemoveVersion

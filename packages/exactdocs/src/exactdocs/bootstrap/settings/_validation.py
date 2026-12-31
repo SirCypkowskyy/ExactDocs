@@ -115,6 +115,23 @@ class CheckedSettings(ServiceSettings):
             return {str(k).lower(): v for k, v in value.items()}
         return value
 
+    @field_validator("github_app", mode="before")
+    @classmethod
+    def _blank_github_app_is_unset(cls, value: object) -> object:
+        """Treat a GitHub App whose every value is blank as unset, as a Compose file passes it.
+
+        Args:
+            value: The raw section.
+
+        Returns:
+            ``None`` when nothing is set in it, the section otherwise.
+        """
+        if isinstance(value, dict) and not any(
+            item.strip() if isinstance(item, str) else item for item in value.values()
+        ):
+            return None
+        return value
+
     @field_validator("secret_key", "secret_key_previous", "models_dir", mode="before")
     @classmethod
     def _blank_secret_key_is_unset(cls, value: object) -> object:

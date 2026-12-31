@@ -100,15 +100,21 @@ Patterns are repo-relative and case-sensitive, never absolute or with `..`.
 
 ## Private repositories
 
-A `credential`, `{"kind": "token", ...}` or `{"kind": "ssh_key", ...}`, is accepted by:
+A `credential`, `{"kind": "token", ...}`, `{"kind": "ssh_key", ...}` or `{"kind": "github_app"}`, is
+accepted by:
 
 - `POST /repositories/check`
 - `POST /repositories/refs`
 - `POST /repositories/preview`
 - `POST /libraries`
 - `POST /libraries/{owner}/{repo}/versions`
+- `PUT /libraries/{owner}/{repo}/credential`, which only replaces it: the new one must read the
+  repository, the old one is deleted, and versions are kept
 
-Only on a signed-in session: an API token gets 401.
+Only on a signed-in session: an API token gets 401. `github_app` is for instance admins: anyone else
+gets 403, whatever the repository. See
+[Through a GitHub App](../../getting-started/private-repositories.md#through-a-github-app), also for
+its error codes.
 
 - It is stored encrypted for that library and its host, and never returned.
 - A deploy key keeps its line breaks (`\n` in JSON). One sent on a single line, or with a

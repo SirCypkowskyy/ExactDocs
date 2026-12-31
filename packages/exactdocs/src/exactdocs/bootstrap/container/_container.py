@@ -128,6 +128,7 @@ class Container(ContainerUpkeep):
             catalog=read.catalog,
             retrieval=read.retrieval,
             vault=vault,
+            github_app=git.github_app,
             access=identity.access,
             remote=git.remote,
             gateway=git.gateway,
@@ -146,6 +147,7 @@ class Container(ContainerUpkeep):
             resolve_host=resolve_host or resolve_addresses,
             work_owner=git.work_owner,
             sign_in_client=identity.client,
+            github_app=git.github_app,
             index_backends=read.index_backends,
             release_check=release_check(settings, engine),
             drift=DriftWatch(check=read.retrieval.check_external_indexes)
@@ -243,6 +245,8 @@ class Container(ContainerUpkeep):
                 self.local.close()  # queued local model calls are dropped, not waited for
                 if self.sign_in_client is not None:
                     await self.sign_in_client.aclose()
+                if self.github_app is not None:
+                    await self.github_app.api.client.aclose()
                 await self.index_backends.close()
                 await self.engine.dispose()
             finally:

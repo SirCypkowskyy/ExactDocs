@@ -9,6 +9,7 @@ from pydantic_settings import NoDecode
 from exactdocs.bootstrap.indexes.constants import DATABASE_BACKEND
 from exactdocs.bootstrap.settings._ai._section import AiSettings
 from exactdocs.bootstrap.settings._auth._section import AuthSettings
+from exactdocs.bootstrap.settings._github_app import GitHubAppSettings
 from exactdocs.bootstrap.settings._instance import InstanceSettings
 from exactdocs.bootstrap.settings._usage import UsageSettings
 from exactdocs.ingestion.constants import DEFAULT_MCP_IMPORT_HOSTS
@@ -100,6 +101,10 @@ class ServiceSettings(InstanceSettings):
     auth: AuthSettings = Field(default_factory=AuthSettings)
     """Sign-in through identity providers (`[auth.providers.<name>]` in the
     `EXACTDOCS_CONFIG_FILE` TOML file, or `EXACTDOCS_AUTH__PROVIDERS__<NAME>__<FIELD>`)."""
+    github_app: GitHubAppSettings | None = None
+    """The GitHub App instance admins may read private repositories with, instead of a person's
+    token (`[github_app]` in the TOML file, or `EXACTDOCS_GITHUB_APP__CLIENT_ID` and
+    `EXACTDOCS_GITHUB_APP__PRIVATE_KEY_FILE`). Unset, or with every value blank: none."""
     usage: UsageSettings = Field(default_factory=UsageSettings)
     """Usage counts and leaderboards (`[usage]` in the TOML file, or
     `EXACTDOCS_USAGE__PEOPLE_LEADERBOARD` and `EXACTDOCS_USAGE__RETENTION_MONTHS`)."""

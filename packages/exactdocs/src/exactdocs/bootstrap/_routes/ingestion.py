@@ -46,6 +46,7 @@ def include_library_routers(
     *,
     current_caller: identity_http.CurrentCaller,
     require_session: Callable[[Request], Awaitable[None]],
+    session_caller: identity_http.CurrentCaller,
 ) -> None:
     """Add the routes that add, change and remove libraries, and read their jobs.
 
@@ -54,7 +55,20 @@ def include_library_routers(
         container: The wired application.
         current_caller: The dependency that names the calling account (session or API token).
         require_session: The dependency that refuses an API token.
+        session_caller: The dependency that names the account signed in with a session.
     """
+    admin_only = identity_http.build_operator(
+        caller=session_caller, action="reads repositories with the GitHub App"
+    )
+
+    async def require_admin_session(request: Request) -> None:
+        """Let only an ``admin`` signed in with a session cookie through.
+
+        Args:
+            request: The HTTP request, for its session cookie.
+        """
+        await admin_only(await session_caller(request, request.cookies.get(SESSION_COOKIE)))
+
     protected.include_router(
         ingestion_http.build_router(
             get_job=container.ingestion.get_job,
@@ -68,10 +82,12 @@ def include_library_routers(
             add_library=container.ingestion.add_library,
             add_version=container.ingestion.add_version,
             require_session=require_session,
+            require_admin_session=require_admin_session,
             remove_version=container.ingestion.remove_version,
             remove_library=container.ingestion.remove_library,
             sync_library=container.ingestion.sync_library,
             reimport_version=container.ingestion.reimport_version,
+            replace_credential=container.ingestion.replace_credential,
             tag_article=container.ingestion.tag_article,
             update_library_settings=container.ingestion.update_library_settings,
             plan_sources=container.ingestion.plan_sources,

@@ -8,10 +8,13 @@ from exactdocs.ingestion.models._sources._git._credentials import (
     AccessToken,
     Credential,
     DeployKey,
+    GitHubAppAccess,
+    GitSecret,
     check_credential_fits,
     dump_credential,
     load_credential,
 )
+from exactdocs.ingestion.models._sources._git._issued import IssuedAccess
 from exactdocs.ingestion.models._sources._git._refs import (
     RemoteRef,
     RemoteRefs,
@@ -26,6 +29,9 @@ __all__ = [
     "AccessToken",
     "Credential",
     "DeployKey",
+    "GitHubAppAccess",
+    "GitSecret",
+    "IssuedAccess",
     "ProposedId",
     "RemoteRef",
     "RemoteRefs",

@@ -154,7 +154,11 @@ def create_app(container: Container) -> FastAPI:
     include_mode_routers(protected, container, caller=caller_id, session_caller=session_caller)
     include_ai_router(protected, container, session_caller)
     include_library_routers(
-        protected, container, current_caller=current_caller, require_session=require_session
+        protected,
+        container,
+        current_caller=current_caller,
+        require_session=require_session,
+        session_caller=session_caller,
     )
     include_sync_triggers(container, v1=v1, protected=protected, session_caller=session_caller)
     api.include_router(v1)

@@ -12,6 +12,8 @@ from exactdocs.ingestion.dtos._imports import (
     ReimportedVersion,
     ReimportVersionBody,
     ReimportVersionCommand,
+    ReplaceCredentialBody,
+    ReplaceCredentialCommand,
 )
 from exactdocs.ingestion.dtos._jobs import (
     CancelJobCommand,
@@ -45,6 +47,7 @@ from exactdocs.ingestion.dtos._repositories import (
     CredentialIn,
     DeployKeyIn,
     GetLibraryAccessQuery,
+    GitHubAppIn,
     LibraryAccess,
     ListRepositoryRefsQuery,
     PreviewRepositoryCommand,
@@ -131,6 +134,7 @@ __all__ = [
     "GetAutoSyncQuery",
     "GetJobQuery",
     "GetLibraryAccessQuery",
+    "GitHubAppIn",
     "JobDayStats",
     "JobList",
     "JobListQuery",
@@ -163,6 +167,8 @@ __all__ = [
     "RemovalResult",
     "RemoveLibraryCommand",
     "RemoveVersionCommand",
+    "ReplaceCredentialBody",
+    "ReplaceCredentialCommand",
     "RepositoryPreview",
     "RepositoryRefs",
     "ScheduledChecks",

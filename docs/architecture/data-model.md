@@ -172,7 +172,7 @@ erDiagram
     }
     ingestion_library_credentials {
         text library PK "by value"
-        text sealed "Fernet-encrypted token or key"
+        text sealed "Fernet-encrypted token, key or GitHub App IDs"
     }
     ingestion_auto_syncs {
         text library PK "by value"

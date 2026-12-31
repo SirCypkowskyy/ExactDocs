@@ -28,7 +28,7 @@ class Remote:
     scheduling: Scheduling
     """The scheduled checks and the ``push`` handler."""
     repositories: Repositories
-    """Looking at a repository, saving nothing."""
+    """Looking at a repository, and changing the credential it is read with."""
     webhooks: Webhooks
     """The webhook a forge pushes to."""
 
@@ -78,6 +78,12 @@ class Remote:
                 remove_version=remove_version,
                 wrap_handler=wrap_handler,
             ),
-            repositories=Repositories.build(remote=remote, library_ids=library_ids, tree=tree),
+            repositories=Repositories.build(
+                remote=remote,
+                library_ids=library_ids,
+                tree=tree,
+                fallbacks=fallbacks,
+                access=access,
+            ),
             webhooks=Webhooks.build(fallbacks=fallbacks, clock=clock, enqueue_job=enqueue_job),
         )

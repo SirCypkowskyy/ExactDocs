@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from exactdocs.ingestion.adapters.driven.github_app import GitHubAppReader
 from exactdocs.ingestion.ports.driven import (
     GitGateway,
     GitRemote,
@@ -26,5 +27,7 @@ class WiredGit:
     """Reads one commit's tree."""
     files: RepositoryFiles | None
     """Reads instruction files."""
+    github_app: GitHubAppReader | None
+    """The GitHub App; ``None`` when none is configured."""
     work_owner: Path | None = None
     """On PostgreSQL: the work folder ``running()`` holds."""

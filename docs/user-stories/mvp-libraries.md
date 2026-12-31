@@ -63,7 +63,8 @@
 - **[LIB-05]** As a user, I want to import from private repositories with a personal access token or SSH deploy key, because most internal docs are not public.
     - Acceptance:
         - credentials are encrypted with a key from `EXACTDOCS_SECRET_KEY` (generated and stored in the data volume on first run if unset), never shown after saving, never logged, and sent only to that library's host
-        - losing the key means re-entering credentials, not losing docs.
+        - losing the key means re-entering credentials, not losing docs
+        - on GitHub, an instance admin can use the instance's GitHub App instead: its tokens last an hour, read one repository and are never stored.
 - **[LIB-06]** *(MVP-2)* As a user, I want ExactDocs to honor a `context7.json` in the repository (`projectTitle`, `description`, `folders`, `excludeFolders`, `excludeFiles`, `rules`, `previousVersions`), because many projects already describe their docs for context7 and I shouldn't repeat that.
     - Acceptance:
         - when the file exists it pre-fills title, description and path selection (all still editable)

@@ -93,6 +93,7 @@ class CredentialProblem(StrEnum):
     ENCRYPTED_KEY = "the deploy key has a passphrase: use a key without one"
     HTTPS_ONLY = "an access token goes with an https:// URL (http:// only for localhost)"
     SSH_ONLY = "a deploy key goes with an ssh:// or user@host:path URL"
+    APP_HOST = "the GitHub App reads only repositories on the GitHub host it is configured for"
 
 
 class InvalidCredentialError(ValidationError):

@@ -11,7 +11,7 @@ from exactdocs.bootstrap._wire.ingestion._inputs import (
 )
 from exactdocs.bootstrap._wire.ingestion._locks import library_locks
 from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
-from exactdocs.bootstrap._wire.ingestion._triggers import auto_sync_store, webhook_stores
+from exactdocs.bootstrap._wire.ingestion._triggers import auto_sync_store, secret_stores
 from exactdocs.bootstrap.access.caller import current_person
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
@@ -38,6 +38,7 @@ from exactdocs.ingestion.ports.driven import (
     Chunker,
     CredentialVault,
     GitGateway,
+    GitHubApp,
     GitRemote,
     JobHandler,
     LibraryLocks,
@@ -101,6 +102,7 @@ def build_ingestion(
     catalog: CatalogModule,
     retrieval: RetrievalModule,
     vault: CredentialVault,
+    github_app: GitHubApp | None,
     access: IdentityAccessPolicy,
     remote: GitRemote,
     gateway: GitGateway,
@@ -117,6 +119,7 @@ def build_ingestion(
         catalog: Supplies library metadata and manifests.
         retrieval: Indexes imported chunks.
         vault: Repository credentials.
+        github_app: Reads repositories as the GitHub App, if one is configured.
         access: The server's library policy.
         remote: Lists refs.
         gateway: Fetches repositories.
@@ -144,7 +147,7 @@ def build_ingestion(
         sources=providers.catalog.sources,
         removals=providers.removals,
         index=providers.retrieval.index,
-        vault=vault,
+        secrets=secret_stores(settings, engine, vault=vault, github_app=github_app),
         # The catalog first: retrieval keeps every manifest the catalog still knows.
         handlers=traced_jobs(
             settings,
@@ -167,7 +170,6 @@ def build_ingestion(
         embedder=providers.retrieval.embedder,
         checkpoints=DbosCheckpoints(),
         known_libraries=providers.catalog.known_libraries,
-        webhooks=webhook_stores(settings, engine),
         wrap_handler=traced_job(settings),  # the `push` handler, built inside the module
         access=access,
         requester=current_person,

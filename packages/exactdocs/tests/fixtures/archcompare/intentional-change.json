@@ -1,10 +1,27 @@
 {
-  "reason": "The description of a search's coverage.candidates no longer says it is at most limit + 1: search_docs ranks deeper than its limit to replace bare headings and repeated texts (#1207). Only the text changes; no query answers differently.",
+  "reason": "A credential can be of the kind github_app, which reads the repository with the instance's GitHub App, and PUT /libraries/{owner}/{repo}/credential replaces the credential of an existing library. The descriptions of the credential and of a library's access say so. Tokens and deploy keys are sent as before. (#1235)",
   "fields": [
-    "mcp.definitions.search_all_docs.output_schema.properties.coverage.properties.candidates.description",
-    "mcp.definitions.search_docs.output_schema.properties.coverage.properties.candidates.description",
-    "openapi.components.schemas.CoverageOut.properties.candidates.description",
+    "openapi.components.schemas.AddLibraryCommand.properties.credential.anyOf[0].discriminator.mapping.github_app",
+    "openapi.components.schemas.AddLibraryCommand.properties.credential.anyOf[0].oneOf",
+    "openapi.components.schemas.AddLibraryCommand.properties.credential.description",
+    "openapi.components.schemas.AddVersionBody.properties.credential.anyOf[0].discriminator.mapping.github_app",
+    "openapi.components.schemas.AddVersionBody.properties.credential.anyOf[0].oneOf",
+    "openapi.components.schemas.AddVersionBody.properties.credential.description",
+    "openapi.components.schemas.CheckRepositoryCommand.properties.credential.anyOf[0].discriminator.mapping.github_app",
+    "openapi.components.schemas.CheckRepositoryCommand.properties.credential.anyOf[0].oneOf",
+    "openapi.components.schemas.CheckRepositoryCommand.properties.credential.description",
+    "openapi.components.schemas.GitHubAppIn",
+    "openapi.components.schemas.LibraryAccess.description",
+    "openapi.components.schemas.LibraryAccess.properties.private.description",
+    "openapi.components.schemas.ListRepositoryRefsQuery.properties.credential.anyOf[0].discriminator.mapping.github_app",
+    "openapi.components.schemas.ListRepositoryRefsQuery.properties.credential.anyOf[0].oneOf",
+    "openapi.components.schemas.ListRepositoryRefsQuery.properties.credential.description",
+    "openapi.components.schemas.PreviewRepositoryCommand.properties.credential.anyOf[0].discriminator.mapping.github_app",
+    "openapi.components.schemas.PreviewRepositoryCommand.properties.credential.anyOf[0].oneOf",
+    "openapi.components.schemas.PreviewRepositoryCommand.properties.credential.description",
+    "openapi.components.schemas.ReplaceCredentialBody",
+    "openapi.paths./api/v1/libraries/{owner}/{repo}/credential",
     "openapi_bytes"
   ],
-  "sha256": "678ed272f1be51ab08ca4d0100a4a619bfb362adf1ff570ec736dcfa3815eb2f"
+  "sha256": "830e43c10c60639abf2f4f9d21165bffc5d9746e2bde9ff1267a625c21d328a4"
 }

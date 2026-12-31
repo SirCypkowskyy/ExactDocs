@@ -45,7 +45,7 @@ from exactdocs.ingestion.models import (
     SyncStatus,
     VersionOrigin,
 )
-from exactdocs.ingestion.module import IngestionModule
+from exactdocs.ingestion.module import IngestionModule, SecretStores
 from exactdocs.ingestion.use_cases import SyncLibraryUseCase
 from exactdocs_kernel import NotFoundError
 from library_access import FakeAccess
@@ -127,7 +127,7 @@ def make_module(
         sources=InMemoryLibrarySources(sources={LIBRARY: SOURCE}, versions={LIBRARY: versions}),
         removals=NoRemovals(),
         index=NoIndex(),
-        vault=vault,
+        secrets=SecretStores(vault=vault),
         handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
     )
 

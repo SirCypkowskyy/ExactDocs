@@ -107,7 +107,7 @@ from exactdocs.ingestion.constants._restructuredtext import (
     MAX_MARKUP_REASON,
     RESTRUCTUREDTEXT_SUFFIXES,
 )
-from exactdocs.ingestion.constants._secrets import OPENSSH_MAGIC
+from exactdocs.ingestion.constants._secrets import API_TIMEOUT, OPENSSH_MAGIC
 from exactdocs.ingestion.constants._sources import MAX_SOURCE_REFS, MAX_SOURCES, SOURCE_MISMATCH
 from exactdocs.ingestion.constants._use_cases import (
     KNOWN_BATCH,
@@ -131,6 +131,7 @@ __all__ = [
     "ABOVE_EVERY_JOB_ID",
     "ACTIVE_JOB_STATES",
     "ALLOWED_PROTOCOLS",
+    "API_TIMEOUT",
     "ARTICLE_SUFFIXES",
     "ASCIIDOC_SUFFIXES",
     "CHECKED_KINDS",

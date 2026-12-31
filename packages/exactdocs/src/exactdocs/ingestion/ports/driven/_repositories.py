@@ -1,15 +1,16 @@
-"""The repository a library follows: refs, files, source, credential and schedule."""
+"""The repository a library follows: refs, files, source, credential and the GitHub App."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
 from exactdocs.ingestion.models import (
-    AutoSync,
     Credential,
     FetchedFile,
+    GitHubAppAccess,
     GitRename,
     ImportedRef,
     ImportSource,
+    IssuedAccess,
     RemoteRefs,
     RepositoryUrl,
 )
@@ -120,6 +121,48 @@ class RepositoryTree(Protocol):
         ...
 
 
+class GitHubApp(Protocol):
+    """Read private repositories as a GitHub App; ``connect`` and ``issue`` raise its errors."""
+
+    async def connect(self, repository: RepositoryUrl) -> GitHubAppAccess:
+        """Find the app's installation on a repository and GitHub's ID of that repository.
+
+        Args:
+            repository: The repository; ``InvalidCredentialError`` when not on the app's host.
+
+        Returns:
+            What the library stores: IDs, no secret.
+        """
+        ...
+
+    async def issue(
+        self, repository: RepositoryUrl, access: GitHubAppAccess, *, fresh: bool = False
+    ) -> IssuedAccess:
+        """Return a token that reads this one repository, a kept one while it is valid.
+
+        Args:
+            repository: The library's repository, for an app that was installed again.
+            access: What ``connect`` returned.
+            fresh: Ask GitHub now, also when a token is kept.
+
+        Returns:
+            The token, and the repository's address now.
+        """
+        ...
+
+    async def confirm(self, issued: IssuedAccess, access: GitHubAppAccess) -> bool:
+        """Ask GitHub, without a new token, which repository is at the address git just read.
+
+        Args:
+            issued: What git read with.
+            access: What ``connect`` returned.
+
+        Returns:
+            True for the library's own; False for another, a moved one or a refused token.
+        """
+        ...
+
+
 class LibrarySources(Protocol):
     """Where a library's articles come from (the catalog, in ingestion's words)."""
 
@@ -204,74 +247,5 @@ class CredentialVault(Protocol):
 
         Returns:
             True when one is stored, readable or not.
-        """
-        ...
-
-
-class AutoSyncStore(Protocol):
-    """Where the libraries' scheduled checks are kept (``AutoSync``, one per library)."""
-
-    async def get(self, library: str) -> AutoSync | None:
-        """Return the library's schedule, or ``None`` when it is not checked on its own.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            The schedule, or ``None``.
-        """
-        ...
-
-    async def save(self, auto_sync: AutoSync) -> None:
-        """Store the schedule, replacing the library's earlier one.
-
-        Args:
-            auto_sync: The schedule.
-        """
-        ...
-
-    async def record_check(self, read: AutoSync, checked: AutoSync) -> bool:
-        """Store a check's result if the schedule is still the one it read; say whether it was.
-
-        ``checked``'s ``checked_at`` and ``last_error`` are stored in one atomic step only when
-        the stored ``revision`` and ``checked_at`` are ``read``'s: a schedule saved or removed
-        meanwhile is left alone.
-
-        Args:
-            read: The schedule as the check read it.
-            checked: The same schedule with the check's result.
-
-        Returns:
-            True when the result was stored.
-        """
-        ...
-
-    async def delete(self, library: str) -> None:
-        """Forget the library's schedule (nothing happens when it has none).
-
-        Args:
-            library: The library ID.
-        """
-        ...
-
-    async def list_all(self) -> Sequence[AutoSync]:
-        """Return every stored schedule, by library.
-
-        Returns:
-            The schedules.
-        """
-        ...
-
-
-class ScheduleSwitch(Protocol):
-    """Turns the scheduled check's tick on or off: with no schedule, nothing is written."""
-
-    async def turn(self, *, on: bool) -> None:
-        """Make the tick run (``on``) or stop; best effort, never raises.
-
-        The worker sets it again from the stored schedules when it starts.
-
-        Args:
-            on: True makes the tick run, False stops it.
         """
         ...

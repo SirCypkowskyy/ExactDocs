@@ -1,6 +1,12 @@
 """Ingestion errors. Messages never contain the URL a user typed: it may hold a credential."""
 
 from exactdocs.ingestion.errors._access import LibraryAccessDeniedError, LibraryCreationDeniedError
+from exactdocs.ingestion.errors._github_app import (
+    GitHubAppNoAccessError,
+    GitHubAppNotConfiguredError,
+    GitHubAppRefusedError,
+    GitHubUnavailableError,
+)
 from exactdocs.ingestion.errors._imports import (
     CommitImportedError,
     EmbeddingUnavailableError,
@@ -86,6 +92,10 @@ __all__ = [
     "EmbeddingUnavailableError",
     "FileTooSlowError",
     "FilesOverBudgetError",
+    "GitHubAppNoAccessError",
+    "GitHubAppNotConfiguredError",
+    "GitHubAppRefusedError",
+    "GitHubUnavailableError",
     "GitNotInstalledError",
     "HostKeyChangedError",
     "ImportInProgressError",

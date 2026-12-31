@@ -17,6 +17,9 @@
 | `EXACTDOCS_MCP_IMPORT_HOSTS` | `github.com,gitlab.com,codeberg.org,bitbucket.org` | The hosts an MCP client's `add_docs` may import from, comma-separated, exact names; `https://` only and only to public addresses.<br/>See [Adding libraries from an agent](../mcp/adding.md) |
 | `EXACTDOCS_PUBLIC_URL` | unset | The URL people reach the server at, without a path (`https://docs.example.com`).<br/>Required once a sign-in provider is configured: the redirect URI to register at the provider is `<public_url>/api/v1/auth/<name>/callback`, never built from a request's `Host` |
 
+A GitHub App that reads private repositories has its own variables, `EXACTDOCS_GITHUB_APP__...`:
+see [Through a GitHub App](../getting-started/private-repositories.md#through-a-github-app).
+
 ## The secret key
 
 `EXACTDOCS_SECRET_KEY` encrypts the stored tokens and deploy keys of private repositories and the

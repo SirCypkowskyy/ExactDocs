@@ -1768,6 +1768,30 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/libraries/{owner}/{repo}/credential": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Replace
+         * @description Read the library's repository with another credential from now on.
+         *
+         *     The credential is tried on the repository first: one that cannot read it changes
+         *     nothing. The old one is deleted; versions are kept. For the library's admins signed in
+         *     with a session, not an API token; `github_app` is for instance admins only.
+         */
+        readonly put: operations["ingestion-replace"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/libraries/{owner}/{repo}/versions/reimport": {
         readonly parameters: {
             readonly query?: never;
@@ -2434,9 +2458,9 @@ export interface components {
             readonly tag_rules?: readonly components["schemas"]["TagRuleIn"][];
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
             /**
              * @description How articles are cut into chunks; stored before the import is queued. Null: the
              *     defaults.
@@ -2461,9 +2485,9 @@ export interface components {
             readonly ref: string;
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned. Replaces the library's stored credential; needed again when it answers `credentials_required`.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned. Replaces the library's stored credential; needed again when it answers `credentials_required`.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * AddedLibrary
@@ -3429,9 +3453,9 @@ export interface components {
             readonly url: string;
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * CheckedRepository
@@ -4028,6 +4052,17 @@ export interface components {
             readonly is_skip: boolean;
         };
         /**
+         * GitHubAppIn
+         * @description Read the repository with the instance's GitHub App. For instance admins only.
+         */
+        readonly GitHubAppIn: {
+            /**
+             * @description Always `github_app`. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            readonly kind: "github_app";
+        };
+        /**
          * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
          * @enum {string}
          */
@@ -4574,12 +4609,12 @@ export interface components {
         };
         /**
          * LibraryAccess
-         * @description Whether the library's repository is private: it has a stored credential (token or key).
+         * @description Whether the library's repository is private: it is read with a credential.
          */
         readonly LibraryAccess: {
             /**
              * Private
-             * @description True when a token or deploy key is stored for the library.
+             * @description True when a token, a deploy key or the GitHub App reads the library's repository.
              */
             readonly private: boolean;
         };
@@ -5360,9 +5395,9 @@ export interface components {
             readonly url: string;
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * ListedVersion
@@ -5902,9 +5937,9 @@ export interface components {
             readonly exclude_paths?: readonly string[];
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * PreviousVersionOut
@@ -6348,6 +6383,17 @@ export interface components {
              * @description Percent of the content kept; 100 is a move unchanged.
              */
             readonly similarity: number;
+        };
+        /**
+         * ReplaceCredentialBody
+         * @description The request body of replacing a library's credential; the library is in the path.
+         */
+        readonly ReplaceCredentialBody: {
+            /**
+             * Credential
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
+             */
+            readonly credential: components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"];
         };
         /**
          * RepoGuidance
@@ -15935,6 +15981,87 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before trying again. */
                     readonly "Retry-After"?: number;
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-replace": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly owner: string;
+                readonly repo: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ReplaceCredentialBody"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["LibraryAccess"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {

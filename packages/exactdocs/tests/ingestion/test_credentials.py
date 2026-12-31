@@ -33,6 +33,7 @@ from exactdocs.ingestion.models import (
     AccessToken,
     Credential,
     DeployKey,
+    GitSecret,
     ImportSource,
     NewLibrary,
     PathSelection,
@@ -43,7 +44,7 @@ from exactdocs.ingestion.models import (
     dump_credential,
     load_credential,
 )
-from exactdocs.ingestion.module import IngestionModule
+from exactdocs.ingestion.module import IngestionModule, SecretStores
 from exactdocs_kernel import SystemClock
 from library_access import FakeAccess
 
@@ -133,7 +134,7 @@ def test_a_deploy_key_sent_on_one_line_is_refused_naming_the_lost_line_breaks() 
         ("https://github.com/acme/x", DeployKey(private_key=KEY), False),
     ],
 )
-def test_a_credential_must_suit_the_transport(url: str, credential: Credential, fits: bool) -> None:
+def test_a_credential_must_suit_the_transport(url: str, credential: GitSecret, fits: bool) -> None:
     if fits:
         check_credential_fits(RepositoryUrl.parse(url), credential)
     else:
@@ -219,7 +220,7 @@ def build(
         library_ids=catalog,
         libraries=catalog,
         sources=InMemoryLibrarySources(sources={"/acme/orders": source}),
-        vault=vault,
+        secrets=SecretStores(vault=vault),
         removals=NoRemovals(),
         index=NoIndex(),
         handlers={JobKind("import"): _run},
@@ -390,7 +391,7 @@ async def test_a_library_is_private_exactly_when_it_has_a_stored_credential() ->
         libraries=Catalog(),
         removals=NoRemovals(),
         index=NoIndex(),
-        vault=vault,
+        secrets=SecretStores(vault=vault),
     )
     query = GetLibraryAccessQuery(library="/acme/x")
 

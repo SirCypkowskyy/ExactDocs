@@ -5,7 +5,11 @@ from dataclasses import dataclass
 from exactdocs.ingestion.dtos import CheckedRepository, CheckRepositoryCommand
 from exactdocs.ingestion.errors import LibraryIdTakenError
 from exactdocs.ingestion.models import RepositoryUrl
-from exactdocs.ingestion.ports.driven import GitRemote, LibraryIds
+from exactdocs.ingestion.ports.driven import (
+    GitHubApp,
+    GitRemote,
+    LibraryIds,
+)
 from exactdocs.ingestion.use_cases._credentials import checked_credential
 
 
@@ -17,6 +21,8 @@ class CheckRepositoryUseCase:
     """Lists a repository's refs."""
     library_ids: LibraryIds
     """Tells which library IDs are taken."""
+    github_app: GitHubApp
+    """Reads repositories when the client chose the instance's GitHub App."""
 
     async def __call__(self, command: CheckRepositoryCommand) -> CheckedRepository:
         """Parse the URL, refuse a taken ID, then ask the remote for its default branch.
@@ -33,7 +39,7 @@ class CheckRepositoryUseCase:
         repository = RepositoryUrl.parse(command.url)
         if await self.library_ids.is_taken(repository.library_id):
             raise LibraryIdTakenError(repository.library_id)
-        credential = checked_credential(command.credential, repository)
+        credential = await checked_credential(command.credential, repository, self.github_app)
         refs = await self.remote.list_refs(repository, "HEAD", credential=credential)
         return CheckedRepository(
             host=repository.host_kind,

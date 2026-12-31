@@ -46,6 +46,9 @@ def read_config_file(path: Path) -> dict[str, Any]:
     found = sorted(SECRETS_REFUSED_IN_FILE & data.keys())
     found += _secrets_in(data, "ai", "api_key")
     found += _secrets_in(data, "auth", "client_secret")
+    app = data.get("github_app", {})
+    if isinstance(app, dict) and "private_key" in app:
+        found.append("github_app.private_key")
     # [index_backends.<name>] options that look like keys, tokens or passwords; *_file names a file
     tables = data.get("index_backends", {})
     if isinstance(tables, dict):
@@ -60,9 +63,9 @@ def read_config_file(path: Path) -> dict[str, Any]:
     if found:
         message = (
             f"{path} holds secrets ({', '.join(found)}): keep keys out of the configuration file; "
-            "use api_key_file / client_secret_file (or an index backend's *_file option) or the "
-            "environment (EXACTDOCS_AI__PROVIDERS__<NAME>__API_KEY, "
-            "EXACTDOCS_AUTH__PROVIDERS__<NAME>__CLIENT_SECRET, "
+            "use api_key_file / client_secret_file / private_key_file (or an index backend's "
+            "*_file option) or the environment (EXACTDOCS_AI__PROVIDERS__<NAME>__API_KEY, "
+            "EXACTDOCS_AUTH__PROVIDERS__<NAME>__CLIENT_SECRET, EXACTDOCS_GITHUB_APP__PRIVATE_KEY, "
             "EXACTDOCS_INDEX_BACKENDS__<NAME>__<OPTION>)"
         )
         raise SettingsError(message)

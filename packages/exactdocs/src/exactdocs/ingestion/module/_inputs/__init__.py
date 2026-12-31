@@ -2,6 +2,6 @@
 
 from exactdocs.ingestion.module._inputs._import_extras import ImportExtras
 from exactdocs.ingestion.module._inputs._import_limits import ImportLimits
-from exactdocs.ingestion.module._inputs._webhook_stores import WebhookStores
+from exactdocs.ingestion.module._inputs._secret_stores import SecretStores
 
-__all__ = ["ImportExtras", "ImportLimits", "WebhookStores"]
+__all__ = ["ImportExtras", "ImportLimits", "SecretStores"]

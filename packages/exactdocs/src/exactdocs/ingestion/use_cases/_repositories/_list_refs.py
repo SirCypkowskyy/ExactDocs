@@ -5,7 +5,10 @@ from dataclasses import dataclass
 from exactdocs.ingestion.constants import MAX_LISTED_REFS
 from exactdocs.ingestion.dtos import ListRepositoryRefsQuery, RefOut, RepositoryRefs
 from exactdocs.ingestion.models import RefKind, RepositoryUrl, ref_tips
-from exactdocs.ingestion.ports.driven import GitRemote
+from exactdocs.ingestion.ports.driven import (
+    GitHubApp,
+    GitRemote,
+)
 from exactdocs.ingestion.use_cases._credentials import checked_credential
 
 
@@ -15,6 +18,8 @@ class ListRepositoryRefsUseCase:
 
     remote: GitRemote
     """Lists a repository's refs."""
+    github_app: GitHubApp
+    """Reads repositories when the client chose the instance's GitHub App."""
 
     async def __call__(self, query: ListRepositoryRefsQuery) -> RepositoryRefs:
         """Parse the URL and list what the remote advertises, at most ``MAX_LISTED_REFS`` each.
@@ -28,7 +33,7 @@ class ListRepositoryRefsUseCase:
             The default branch, the branches and the tags.
         """
         repository = RepositoryUrl.parse(query.url)
-        credential = checked_credential(query.credential, repository)
+        credential = await checked_credential(query.credential, repository, self.github_app)
         refs = await self.remote.list_refs(repository, credential=credential)
         tips = ref_tips(refs)
         branches = [

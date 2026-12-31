@@ -11874,6 +11874,126 @@
         ]
       }
     },
+    "/api/v1/libraries/{owner}/{repo}/credential": {
+      "put": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Replace",
+        "description": "Read the library's repository with another credential from now on.\n\nThe credential is tried on the repository first: one that cannot read it changes\nnothing. The old one is deleted; versions are kept. For the library's admins signed in\nwith a session, not an API token; `github_app` is for instance admins only.",
+        "operationId": "ingestion-replace",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Repo"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceCredentialBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{owner}/{repo}/versions/reimport": {
       "post": {
         "tags": [
@@ -14611,11 +14731,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/DeployKeyIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GitHubAppIn"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "kind",
                   "mapping": {
+                    "github_app": "#/components/schemas/GitHubAppIn",
                     "ssh_key": "#/components/schemas/DeployKeyIn",
                     "token": "#/components/schemas/AccessTokenIn"
                   }
@@ -14626,7 +14750,7 @@
               }
             ],
             "title": "Credential",
-            "description": "A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned."
+            "description": "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned."
           },
           "chunking": {
             "anyOf": [
@@ -14678,11 +14802,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/DeployKeyIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GitHubAppIn"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "kind",
                   "mapping": {
+                    "github_app": "#/components/schemas/GitHubAppIn",
                     "ssh_key": "#/components/schemas/DeployKeyIn",
                     "token": "#/components/schemas/AccessTokenIn"
                   }
@@ -14693,7 +14821,7 @@
               }
             ],
             "title": "Credential",
-            "description": "A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned. Replaces the library's stored credential; needed again when it answers `credentials_required`."
+            "description": "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned. Replaces the library's stored credential; needed again when it answers `credentials_required`."
           }
         },
         "additionalProperties": false,
@@ -16222,11 +16350,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/DeployKeyIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GitHubAppIn"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "kind",
                   "mapping": {
+                    "github_app": "#/components/schemas/GitHubAppIn",
                     "ssh_key": "#/components/schemas/DeployKeyIn",
                     "token": "#/components/schemas/AccessTokenIn"
                   }
@@ -16237,7 +16369,7 @@
               }
             ],
             "title": "Credential",
-            "description": "A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned."
+            "description": "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned."
           }
         },
         "additionalProperties": false,
@@ -17212,6 +17344,23 @@
         "title": "FileProblemSummary",
         "description": "A problem with a file: skipped (`is_skip`) or imported with a note. `code` is stable."
       },
+      "GitHubAppIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "github_app",
+            "title": "Kind",
+            "description": "Always `github_app`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "GitHubAppIn",
+        "description": "Read the repository with the instance's GitHub App. For instance admins only."
+      },
       "GrantSort": {
         "type": "string",
         "enum": [
@@ -18111,7 +18260,7 @@
           "private": {
             "type": "boolean",
             "title": "Private",
-            "description": "True when a token or deploy key is stored for the library."
+            "description": "True when a token, a deploy key or the GitHub App reads the library's repository."
           }
         },
         "additionalProperties": false,
@@ -18120,7 +18269,7 @@
           "private"
         ],
         "title": "LibraryAccess",
-        "description": "Whether the library's repository is private: it has a stored credential (token or key)."
+        "description": "Whether the library's repository is private: it is read with a credential."
       },
       "LibraryBudgets": {
         "properties": {
@@ -19553,11 +19702,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/DeployKeyIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GitHubAppIn"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "kind",
                   "mapping": {
+                    "github_app": "#/components/schemas/GitHubAppIn",
                     "ssh_key": "#/components/schemas/DeployKeyIn",
                     "token": "#/components/schemas/AccessTokenIn"
                   }
@@ -19568,7 +19721,7 @@
               }
             ],
             "title": "Credential",
-            "description": "A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned."
+            "description": "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned."
           }
         },
         "additionalProperties": false,
@@ -20501,11 +20654,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/DeployKeyIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GitHubAppIn"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "kind",
                   "mapping": {
+                    "github_app": "#/components/schemas/GitHubAppIn",
                     "ssh_key": "#/components/schemas/DeployKeyIn",
                     "token": "#/components/schemas/AccessTokenIn"
                   }
@@ -20516,7 +20673,7 @@
               }
             ],
             "title": "Credential",
-            "description": "A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned."
+            "description": "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned."
           }
         },
         "additionalProperties": false,
@@ -21371,6 +21528,40 @@
         ],
         "title": "RenamedPath",
         "description": "`old_path` of version `from_ref` is `new_path` in `ref`, as git saw it.\n\nAsked with `from`, the move may span several versions, in either order of import:\n`old_path` is the path asked about and `new_path` its path in `ref`."
+      },
+      "ReplaceCredentialBody": {
+        "properties": {
+          "credential": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccessTokenIn"
+              },
+              {
+                "$ref": "#/components/schemas/DeployKeyIn"
+              },
+              {
+                "$ref": "#/components/schemas/GitHubAppIn"
+              }
+            ],
+            "title": "Credential",
+            "description": "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "github_app": "#/components/schemas/GitHubAppIn",
+                "ssh_key": "#/components/schemas/DeployKeyIn",
+                "token": "#/components/schemas/AccessTokenIn"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "credential"
+        ],
+        "title": "ReplaceCredentialBody",
+        "description": "The request body of replacing a library's credential; the library is in the path."
       },
       "RepoGuidance": {
         "type": "string",
