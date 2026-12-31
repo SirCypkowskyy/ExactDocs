@@ -1,7 +1,7 @@
 import { KeyRound } from "lucide-react";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { MAX_KEY_FILE } from "@/shared/config/ui";
-import type { CredentialDraft, CredentialKind } from "@/shared/lib/credentials";
+import type { CredentialDraft, SecretKind } from "@/shared/lib/credentials";
 import { useMessages } from "@/shared/lib/i18n";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -10,8 +10,10 @@ import { messages } from "./messages";
 interface Props {
   /** The secret's input id; the user name box and the file picker derive theirs from it. */
   id: string;
-  kind: CredentialKind;
+  kind: SecretKind;
   draft: CredentialDraft;
+  /** What the secret is called, when it is neither an access token nor a deploy key. */
+  label?: string | undefined;
   error?: string | undefined;
   /** Replaces the default hint (what happens to the secret). */
   hint?: string | undefined;
@@ -25,7 +27,16 @@ interface Props {
  * shown, and nothing a browser or password manager should keep: it lives in the caller's state
  * only and goes out in a request body.
  */
-export function CredentialField({ id, kind, draft, error, hint, onChange, onCommit }: Props) {
+export function CredentialField({
+  id,
+  kind,
+  label,
+  draft,
+  error,
+  hint,
+  onChange,
+  onCommit,
+}: Props) {
   const t = useMessages(messages).credential;
   const file = useRef<HTMLInputElement>(null);
   // Uncontrolled: React would mirror a controlled value into the `value` attribute, where CSS
@@ -59,7 +70,7 @@ export function CredentialField({ id, kind, draft, error, hint, onChange, onComm
     <div className="flex flex-col gap-4">
       <Field
         id={id}
-        label={token ? t.token : t.key}
+        label={label ?? (token ? t.token : t.key)}
         type="password"
         autoComplete="off"
         autoCapitalize="off"

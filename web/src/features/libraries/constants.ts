@@ -6,6 +6,12 @@ import type { ImportedWithin } from "./model/list-view";
 
 export const ADD_ALERT_ID = "add-alert";
 
+/** Where `sessionStorage` keeps the address while the browser is on GitHub creating the app. */
+export const KEPT_ADDRESS = "exactdocs-add-address";
+
+/** How long typing of the address rests before GitHub is asked about the app there. */
+export const PLACE_DEBOUNCE_MS = 400;
+
 export const FIELD_FOCUS: Record<AddField, string> = {
   url: "url",
   credential: "credential",
@@ -115,7 +121,14 @@ export const VERSION_CHOICES = ["some", "none"] as const;
 export const IMPORTED_WITHIN = ["24h", "7d", "30d", "older"] as const;
 
 /** The state of a library's latest sync (its newest import or refresh job), `sync_state`. */
-export const SYNC_STATES = ["queued", "running", "succeeded", "failed", "cancelled"] as const;
+export const SYNC_STATES = [
+  "queued",
+  "running",
+  "succeeded",
+  "no_access",
+  "failed",
+  "cancelled",
+] as const;
 
 /** The libraries table (DataTable v2): sortable by the API's fields; the API sorts by ID unless told. */
 export const LIBRARIES_TABLE: TableConfig = {

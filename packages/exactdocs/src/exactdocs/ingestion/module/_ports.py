@@ -7,15 +7,21 @@ from exactdocs.ingestion.ports.driving import (
     AddVersion,
     ApplySources,
     CancelJob,
+    CheckAppInstallation,
     CheckRepository,
+    ConnectGitHubApp,
     DisableAutoSync,
     DisableWebhook,
     EnqueueJob,
+    FinishGitHubAppSetup,
     GetAutoSync,
     GetJob,
     GetJobStats,
     GetLibraryAccess,
+    GetLibraryInstallationPage,
     GetWebhook,
+    ListAppRepositories,
+    ListGitHubApps,
     ListJobs,
     ListLatestJobs,
     ListLibrariesInSyncStates,
@@ -27,6 +33,7 @@ from exactdocs.ingestion.ports.driving import (
     ReceiveWebhook,
     RecoverJobs,
     ReimportVersion,
+    RemoveGitHubApp,
     RemoveLibrary,
     RemoveVersion,
     ReplaceCredential,
@@ -35,6 +42,7 @@ from exactdocs.ingestion.ports.driving import (
     RunScheduledChecks,
     SetAutoSync,
     SetWebhook,
+    StartGitHubAppSetup,
     SubmitQueuedJobs,
     SwitchSchedule,
     SyncLibrary,
@@ -55,16 +63,28 @@ class IngestionPorts:
     """Applies a sources file library by library."""
     cancel_job: CancelJob
     """Cancels a queued or running job."""
+    check_app_installation: CheckAppInstallation
+    """Says which GitHub App a repository can be read with."""
     check_repository: CheckRepository
     """Validates a git URL and proposes a library ID, saving nothing."""
+    connect_github_app: ConnectGitHubApp
+    """Stores an app that exists on GitHub as the instance's."""
     disable_auto_sync: DisableAutoSync
     """Turns a library's scheduled check off."""
     disable_webhook: DisableWebhook
     """Forgets a library's webhook secret."""
     enqueue_job: EnqueueJob
     """Queues a job of a registered kind."""
+    finish_github_app_setup: FinishGitHubAppSetup
+    """Stores the app GitHub just created."""
     get_auto_sync: GetAutoSync
     """Reads a library's scheduled check."""
+    get_library_installation_page: GetLibraryInstallationPage
+    """Finds the page where the GitHub App of a library is installed."""
+    list_github_apps: ListGitHubApps
+    """Lists the instance's GitHub Apps."""
+    list_app_repositories: ListAppRepositories
+    """Lists the repositories a GitHub App reads."""
     get_job: GetJob
     """Reads one job."""
     get_library_access: GetLibraryAccess
@@ -97,6 +117,8 @@ class IngestionPorts:
     """Re-imports a tag version that moved upstream."""
     replace_credential: ReplaceCredential
     """Reads a library's repository with another credential from now on."""
+    remove_github_app: RemoveGitHubApp
+    """Forgets the GitHub App connected in the web UI."""
     remove_library: RemoveLibrary
     """Removes a library and its versions, and queues the job that frees their content."""
     remove_version: RemoveVersion
@@ -111,6 +133,8 @@ class IngestionPorts:
     """Turns a library's scheduled check on, or changes it."""
     set_webhook: SetWebhook
     """Creates or rotates a library's webhook secret."""
+    start_github_app_setup: StartGitHubAppSetup
+    """Begins creating an app on GitHub."""
     submit_queued_jobs: SubmitQueuedJobs
     """Hands every queued job to the runner again."""
     switch_schedule: SwitchSchedule

@@ -100,7 +100,6 @@ export const latestJobsQueryOptions = () =>
   queryOptions({
     queryKey: librariesKeys.latestJobs(),
     queryFn: ({ signal }) => getJson<LatestJobs>("/v1/jobs/latest", { signal }),
-    select: (data) => data.jobs,
     refetchInterval: (query) =>
       query.state.data?.jobs.some((j) => j.state === "queued" || j.state === "running")
         ? JOBS_POLL_MS

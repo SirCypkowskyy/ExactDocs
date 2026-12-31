@@ -8,12 +8,14 @@ from exactdocs.ingestion.module._absent._stores._no_tree import NoTree
 from exactdocs.ingestion.ports.driven import AccessPolicy, GitRemote, LibraryIds, RepositoryTree
 from exactdocs.ingestion.ports.driving import (
     CheckRepository,
+    GetLibraryInstallationPage,
     ListRepositoryRefs,
     PreviewRepository,
     ReplaceCredential,
 )
 from exactdocs.ingestion.use_cases import (
     CheckRepositoryUseCase,
+    GetLibraryInstallationPageUseCase,
     ListRepositoryRefsUseCase,
     PreviewRepositoryUseCase,
     ReplaceCredentialUseCase,
@@ -26,6 +28,8 @@ class Repositories:
 
     check_repository: CheckRepository
     """Validates a git URL and proposes a library ID, saving nothing."""
+    get_library_installation_page: GetLibraryInstallationPage
+    """Finds where on GitHub the app that reads a library is installed."""
     list_repository_refs: ListRepositoryRefs
     """Lists a repository's branches and tags."""
     preview_repository: PreviewRepository
@@ -59,6 +63,12 @@ class Repositories:
         return cls(
             check_repository=CheckRepositoryUseCase(
                 remote=remote, library_ids=library_ids, github_app=github_app
+            ),
+            get_library_installation_page=GetLibraryInstallationPageUseCase(
+                github_app=github_app,
+                sources=fallbacks.sources,
+                vault=fallbacks.vault,
+                access=access,
             ),
             list_repository_refs=ListRepositoryRefsUseCase(remote=remote, github_app=github_app),
             preview_repository=PreviewRepositoryUseCase(

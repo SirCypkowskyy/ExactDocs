@@ -21,7 +21,7 @@ from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository, jobs
 from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID
 from exactdocs.ingestion.errors import PushQueuedError, VersionImportingError
-from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JOB_KINDS, JobKind, JobState
 from exactdocs.ingestion.models import Job, JobFilter, JobId, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobRepository
 from exactdocs.ingestion.use_cases import RecoverJobsUseCase
@@ -553,6 +553,17 @@ async def test_a_push_job_is_never_a_version_s_latest_job(repository: JobReposit
     latest = await repository.list_latest()
 
     assert [(j.version, j.id) for j in latest] == [("main", "1")]
+
+
+@pytest.mark.parametrize("kind", sorted(set(JOB_KINDS) - IMPORT_KINDS))
+async def test_a_later_job_of_another_kind_does_not_hide_the_last_sync(
+    repository: JobRepository, kind: JobKind
+) -> None:
+    await repository.add(queued("1", version="main").started(T0).succeeded(T0))
+    later = replace(queued("2", version="main"), kind=kind)
+    await repository.add(later.started(T0).succeeded(T0))
+
+    assert [(j.version, j.id) for j in await repository.list_latest()] == [("main", "1")]
 
 
 async def test_a_second_queued_push_of_a_ref_is_refused_but_a_running_one_lets_it_in(

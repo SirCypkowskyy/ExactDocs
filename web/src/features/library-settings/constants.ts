@@ -2,6 +2,7 @@ import {
   Cpu,
   FolderTree,
   GitBranch,
+  KeyRound,
   type LucideIcon,
   RefreshCw,
   Settings2,
@@ -17,7 +18,10 @@ import type { SettingsChange } from "./model/selection";
 /** Jobs that re-process every version of a library after its settings were edited. */
 export const LIBRARY_JOBS = new Set(["reprocess", "rechunk", "retag"]);
 
-/** How many of the library's newest jobs are read to find its re-processings. */
+/** Jobs that read the library's repository. */
+export const READING_JOBS = new Set(["import", "refresh"]);
+
+/** How many of the library's newest jobs are read to find its re-processings and its last sync. */
 export const RECENT_JOBS = 50;
 
 export const DANGER_LISTED = 5;
@@ -27,6 +31,7 @@ export const SECTION_ICONS = {
   details: Settings2,
   paths: FolderTree,
   versions: GitBranch,
+  access: KeyRound,
   ai: Cpu,
   sync: RefreshCw,
   sharing: Share2,
@@ -99,11 +104,16 @@ export const SECTIONS = [
   ["details-heading", "details"],
   ["paths-heading", "paths"],
   ["versions-heading", "versions"],
+  ["access-heading", "access"],
   ["ai-heading", "ai"],
   ["sync-heading", "sync"],
   ["sharing-heading", "sharing"],
   ["danger-heading", "danger"],
 ] as const;
+
+/** Where another section sends whoever should re-sync next. */
+export const SYNC_SECTION = "#sync-heading";
+export const ACCESS_SECTION = "#access-heading";
 
 export const MAX_TITLE = 200;
 

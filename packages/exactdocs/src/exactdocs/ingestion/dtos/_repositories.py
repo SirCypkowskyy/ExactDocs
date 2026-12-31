@@ -16,6 +16,7 @@ from exactdocs.ingestion.constants._dtos import (
     REFS_TRUNCATED_DESCRIPTION,
 )
 from exactdocs.ingestion.dtos._base import Dto
+from exactdocs.ingestion.kinds import CredentialKind
 from exactdocs.ingestion.models import (
     AccessToken,
     Context7Config,
@@ -37,6 +38,10 @@ class LibraryAccess(Dto):
 
     private: bool
     """True when a token, a deploy key or the GitHub App reads the library's repository."""
+    credential: CredentialKind | None
+    """Which of them, never the secret itself; null when the library is not private, or when what
+    is stored cannot be read any more (the server's secret key changed).
+    """
 
 
 class AccessTokenIn(Dto):

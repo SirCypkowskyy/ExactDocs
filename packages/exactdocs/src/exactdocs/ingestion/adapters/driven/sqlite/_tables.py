@@ -99,6 +99,24 @@ auto_syncs = Table(
 )
 
 
+github_apps = Table(
+    "ingestion_github_apps",
+    metadata,
+    Column("client_id", Text, primary_key=True),  # GitHub's, public
+    # Fernet token of the app's JSON, its private key included, sealed under its own purpose.
+    Column("sealed", Text, nullable=False),
+    Column("connected_at", Text, nullable=False),  # UTC ISO-8601
+)
+github_app_setups = Table(
+    "ingestion_github_app_setups",
+    metadata,
+    Column("state_hash", Text, primary_key=True),
+    Column("owner", Text, nullable=False),  # who started it, hashed session included
+    Column("base_url", Text, nullable=False),
+    Column("created_at", Text, nullable=False),  # UTC ISO-8601
+)
+
+
 webhooks = Table(
     "ingestion_webhooks",
     metadata,

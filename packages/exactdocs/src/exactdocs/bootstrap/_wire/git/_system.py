@@ -71,8 +71,8 @@ def wire_git(
 
     On SQLite fetches work in ``<data dir>/work``; on PostgreSQL, where processes may share the
     data directory, in a folder of this process's own (``workdirs.py``). With a ``remote``, a
-    ``gateway`` and a ``tree`` given, no system ``git`` is looked for. With a GitHub App
-    configured, the system ``git`` reads its libraries with the tokens it issues.
+    ``gateway`` and a ``tree`` given, no system ``git`` is looked for. The system
+    ``git`` reads the GitHub App's libraries with the tokens it issues.
 
     Args:
         settings: The instance's settings.
@@ -87,7 +87,7 @@ def wire_git(
     Returns:
         The adapters, and the work folder ``running()`` holds on PostgreSQL (else ``None``).
     """
-    app = wire_github_app(settings)
+    github = wire_github_app(settings, engine)
     if remote is not None and gateway is not None and tree is not None:
         return WiredGit(
             remote=remote,
@@ -95,20 +95,18 @@ def wire_git(
             renames=renames,
             tree=tree,
             files=files,
-            github_app=app,
+            github=github,
         )
     work_root, owner = settings.data_dir / WORK_DIR, None
     if is_postgres(engine):
         work_root = owner = new_work_root(work_root)
-    git: GitPorts = locate_git(settings, work_root)
-    if app is not None:
-        git = GitHubAppGit(git=git, app=app)
+    git: GitPorts = GitHubAppGit(git=locate_git(settings, work_root), app=github.app)
     return WiredGit(
         remote=remote or git,
         gateway=gateway or git,
         renames=renames or (git if gateway is None else None),
         tree=tree or git,
         files=files or git,
-        github_app=app,
+        github=github,
         work_owner=owner,
     )

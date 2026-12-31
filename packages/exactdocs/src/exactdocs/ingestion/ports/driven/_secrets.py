@@ -4,6 +4,9 @@ from datetime import datetime
 from typing import Protocol
 
 from exactdocs.ingestion.models import (
+    GitHubAppRegistration,
+    GitHubAppSetup,
+    StoredGitHubApps,
     Webhook,
     WebhookDelivery,
 )
@@ -35,6 +38,109 @@ class SecretBox(Protocol):
 
         Returns:
             The plaintext.
+        """
+        ...
+
+
+class GitHubAppRegistrar(Protocol):
+    """Get to know an app before it is stored; raises the app's errors."""
+
+    async def identify(self, *, base_url: str, client_id: str, key: str) -> GitHubAppRegistration:
+        """Ask GitHub, with the key, which app it belongs to.
+
+        Args:
+            base_url: The GitHub the app is registered on.
+            client_id: The app's client ID.
+            key: The text of its ``.pem`` file.
+
+        Returns:
+            The app, which GitHub accepted.
+        """
+        ...
+
+    async def redeem(self, *, base_url: str, code: str) -> GitHubAppRegistration:
+        """Exchange the code of an app just created for its key; it works once.
+
+        Raises ``GitHubAppSetupError`` when GitHub does not know the code (any more).
+
+        Args:
+            base_url: The GitHub the app was created on.
+            code: The code GitHub sent the browser back with.
+
+        Returns:
+            The app.
+        """
+        ...
+
+    async def is_organization(self, *, base_url: str, owner: str) -> bool | None:
+        """Say whether an account is an organization's, which decides where its app is created.
+
+        Args:
+            base_url: The GitHub.
+            owner: The account's name.
+
+        Returns:
+            False for a person's; None when GitHub does not say.
+        """
+        ...
+
+    async def is_name_taken(self, *, base_url: str, name: str) -> bool:
+        """Say whether an app of that name exists: names are unique on a GitHub.
+
+        Args:
+            base_url: The GitHub.
+            name: The app's name.
+
+        Returns:
+            Whether one does; False when GitHub does not say.
+        """
+        ...
+
+
+class GitHubAppStore(Protocol):
+    """Where the apps connected in the web UI are kept (their keys sealed at rest)."""
+
+    async def load(self) -> StoredGitHubApps:
+        """Return every app; one that does not open is only named.
+
+        Returns:
+            The apps and their keys.
+        """
+        ...
+
+    async def save(self, registration: GitHubAppRegistration) -> None:
+        """Store the app, in place of what is stored for its client ID.
+
+        Args:
+            registration: The app and its key.
+        """
+        ...
+
+    async def delete(self, client_id: str) -> None:
+        """Forget an app (nothing happens when it is not stored).
+
+        Args:
+            client_id: The app's client ID.
+        """
+        ...
+
+    async def add_setup(self, setup: GitHubAppSetup, *, expired_before: datetime) -> None:
+        """Remember a creation under way, and forget the expired ones.
+
+        Args:
+            setup: The creation.
+            expired_before: Those started before this are forgotten.
+        """
+        ...
+
+    async def take_setup(self, state_hash: str) -> GitHubAppSetup | None:
+        """Forget a creation and return it, atomically: of two takes, one gets it.
+
+        Args:
+            state_hash: The hash of its ``state``.
+
+        Returns:
+            The creation, or ``None`` when it is not known (any more).
         """
         ...
 

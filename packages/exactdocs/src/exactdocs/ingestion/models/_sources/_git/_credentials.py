@@ -106,7 +106,7 @@ def _has_passphrase(lines: Sequence[str]) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GitHubAppAccess:
-    """A repository the instance's GitHub App reads: GitHub's IDs, nothing secret.
+    """A repository one of the instance's GitHub Apps reads: GitHub's IDs, nothing secret.
 
     The repository's ID, not its name, says which one: another repository created later under
     the same name is never read.
@@ -116,6 +116,8 @@ class GitHubAppAccess:
     """The app's installation on the repository's owner."""
     repository_id: int
     """The repository."""
+    client_id: str | None = None
+    """The app that found it; None for one stored before an instance could have several."""
 
 
 GitSecret = AccessToken | DeployKey
@@ -174,6 +176,8 @@ def dump_credential(library: str, scope: str, credential: Credential) -> str:
                 "installation_id": credential.installation_id,
                 "repository_id": credential.repository_id,
             }
+            if credential.client_id is not None:
+                body["client_id"] = credential.client_id
     return json.dumps({"library": library, "scope": scope, **body})
 
 
@@ -198,6 +202,8 @@ def load_credential(library: str, scope: str, text: str) -> Credential:
         return AccessToken(token=body["token"], username=body["username"])
     if body["kind"] == "github_app":
         return GitHubAppAccess(
-            installation_id=body["installation_id"], repository_id=body["repository_id"]
+            installation_id=body["installation_id"],
+            repository_id=body["repository_id"],
+            client_id=body.get("client_id"),
         )
     return DeployKey(private_key=body["private_key"])

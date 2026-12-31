@@ -14,6 +14,20 @@ from exactdocs.ingestion.models._sources._git._credentials import (
     dump_credential,
     load_credential,
 )
+from exactdocs.ingestion.models._sources._git._github_app import (
+    GitHubAppMatch,
+    GitHubAppProfile,
+    GitHubAppRegistration,
+    GitHubAppSetup,
+    StoredGitHubApps,
+    github_address,
+)
+from exactdocs.ingestion.models._sources._git._github_app_reach import (
+    AppInstallation,
+    AppLibrary,
+    AppRepository,
+    GitHubAppReach,
+)
 from exactdocs.ingestion.models._sources._git._issued import IssuedAccess
 from exactdocs.ingestion.models._sources._git._refs import (
     RemoteRef,
@@ -27,9 +41,17 @@ from exactdocs.ingestion.models._sources._git._urls import ProposedId, Repositor
 
 __all__ = [
     "AccessToken",
+    "AppInstallation",
+    "AppLibrary",
+    "AppRepository",
     "Credential",
     "DeployKey",
     "GitHubAppAccess",
+    "GitHubAppMatch",
+    "GitHubAppProfile",
+    "GitHubAppReach",
+    "GitHubAppRegistration",
+    "GitHubAppSetup",
     "GitSecret",
     "IssuedAccess",
     "ProposedId",
@@ -38,9 +60,11 @@ __all__ = [
     "RepositoryHost",
     "RepositoryUrl",
     "ResolvedRef",
+    "StoredGitHubApps",
     "branch_name",
     "check_credential_fits",
     "dump_credential",
+    "github_address",
     "load_credential",
     "ref_tips",
     "resolve_ref",

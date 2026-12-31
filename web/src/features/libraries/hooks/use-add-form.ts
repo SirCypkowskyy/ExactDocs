@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useCallback, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { refreshGitHubApps } from "@/shared/lib/github-app/queries";
 import type { Language } from "@/shared/lib/i18n";
 import { filledRules, lines, type TagRuleDraft } from "@/shared/lib/path-selection";
 import { type RefChoice, refToSend } from "@/shared/lib/refs";
@@ -18,26 +19,25 @@ import {
   validateForm,
   validateUrl,
 } from "../model/add-library";
+import { forgetAddress, keptAddress } from "../model/kept-address";
+import { firstMistake } from "./first-mistake";
+import { useWhenInstalled } from "./use-app-place";
 import { useOlderVersions, usePreview } from "./use-preview";
 import { usePrivateAccess } from "./use-private-access";
 
-/** Focus goes to the first mistake, in the order the form reads. */
-function firstMistake(form: { id?: string | undefined; paths?: string | undefined }) {
-  const target =
-    (form.id && "library-id") ||
-    (form.paths && "include") ||
-    document.querySelector<HTMLElement>("[data-rules] [aria-invalid=true]")?.id ||
-    "add-rule";
-  return document.getElementById(target);
-}
-
-/** The add form's fields, refusals and requests: the check, then the add. */
-export function useAddForm(language: Language) {
+/**
+ * The add form's fields, refusals and requests: the check, then the add. An `operator` (instance
+ * admin) may have a private repository read with a GitHub App.
+ */
+export function useAddForm(language: Language, operator: boolean) {
   const queryClient = useQueryClient();
   const t = addMessages[language];
   const focusAfterRender = useFocusAfterRender();
-  const [url, setUrl] = useState("");
-  const access = usePrivateAccess();
+  // Back from GitHub, where the app was created for this address; or chosen in an app's list.
+  const [kept] = useState(keptAddress);
+  useEffect(forgetAddress, []);
+  const [url, setUrl] = useState(kept?.url ?? "");
+  const access = usePrivateAccess(operator, Boolean(kept?.isPrivate), url);
   const { checked, setChecked } = access;
   const [libraryId, setLibraryId] = useState("");
   const [choice, setChoice] = useState<RefChoice>({ kind: "default" });
@@ -51,17 +51,19 @@ export function useAddForm(language: Language) {
   const [problem, setProblem] = useState<AddProblem>();
   /** The library holding the ID the checked address proposes; shown only with the address's error. */
   const [taken, setTaken] = useState<string>();
+  /** Installing the app fixes the credential's error; shown only with it. */
+  const [install, setInstall] = useState(false);
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState<AddedLibrary>();
   /** An add that succeeded after the form was edited: confirmed without taking the form away. */
   const [addedEarlier, setAddedEarlier] = useState<AddedLibrary>();
-  const current = useRef(url);
   // Only the latest request may advance the form or release the lock.
   const run = useRef(0);
   const busy = useRef(false);
 
   function fail(p: AddProblem) {
     setTaken(p.field === "url" ? p.library : undefined);
+    setInstall(Boolean(p.install));
     if (p.field) {
       const field = p.field;
       setErrors({ [field]: p.message });
@@ -85,9 +87,15 @@ export function useAddForm(language: Language) {
     }
   }
 
+  /** Refused by the server: GitHub may just have changed its mind about the app, so the steps ask. */
+  function refused(p: AddProblem) {
+    void refreshGitHubApps(queryClient);
+    fail(p);
+  }
+
   // A preview never blocks an add; it shares the form's place for refusals.
   const preview = usePreview({
-    onFail: fail,
+    onFail: refused,
     onStart: () => {
       setErrors({});
       setProblem(undefined);
@@ -99,6 +107,13 @@ export function useAddForm(language: Language) {
     },
   });
   const older = useOlderVersions();
+
+  // Installed since the check was refused for it: nothing is left to fix.
+  useWhenInstalled(access.place, () => {
+    if (!install) return;
+    setErrors({ ...errors, credential: undefined });
+    setInstall(false);
+  });
 
   const unavailable = useCallback(() => setChoice({ kind: "other" }), []);
   const clear = (field: AddField) => setErrors((e) => ({ ...e, [field]: undefined }));
@@ -123,10 +138,18 @@ export function useAddForm(language: Language) {
 
   function edit(value: string) {
     setUrl(value);
-    current.current = value;
     cancelRun();
     setErrors((e) => ({ ...e, url: undefined, credential: undefined }));
     if (checked && value.trim() !== checked.url) startOver();
+  }
+
+  /** A repository from a list: its address, and the way in starts over. */
+  function pick(picked: string, isPrivate: boolean) {
+    edit(picked);
+    access.reset();
+    access.setOpen(isPrivate);
+    // Enter checks it from here.
+    focusAfterRender(() => document.getElementById("url"));
   }
 
   /** Another token, key or none: what was checked no longer says how to get in. */
@@ -139,7 +162,7 @@ export function useAddForm(language: Language) {
   async function check() {
     const invalid = validateUrl(url, language);
     if (invalid) return fail({ field: "url", message: invalid });
-    const sent = access.toSend(url);
+    const sent = access.toSend();
     if (sent.error) return fail({ field: "credential", message: sent.error });
     const target = url.trim();
     const mine = ++run.current;
@@ -153,7 +176,10 @@ export function useAddForm(language: Language) {
       setChecked({ ...result, url: target, credential: sent.credential });
       setLibraryId(result.library_id);
     } catch (error) {
-      if (run.current === mine) fail(explainCheckError(error, sent.credential?.kind, language));
+      if (run.current === mine) {
+        const offered = access.offersWays(target);
+        refused(explainCheckError(error, sent.credential?.kind, language, offered));
+      }
     } finally {
       if (run.current === mine) {
         busy.current = false;
@@ -212,7 +238,7 @@ export function useAddForm(language: Language) {
       } else setAddedEarlier(result);
     } catch (error) {
       if (run.current === mine) {
-        fail(explainAddError(error, ref, checked.credential?.kind, language));
+        refused(explainAddError(error, ref, checked.credential?.kind, language));
       }
     } finally {
       if (run.current === mine) {
@@ -224,7 +250,6 @@ export function useAddForm(language: Language) {
 
   function reset() {
     setUrl("");
-    current.current = "";
     access.reset();
     setChoice({ kind: "default" });
     setTypedRef("");
@@ -248,9 +273,11 @@ export function useAddForm(language: Language) {
     url,
     errors,
     taken,
+    install,
     access,
     checked,
     edit,
+    pick,
     accessChanged,
     clear,
     focusAfterRender,

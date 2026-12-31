@@ -161,16 +161,18 @@ class InMemoryJobReads:
         return sorted({job.library for job in self.jobs.values()})
 
     async def list_latest(self) -> Sequence[Job]:
-        """Return the newest job of every (library, version), ordered by library and version.
+        """Return the newest ``import`` or ``refresh`` job of every (library, version).
 
-        ``push`` jobs are left out: they name a ref but say nothing about how its version fared.
+        Any other kind is left out before the newest is chosen: a later ``embed`` or ``push`` says
+        nothing about how the version's last sync fared.
 
         Returns:
-            One job per pair; the jobs without a version count as one pair per library.
+            One job per pair, ordered by library and version; the jobs without a version count as
+            one pair per library.
         """
         newest: dict[tuple[str, str | None], Job] = {}
         for job in sorted(self.jobs.values(), key=lambda job: job.id):
-            if job.kind != JobKind.PUSH:  # names a ref, says nothing about how the version fared
+            if job.kind in IMPORT_KINDS:
                 newest[job.library, job.version] = job
         return sorted(
             self._reported.keep(newest.values()), key=lambda job: (job.library, job.version or "")

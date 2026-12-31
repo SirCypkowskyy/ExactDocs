@@ -86,5 +86,5 @@ class Jobs:
                 runner=fallbacks.runner,
                 requester=requester,
             ),
-            reads=JobReads.build(jobs=jobs, clock=clock, access=access),
+            reads=JobReads.build(jobs=jobs, clock=clock, access=access, fallbacks=fallbacks),
         )

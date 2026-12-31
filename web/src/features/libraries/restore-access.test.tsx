@@ -1,0 +1,120 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RestoreAccess } from "./index";
+import { appAddress } from "./model/connect-app";
+
+const INSTALL = "https://github.com/apps/docs-reader/installations/new";
+const NEEDS_ONE = {
+  installed: false,
+  suspended: false,
+  app: null,
+  page: null,
+  lost: null,
+  lost_because: null,
+  organization: true,
+};
+const MISSING = { ...NEEDS_ONE, app: "Docs reader", page: INSTALL, organization: null };
+const INSTALLED = { ...MISSING, installed: true };
+
+/** A library's page on a server whose answer about the repository is `now.place`. */
+function renderRestore(now: { place: object }, { lost = false, returned = false, url = "" } = {}) {
+  const asked: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (to: string, init?: RequestInit) => {
+      if (to.endsWith("/v1/github-apps")) return Response.json({ apps: [] });
+      const { url: about, library } = JSON.parse(String(init?.body));
+      expect(library).toBe("/acme/docs");
+      asked.push(about);
+      return Response.json(now.place);
+    }),
+  );
+  const onResync = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RestoreAccess
+        library="/acme/docs"
+        url={url || "https://github.com/acme/docs"}
+        lost={lost}
+        returned={returned}
+        onResync={onResync}
+        connectApp={({ account, baseUrl }) => (
+          <p>
+            Connect one for {account?.name} on {baseUrl}
+          </p>
+        )}
+      />
+    </QueryClientProvider>,
+  );
+  return { asked, onResync };
+}
+
+const current = () =>
+  screen.getAllByRole("listitem").findIndex((step) => step.getAttribute("aria-current") === "step");
+const comeBack = () => act(() => window.dispatchEvent(new Event("visibilitychange")));
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the way back to a repository that no app reads any more", () => {
+  it("says nothing while an app reads it", async () => {
+    const { asked } = renderRestore({ place: INSTALLED });
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("connects an app, installs it and syncs, all in one place", async () => {
+    const now = { place: NEEDS_ONE as object };
+    const { onResync } = renderRestore(now);
+    expect(await screen.findByText(/New commits can't be read/)).toBeInTheDocument();
+    expect(screen.getByText("Connect one for acme on https://github.com")).toBeInTheDocument();
+    expect(current()).toBe(0);
+
+    now.place = MISSING;
+    await comeBack();
+    expect(await screen.findByRole("link", { name: /Install on GitHub/ })).toHaveAttribute(
+      "href",
+      INSTALL,
+    );
+    expect(screen.queryByText(/^Connect one for/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Re-sync now" })).toBeNull();
+
+    now.place = INSTALLED;
+    await comeBack();
+    const sync = await screen.findByRole("button", { name: "Re-sync now" });
+    expect(current()).toBe(2);
+    expect(screen.queryByText(/New commits can't be read/)).toBeNull();
+    await userEvent.click(sync);
+    expect(onResync).toHaveBeenCalledOnce();
+    // It has not read anything yet: the steps stay until the page says so.
+    expect(screen.getByRole("list")).toBeInTheDocument();
+  });
+
+  it("says when someone suspended the app, and links to where that is undone", async () => {
+    renderRestore({ place: { ...MISSING, suspended: true } });
+    const resume = await screen.findByRole("link", { name: /Unsuspend on GitHub/ });
+    expect(resume).toHaveAttribute("href", INSTALL);
+    expect(screen.getByText(/It is suspended there/)).toBeInTheDocument();
+    expect(screen.queryByText(/isn't installed there/)).toBeNull();
+  });
+
+  it("offers the sync when the app was refused last time and reads it again now", async () => {
+    renderRestore({ place: INSTALLED }, { lost: true });
+    expect(await screen.findByRole("button", { name: "Re-sync now" })).toBeInTheDocument();
+  });
+
+  it("offers the sync after coming back from GitHub, also when an app reads it by then", async () => {
+    renderRestore({ place: INSTALLED }, { returned: true });
+    expect(await screen.findByRole("button", { name: "Re-sync now" })).toBeInTheDocument();
+  });
+
+  it("asks about the https address of a library added over SSH", async () => {
+    const { asked } = renderRestore({ place: NEEDS_ONE }, { url: "git@github.com:acme/docs.git" });
+    await waitFor(() => expect(asked).toEqual(["https://github.com/acme/docs.git"]));
+    expect(appAddress("ssh://git@git.acme.test:2222/acme/docs")).toBe(
+      "https://git.acme.test/acme/docs",
+    );
+    expect(appAddress("https://github.com/acme/docs")).toBe("https://github.com/acme/docs");
+  });
+});

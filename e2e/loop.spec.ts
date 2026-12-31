@@ -4,6 +4,9 @@ import { settled, signIn as signInAs } from "./helpers";
 
 const FIXTURE_REPO_URL = process.env.FIXTURE_REPO_URL;
 if (!FIXTURE_REPO_URL) throw new Error("FIXTURE_REPO_URL is not set: run the test through e2e/run.py");
+// The stand-in GitHub of e2e/run.py: an app created there is installed on acme/docs, not acme/secret.
+const GITHUB_URL = process.env.GITHUB_URL;
+if (!GITHUB_URL) throw new Error("GITHUB_URL is not set: run the test through e2e/run.py");
 const PASSWORD = "a long passphrase here";
 const baseURL = process.env.EXACTDOCS_URL;
 
@@ -733,4 +736,288 @@ test("the libraries page's Help tour walks the page by keyboard", async ({ brows
       await context.close();
     }
   }
+});
+
+// A private repository without a token: the server reads it as its GitHub App, from the stand-in
+// GitHub. Last, because the tests above count one library.
+test("an admin creates a GitHub App and adds a private repository with it", async ({ page }) => {
+  await signIn(page);
+
+  // An answer from GitHub that nobody asked for connects nothing, and leaves the address.
+  await page.goto("/github-app?code=planted&state=guessed");
+  await expect(page.getByText(/Nothing was connected/)).toBeVisible();
+  await expect(page).toHaveURL(/\/github-app$/);
+  await expect(page.getByRole("heading", { name: "Create an app on GitHub" })).toBeVisible();
+  await expectNoViolations(page, "no GitHub App");
+  await page.screenshot({ path: "shots/app-create.png", fullPage: true });
+
+  // Created on GitHub with one click there: nothing is pasted, and the server is not restarted.
+  const create = page.getByRole("region", { name: "Create an app on GitHub" });
+  await create.getByLabel("GitHub address").fill(GITHUB_URL);
+  await create.getByRole("button", { name: "Continue on GitHub" }).click();
+  await expect(page).toHaveURL((url) => url.href.startsWith(`${GITHUB_URL}/settings/apps/new?`));
+  await page.getByRole("button", { name: "Create GitHub App" }).click();
+  await expect(page.getByRole("link", { name: /^Docs reader/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/github-app$/);
+  await expectNoViolations(page, "the connected app");
+  await page.screenshot({ path: "shots/app-connected.png", fullPage: true });
+  await page.getByRole("button", { name: "Remove Docs reader" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove app" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Close" }).click();
+  await expect(create).toBeVisible();
+
+  // The same from the add form: the app and a token side by side, and back with the address kept.
+  // The form creates apps on github.com; only here the request names the stand-in instead.
+  await page.route("**/api/v1/github-apps/setups", (route) =>
+    route.continue({ postData: { ...route.request().postDataJSON(), base_url: GITHUB_URL } }),
+  );
+  const needsOne = {
+    installed: false,
+    app: null,
+    page: null,
+    lost: null,
+    lost_because: null,
+    organization: true,
+  };
+  const installation = "**/api/v1/github-apps/installation";
+  await page.route(installation, (route) => route.fulfill({ json: needsOne }));
+  await page.goto("/libraries/new");
+  const app = page.getByRole("radio", { name: "GitHub App" });
+  const form = page.locator("form").filter({ has: page.getByLabel("Repository address") });
+  const check = page.getByRole("button", { name: "Check repository" });
+  await page.getByLabel("Repository address").fill("https://github.com/acme/docs");
+  await page.getByLabel("This repository is private").check();
+  await expect(app).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Access token" })).toBeVisible();
+  await expect(page.getByLabel("Account or organization (optional)")).toHaveValue("acme");
+  await expectNoViolations(page, "connecting an app in the add form");
+  await form.screenshot({ path: "shots/app-add-connect.png" });
+  await page.getByRole("button", { name: "Continue on GitHub" }).click();
+  await page.getByRole("button", { name: "Create GitHub App" }).click();
+  await expect(page).toHaveURL(/\/libraries\/new$/);
+  await expect(page.getByLabel("Repository address")).toHaveValue("https://github.com/acme/docs");
+  await expect(page.getByText("GitHub App connected")).toBeVisible();
+
+  // Deleted on GitHub meanwhile: the first step is to do again, right here. Only GitHub's answer is
+  // played; the stand-in's own app stays.
+  await page.unroute("**/api/v1/github-apps/setups");
+  await page.unroute(installation);
+  await page.route(installation, (route) =>
+    route.fulfill({ json: { ...needsOne, lost: "Docs reader", lost_because: "deleted" } }),
+  );
+  await page.reload();
+  await page.getByLabel("Repository address").fill(`${GITHUB_URL}/acme/docs`);
+  await page.getByLabel("This repository is private").check();
+  await expect(page.getByText(/Docs reader was deleted on GitHub/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue on GitHub" })).toBeVisible();
+  await expectNoViolations(page, "the app deleted on GitHub");
+  await form.screenshot({ path: "shots/app-add-gone.png" });
+  await page.unroute(installation);
+  await page.reload();
+  await page.getByLabel("This repository is private").check();
+
+  // Another organization's repository needs an app of its own: connected here, beside the first.
+  await page.getByLabel("Repository address").fill(`${GITHUB_URL}/umbrella/handbook`);
+  await expect(page.getByText("Repositories of umbrella need an app of their own.")).toBeVisible();
+  await expect(page.getByLabel("Account or organization (optional)")).toHaveValue("umbrella");
+  await expectNoViolations(page, "an app for another organization");
+  await form.screenshot({ path: "shots/app-add-another.png" });
+  await page.getByRole("button", { name: "Continue on GitHub" }).click();
+  // Coming back, the form asks about the repository while the app is still being connected. That
+  // answer is out of date, and here it even comes last: the form must not offer to connect again.
+  const finish = "**/api/v1/github-apps/setups/finish";
+  let early = () => {};
+  const askedEarly = new Promise<void>((resolve) => {
+    early = resolve;
+  });
+  const connected = page.waitForResponse(finish);
+  await page.route(finish, async (route) => {
+    await askedEarly;
+    await route.continue();
+  });
+  await page.route(
+    installation,
+    async (route) => {
+      const response = await route.fetch();
+      early();
+      await connected;
+      await route.fulfill({ response }).catch(() => {}); // the page may have given it up
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Create GitHub App" }).click();
+  await expect(page).toHaveURL(/\/libraries\/new$/);
+  await expect(page.getByText("umbrella reader")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Install on GitHub/ })).toHaveAttribute(
+    "href",
+    `${GITHUB_URL}/apps/umbrella-reader/installations/new`,
+  );
+  await expect(page.getByRole("button", { name: "Continue on GitHub" })).toHaveCount(0);
+  await page.unroute(finish);
+
+  // Not installed there: the form says so, links to the app's page and still takes a token.
+  await page.getByLabel("Repository address").fill(`${GITHUB_URL}/acme/secret`);
+  await expect(page.getByLabel("This repository is private")).toBeChecked();
+  await expect(app).toBeChecked();
+  await expect(page.getByRole("link", { name: /Install on GitHub/ })).toBeVisible();
+  await expectNoViolations(page, "the steps to a repository read with the app");
+  await form.screenshot({ path: "shots/app-add-ready.png" });
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
+  await check.click();
+  await expect(page.getByText(/The GitHub App has no access to this repository/)).toBeVisible();
+  await expect(app).toBeFocused();
+  await expect(page.getByRole("link", { name: /Install on GitHub/ })).toHaveAttribute(
+    "href",
+    `${GITHUB_URL}/apps/docs-reader/installations/new`,
+  );
+  await page.screenshot({ path: "shots/app-no-access.png", fullPage: true });
+  await expectNoViolations(page, "the app without access");
+  await page.getByRole("radio", { name: "Access token" }).check();
+  await expect(page.locator("input[type=password]")).toBeVisible();
+  await expectNoViolations(page, "a token instead of the app");
+
+  // Installed: checked, previewed and imported, with nothing to paste.
+  // This one is searched for in the list of what the apps read, a shortcut beside the address.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const pick = page.getByRole("button", { name: "Or pick one that your GitHub App reads" });
+  await expectNoViolations(page, "the way to the list of repositories");
+  // The other app reads nothing on the stand-in; here it has a library and a public repository.
+  const of = (name: string, more: object) => ({
+    name: `umbrella/${name}`,
+    url: `${GITHUB_URL}/umbrella/${name}`,
+    private: true,
+    library: null,
+    ...more,
+  });
+  await page.route("**/github-apps/Iv23liumbrella/repositories", async (route) => {
+    const umbrella = {
+      account: "umbrella",
+      page: GITHUB_URL,
+      every_repository: true,
+      suspended: false,
+      total: 2,
+      repositories: [of("api", { library: "/umbrella/api" }), of("handbook", { private: false })],
+    };
+    await route.fulfill({ json: { install_page: GITHUB_URL, installations: [umbrella] } });
+  });
+  await pick.click();
+  await expect(page.getByRole("group", { name: "umbrella Organization" })).toBeVisible();
+  const found = page.getByRole("option", { name: "docs Private" });
+  await expect(found).toBeVisible();
+  await expect(page.getByRole("option", { name: /secret/ })).toHaveCount(0);
+  await expectNoViolations(page, "the repositories the apps read");
+  await page.screenshot({ path: "shots/app-pick.png" });
+  await page.getByRole("combobox", { name: "Repositories your GitHub Apps read" }).fill("doc");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Repository address")).toHaveValue(`${GITHUB_URL}/acme/docs`);
+  await page.unroute("**/github-apps/Iv23liumbrella/repositories");
+  await expect(page.getByLabel("Repository address")).toBeFocused();
+  await expect(app).toBeChecked();
+  await expect(page.getByText("Installed on this repository.")).toBeVisible();
+  await check.click();
+  await expect(page.getByLabel("Library ID")).toHaveValue("/acme/docs");
+  await expect(page.getByText("ExactDocs can read it.")).toBeVisible();
+  for (const [name, colorScheme, width] of [
+    ["dark", "dark", 1280],
+    ["phone", "light", 390],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 900 });
+    // The theme's own transitions start with the next frame, and one may be cut short by the resize:
+    // ask whether anything still moves instead of waiting for each to end.
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+          return document.getAnimations().filter((a) => a.playState === "running").length;
+        }),
+      )
+      .toBe(0);
+    await expectNoViolations(page, `the steps done, ${name}`);
+    await form.screenshot({ path: `shots/app-add-done-${name}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.getByLabel("Version to import").selectOption({ label: "v1.4.0" });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByText(/^\d+ files match\.$/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Add library" }).click();
+  await expect(page.getByText(/^\d+ files imported/).first()).toBeVisible({ timeout: 60_000 });
+
+  // The settings say what reads it, and no secret.
+  await page.goto("/libraries/acme/docs/settings");
+  const access = page.getByRole("region", { name: "Repository access" });
+  await expect(access.getByText(/^Read with the GitHub App/)).toBeVisible();
+  await access.screenshot({ path: "shots/app-settings.png" });
+  await expectNoViolations(page, "the settings of a library read with the app");
+
+  // Removing the app says first what stops; the imported version stays.
+  await page.goto("/github-app");
+  await expect(page.getByRole("link", { name: /^umbrella reader/ })).toBeVisible();
+  // Each app lists what it reads there: a library already, or one to be added from here.
+  await expect(page.getByRole("link", { name: "Open library acme/docs" })).toBeVisible();
+  await expect(page.getByText("Not installed yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Add or remove on GitHub/ })).toHaveAttribute(
+    "href",
+    `${GITHUB_URL}/organizations/acme/settings/installations/7`,
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "shots/app-list.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expectNoViolations(page, "two connected apps on a phone");
+  await page.screenshot({ path: "shots/app-list-phone.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expectNoViolations(page, "two connected apps");
+  await page.getByRole("button", { name: "Remove Docs reader" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText(/^1 library is read with it\. It stops syncing/)).toBeVisible();
+  await expectNoViolations(page, "removing the app");
+  await dialog.getByRole("button", { name: "Remove app" }).click();
+  await expect(dialog.getByText("Delete Docs reader on GitHub too?")).toBeVisible();
+  await expect(page.getByText("1 library", { exact: true })).toHaveCount(0); // not umbrella's
+  await expectNoViolations(page, "an app removed here and still on GitHub");
+  await page.screenshot({ path: "shots/app-removed.png" });
+  const opened = page.waitForEvent("popup");
+  await dialog.getByRole("link", { name: /^Delete on GitHub/ }).click();
+  await expect(await opened).toHaveURL(
+    `${GITHUB_URL}/organizations/acme/settings/apps/docs-reader/advanced`,
+  );
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("link", { name: /^Docs reader/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^umbrella reader/ })).toBeVisible();
+  // The list no longer calls the library synced, and its settings lead to a new app.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("link", { name: "Libraries", exact: true }).first().click();
+  await page.getByRole("button", { name: "No access" }).click();
+  await expect(page.getByText(/is not connected any more/)).toBeVisible();
+  await expectNoViolations(page, "a library nothing reads any more");
+  await page.screenshot({ path: "shots/app-no-access-list.png" });
+  await page.getByRole("link", { name: "Open its repository access" }).click();
+  await expect(access.getByRole("button", { name: "Continue on GitHub" })).toBeVisible();
+  await expect(access.getByLabel("Account or organization (optional)")).toHaveValue("acme");
+  await expectNoViolations(page, "the settings of a library nothing reads any more");
+  await access.screenshot({ path: "shots/app-settings-gone.png" });
+  // A sync can't work now: it is not offered, and says where that is put right.
+  const sync = page.getByRole("region", { name: "Re-sync" });
+  await expect(sync.getByRole("button", { name: "Re-sync now" })).toHaveCount(0);
+  await sync.screenshot({ path: "shots/app-sync-waits.png" });
+  await sync.getByRole("link", { name: "Go to Repository access" }).click();
+  // Adding the repository again leads there too.
+  await page.goto("/libraries/new");
+  await page.getByLabel("Repository address").fill(`${GITHUB_URL}/acme/docs`);
+  await page.getByLabel("This repository is private").uncheck();
+  await check.click();
+  await page.getByRole("link", { name: "Restore its access" }).click();
+  // Connected right there; GitHub leads back to the library, and what is left is the sync.
+  await access.getByRole("button", { name: "Continue on GitHub" }).click();
+  await page.getByRole("button", { name: "Create GitHub App" }).click();
+  await expect(page).toHaveURL(/\/libraries\/acme\/docs\/settings#access-heading$/);
+  await expect(access.getByRole("button", { name: "Re-sync now" })).toBeVisible();
+  await expectNoViolations(page, "a library an app reads again");
+  await access.screenshot({ path: "shots/app-settings-again.png" });
+  await access.getByRole("button", { name: "Re-sync now" }).click();
+  await expect(sync.getByText(/checked/i)).toBeVisible();
+  await expect(access.getByRole("list")).toHaveCount(0);
+  await page.goto("/libraries/acme/docs?version=v1.4.0");
+  await expect(page.getByRole("treeitem", { name: "docs", exact: true })).toBeVisible();
 });

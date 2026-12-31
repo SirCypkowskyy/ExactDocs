@@ -27,7 +27,7 @@
 | `PATCH` | `/libraries/{owner}/{repo}` | edit title and description | `admin` |
 | `DELETE` | `/libraries/{owner}/{repo}` | remove the library | `creator` |
 | `GET` | `/libraries/{owner}/{repo}/logo` | the library's logo | `viewer` |
-| `GET` | `/libraries/{owner}/{repo}/access` | whether a credential is stored | `viewer` |
+| `GET` | `/libraries/{owner}/{repo}/access` | whether a credential is stored, and its kind | `viewer` |
 | `PUT` | `/libraries/{owner}/{repo}/credential` | replace the stored credential | `admin`[^credential] |
 | `PUT` | `/libraries/{owner}/{repo}/default-version` | pin the default version | `admin` |
 | `DELETE` | `/libraries/{owner}/{repo}/default-version` | unpin it | `admin` |
@@ -38,6 +38,14 @@
 | `GET` | `/repositories/refs?url=` | a repository's branches and tags | any caller |
 | `POST` | `/repositories/refs` | the same, with a credential | any caller[^credential] |
 | `POST` | `/repositories/preview` | dry run of an import | any caller[^credential] |
+| `GET` | `/github-apps` | the GitHub Apps the instance has | operator, session cookie |
+| `PUT` | `/github-apps` | connect an app that exists, or renew its key | operator, session cookie |
+| `DELETE` | `/github-apps/{client_id}` | forget a connected app | operator, session cookie |
+| `POST` | `/github-apps/setups` | begin creating an app on GitHub | operator, session cookie |
+| `POST` | `/github-apps/setups/finish` | connect the app GitHub created | operator, session cookie |
+| `POST` | `/github-apps/installation` | which app a repository can be read with now | operator, session cookie |
+| `GET` | `/github-apps/{client_id}/repositories` | which repositories an app reads | operator, session cookie |
+| `GET` | `/libraries/{owner}/{repo}/access/installation-page` | where the app of a library is installed on GitHub | readers of the library |
 
 [^readable]: It lists only libraries the caller holds a role on. See
     [Library roles](../users-and-access.md#library-roles).
@@ -139,6 +147,8 @@ query per version), so the versions table and the overview need one request.
 sync, their newest `import` or `refresh` job, is in one of those states.
 
 - A library that never synced matches none.
+- `sync_state=no_access` is a library whose latest sync succeeded, but the GitHub App that read it is
+  not connected any more; it does not match `succeeded`.
 - A newer job of another kind (`embed`, `collect`, ...) does not change it.
 - The catalog still filters, sorts and pages, so the filter works with every other filter,
   `cursor` and `offset`, and `total` counts the matches.

@@ -1,7 +1,15 @@
 """Check the credential a client sent before it is offered to a git host."""
 
 from exactdocs.ingestion.dtos import CredentialIn, GitHubAppIn
-from exactdocs.ingestion.models import Credential, RepositoryUrl, check_credential_fits
+from exactdocs.ingestion.kinds import CredentialKind
+from exactdocs.ingestion.models import (
+    AccessToken,
+    Credential,
+    DeployKey,
+    GitHubAppAccess,
+    RepositoryUrl,
+    check_credential_fits,
+)
 from exactdocs.ingestion.ports.driven import GitHubApp
 
 
@@ -25,3 +33,21 @@ async def checked_credential(
     credential = sent.to_model()
     check_credential_fits(repository, credential)
     return credential
+
+
+def kind_of(credential: Credential) -> CredentialKind:
+    """Name what a repository is read with, for people.
+
+    Args:
+        credential: The library's credential.
+
+    Returns:
+        Its kind.
+    """
+    match credential:
+        case AccessToken():
+            return CredentialKind.TOKEN
+        case DeployKey():
+            return CredentialKind.SSH_KEY
+        case GitHubAppAccess():
+            return CredentialKind.GITHUB_APP

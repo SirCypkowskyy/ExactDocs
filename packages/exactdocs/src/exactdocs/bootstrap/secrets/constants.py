@@ -31,6 +31,12 @@ WEBHOOK_SECRETS_PURPOSE: Final[bytes] = b"exactdocs webhook secrets v1"
 Its own context: a webhook secret never opens with the credentials' key, nor the reverse. Never
 change it: every stored webhook secret is sealed with the key derived from it.
 """
+GITHUB_APP_PURPOSE: Final[bytes] = b"exactdocs github app v1"
+"""HKDF context (``purpose``) of the key that seals the GitHub App connected in the web UI.
+
+Its own context: the app's private key never opens with another use's key, nor the reverse. Never
+change it: the stored app is sealed with the key derived from it.
+"""
 AGENT_CACHE_PURPOSE: Final[bytes] = b"exactdocs agentic cache v1"
 """HKDF context of the key of the HMACs that hash the questions in the agentic answer cache.
 

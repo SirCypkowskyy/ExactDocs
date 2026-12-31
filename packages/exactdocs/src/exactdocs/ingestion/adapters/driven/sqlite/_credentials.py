@@ -1,5 +1,8 @@
 """``SqliteCredentialVault``: sealed credentials."""
 
+import contextlib
+import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import delete, select
@@ -8,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.ingestion.adapters.driven.sqlite._rows import conflict_insert
 from exactdocs.ingestion.adapters.driven.sqlite._tables import credentials
 from exactdocs.ingestion.errors import CredentialsRequiredError, InvalidCredentialError
-from exactdocs.ingestion.models import Credential, dump_credential, load_credential
+from exactdocs.ingestion.models import (
+    AppLibrary,
+    Credential,
+    GitHubAppAccess,
+    dump_credential,
+    load_credential,
+)
 from exactdocs.ingestion.ports.driven import SecretBox
 from exactdocs_kernel import SealedTextUnreadableError
 
@@ -94,3 +103,24 @@ class SqliteCredentialVault:
                 select(credentials.c.library).where(credentials.c.library == library)
             )
             return row.first() is not None
+
+    async def read_by_apps(self) -> Sequence[AppLibrary]:
+        """Open every credential and pick the GitHub Apps'.
+
+        Returns:
+            The libraries they read, by ID, as far as the rows can be opened.
+        """
+        query = select(credentials).order_by(credentials.c.library)
+        async with self.engine.connect() as connection:
+            rows = (await connection.execute(query)).all()
+        found: list[AppLibrary] = []
+        for row in rows:
+            with contextlib.suppress(
+                SealedTextUnreadableError, ValueError, KeyError, TypeError, InvalidCredentialError
+            ):
+                text = self.box.open(row.sealed)
+                scope = json.loads(text)["scope"]  # as ``dump_credential`` wrote it
+                access = load_credential(row.library, scope, text)
+                if isinstance(access, GitHubAppAccess):
+                    found.append(AppLibrary(library=row.library, scope=scope, access=access))
+        return found

@@ -145,6 +145,6 @@ class LibraryEdits:
                 access=access,
             ),
             get_library_access=GetLibraryAccessUseCase(
-                vault=vault, library_ids=library_ids, access=access
+                vault=vault, sources=sources, library_ids=library_ids, access=access
             ),
         )

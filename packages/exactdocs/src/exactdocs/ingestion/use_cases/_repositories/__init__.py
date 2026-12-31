@@ -4,4 +4,8 @@ from exactdocs.ingestion.use_cases._repositories._check import CheckRepositoryUs
 from exactdocs.ingestion.use_cases._repositories._list_refs import ListRepositoryRefsUseCase
 from exactdocs.ingestion.use_cases._repositories._preview import PreviewRepositoryUseCase
 
-__all__ = ["CheckRepositoryUseCase", "ListRepositoryRefsUseCase", "PreviewRepositoryUseCase"]
+__all__ = [
+    "CheckRepositoryUseCase",
+    "ListRepositoryRefsUseCase",
+    "PreviewRepositoryUseCase",
+]

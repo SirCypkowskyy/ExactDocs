@@ -5688,7 +5688,8 @@
                       "running",
                       "succeeded",
                       "failed",
-                      "cancelled"
+                      "cancelled",
+                      "no_access"
                     ],
                     "type": "string"
                   }
@@ -5697,10 +5698,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only libraries whose latest sync (their newest `import` or `refresh` job) is in one of these states; repeat for several. A library that never synced matches none.",
+              "description": "Only libraries whose latest sync (their newest `import` or `refresh` job) is in one of these states; repeat for several. A library that never synced matches none. `no_access`, instead of `succeeded`: it synced, but the GitHub App that read it is not connected any more.",
               "title": "Sync State"
             },
-            "description": "Only libraries whose latest sync (their newest `import` or `refresh` job) is in one of these states; repeat for several. A library that never synced matches none."
+            "description": "Only libraries whose latest sync (their newest `import` or `refresh` job) is in one of these states; repeat for several. A library that never synced matches none. `no_access`, instead of `succeeded`: it synced, but the GitHub App that read it is not connected any more."
           },
           {
             "name": "updated_after",
@@ -12571,7 +12572,7 @@
           "ingestion"
         ],
         "summary": "List Latest Jobs",
-        "description": "List the newest job of every library version, in one call (no per-library requests).",
+        "description": "List the newest import or refresh of every library version, in one call.",
         "operationId": "ingestion-list_latest_jobs",
         "responses": {
           "200": {
@@ -12764,7 +12765,7 @@
           "ingestion"
         ],
         "summary": "Get Library Access",
-        "description": "Say whether the library's repository is private (it has a stored credential).",
+        "description": "Say whether the library's repository is private, and what it is read with.\n\nThe answer names the kind of the stored credential, never the credential.",
         "operationId": "ingestion-get_library_access",
         "security": [
           {
@@ -13223,6 +13224,799 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/github-apps": {
+      "get": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Apps",
+        "description": "List the GitHub Apps that read private repositories.\n\nFor those who may choose and change them: instance admins signed in with a session. No key\nis ever returned. GitHub is not asked.",
+        "operationId": "ingestion-apps",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppsOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Connect",
+        "description": "Connect an app that exists on GitHub, or give a connected one a new key.\n\nThe key is tried on GitHub first, then stored encrypted; it counts at once, without a\nrestart. 409 `github_app_read_only` when the server's configuration sets this app, 422\n`invalid_github_app`, `github_app_refused` or `github_unavailable`; then nothing changes.",
+        "operationId": "ingestion-connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectGitHubAppCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppsOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/github-apps/{client_id}": {
+      "delete": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Remove",
+        "description": "Forget an app and its key; the app itself stays on GitHub.\n\nThe libraries read with it keep their versions, but do not sync until another app is\ninstalled on their repositories or they get another credential. 409 `github_app_read_only`\nas for `PUT`.",
+        "operationId": "ingestion-remove",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/github-apps/setups": {
+      "post": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Start Setup",
+        "description": "Begin creating an app on GitHub: the browser posts the answer to `action` as a form.\n\nThe form has one field, `manifest`, written as JSON. The app it describes only reads\ncontents, receives no events and is not public: it reads the repositories of the account\nthat owns it. GitHub then sends the browser to `return_url` with a `code` and a `state`;\npass both to `POST /github-apps/setups/finish` within an hour, from the same session.",
+        "operationId": "ingestion-start_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartGitHubAppSetupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppSetupOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/github-apps/setups/finish": {
+      "post": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Finish Setup",
+        "description": "Connect the app GitHub just created.\n\n422 `github_app_setup_failed` when this session did not start it, it was finished already\nor an hour has passed.",
+        "operationId": "ingestion-finish_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishGitHubAppSetupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppsOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/github-apps/installation": {
+      "post": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Installation",
+        "description": "Say which app a repository can be read with, as GitHub has it now.\n\nFor the add form, before the repository is checked: the app installed on it, else the one\nthat belongs to its owner. The body keeps the address out of the access log. 422\n`invalid_repository_url` or `github_unavailable`.",
+        "operationId": "ingestion-installation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppInstallationQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppInstallationOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/github-apps/{client_id}/repositories": {
+      "get": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Repositories",
+        "description": "List the repositories an app reads, and which of them are libraries already.\n\nGitHub is asked each time. Only GitHub changes the list: `page` is where. 422\n`github_app_not_configured` for an app the instance does not have, `github_app_gone` when\nit was deleted on GitHub, `github_app_refused` or `github_unavailable`.",
+        "operationId": "ingestion-repositories",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppRepositoriesOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be processed (error code in `error`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The caller is not signed in, or the credentials are wrong (`unauthenticated`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing does not exist or is not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid (`fields` names them) or a business rule is violated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/libraries/{owner}/{repo}/access/installation-page": {
+      "get": {
+        "tags": [
+          "ingestion"
+        ],
+        "summary": "Library Installation Page",
+        "description": "Find the page on GitHub where the app is installed on a library's repository.\n\nFor anyone who may read the library and can see that the app lost it. 422\n`github_app_no_access` when none of the instance's apps can be installed there.",
+        "operationId": "ingestion-library_installation_page",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Repo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAppInstallationPage"
                 }
               }
             }
@@ -15376,6 +16170,233 @@
         "title": "AnthropicPlatform",
         "description": "Where an ``anthropic`` profile reaches Claude."
       },
+      "AppInstallationOut": {
+        "properties": {
+          "installed": {
+            "type": "boolean",
+            "title": "Installed",
+            "description": "Whether `app` is installed on the repository; that it can read there, a check tells."
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended",
+            "description": "`app` is installed there, but someone paused it on GitHub: it reads nothing until it is\nresumed on `page`. `installed` is false then.",
+            "default": false
+          },
+          "app": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App",
+            "description": "The name of the app installed there, or of the one that belongs to the repository's owner;\nnull: a new app is needed, in the owner's account."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "Where `app` is installed on GitHub, or given more repositories."
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost",
+            "description": "Without an `app`: the name of the owner's app that does not work any more."
+          },
+          "lost_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LostGitHubApp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What happened to it."
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization",
+            "description": "Without an `app`: whether the repository's owner is an organization, whose app is created\nin the organization's settings; false for a person, null when GitHub does not say."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "installed"
+        ],
+        "title": "AppInstallationOut",
+        "description": "Which of the instance's apps a repository can be read with, as GitHub has it now."
+      },
+      "AppInstallationQuery": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "description": "The repository's address, without a user name or a password."
+          },
+          "library": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library",
+            "description": "The library that comes from it, if there is one: GitHub is then asked about the repository\nthe library is read from, also when it was renamed and `url` is another one's now."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "AppInstallationQuery",
+        "description": "Ask which of the instance's apps a repository can be read with."
+      },
+      "AppInstallationsOut": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account",
+            "description": "The account."
+          },
+          "page": {
+            "type": "string",
+            "title": "Page",
+            "description": "Where on GitHub its owner chooses the repositories, or uninstalls the app."
+          },
+          "every_repository": {
+            "type": "boolean",
+            "title": "Every Repository",
+            "description": "The app reads all of the account's, those created later too; false: only chosen ones."
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended",
+            "description": "Someone paused the app on GitHub: it reads nothing, and its repositories are not known."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many repositories it reads there."
+          },
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/AppRepositoryOut"
+            },
+            "type": "array",
+            "title": "Repositories",
+            "description": "Up to 1000 of them, sorted by name."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account",
+          "page",
+          "every_repository",
+          "suspended",
+          "total",
+          "repositories"
+        ],
+        "title": "AppInstallationsOut",
+        "description": "An app on one account."
+      },
+      "AppRepositoriesOut": {
+        "properties": {
+          "install_page": {
+            "type": "string",
+            "title": "Install Page",
+            "description": "Where on GitHub people install the app on an account."
+          },
+          "installations": {
+            "items": {
+              "$ref": "#/components/schemas/AppInstallationsOut"
+            },
+            "type": "array",
+            "title": "Installations",
+            "description": "The accounts it is installed on; empty: nowhere. A private app has its owner's at most."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "install_page",
+          "installations"
+        ],
+        "title": "AppRepositoriesOut",
+        "description": "What an app reads, as GitHub has it now."
+      },
+      "AppRepositoryOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "`owner/name`."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Its address, to add it as a library with."
+          },
+          "private": {
+            "type": "boolean",
+            "title": "Private",
+            "description": "Whether it needs the app (or a token) to be read; false: anyone can read it."
+          },
+          "library": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library",
+            "description": "The library that already comes from it; null without one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "private"
+        ],
+        "title": "AppRepositoryOut",
+        "description": "A repository an app is installed on."
+      },
       "AppliedSources": {
         "properties": {
           "plan": {
@@ -16670,6 +17691,43 @@
         "title": "ChunkingOut",
         "description": "How articles are cut into chunks."
       },
+      "ConnectGitHubAppCommand": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "title": "Client Id",
+            "description": "The app's client ID, from its settings page on GitHub."
+          },
+          "private_key": {
+            "type": "string",
+            "maxLength": 32768,
+            "minLength": 1,
+            "format": "password",
+            "title": "Private Key",
+            "description": "The text of the `.pem` file GitHub generated, BEGIN and END lines included.",
+            "writeOnly": true
+          },
+          "base_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Base Url",
+            "description": "The GitHub the app is registered on.",
+            "default": "https://github.com"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_id",
+          "private_key"
+        ],
+        "title": "ConnectGitHubAppCommand",
+        "description": "An app that exists on GitHub already. The key is write-only: no response repeats it."
+      },
       "Context7Out": {
         "properties": {
           "project_title": {
@@ -16910,6 +17968,16 @@
         ],
         "title": "CreateUserCommand",
         "description": "A new local account, created by an operator. There is no self-signup."
+      },
+      "CredentialKind": {
+        "type": "string",
+        "enum": [
+          "token",
+          "ssh_key",
+          "github_app"
+        ],
+        "title": "CredentialKind",
+        "description": "What a library's private repository is read with; the ``kind`` of a credential sent."
       },
       "DefaultVersionPin": {
         "properties": {
@@ -17344,6 +18412,36 @@
         "title": "FileProblemSummary",
         "description": "A problem with a file: skipped (`is_skip`) or imported with a note. `code` is stable."
       },
+      "FinishGitHubAppSetupCommand": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "format": "password",
+            "title": "Code",
+            "description": "Exchanged once for the app's key.",
+            "writeOnly": true
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "format": "password",
+            "title": "State",
+            "description": "The `state` the creation was started with.",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "FinishGitHubAppSetupCommand",
+        "description": "What GitHub sent back once the app was created."
+      },
       "GitHubAppIn": {
         "properties": {
           "kind": {
@@ -17360,6 +18458,178 @@
         ],
         "title": "GitHubAppIn",
         "description": "Read the repository with the instance's GitHub App. For instance admins only."
+      },
+      "GitHubAppInstallationPage": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The page: it installs the app, or changes the repositories it may read."
+          },
+          "installed": {
+            "type": "boolean",
+            "title": "Installed",
+            "description": "Whether the app is installed on the library's repository now, and not paused there."
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended",
+            "description": "The app is installed there, but someone paused it: `url` is where it is resumed.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "installed"
+        ],
+        "title": "GitHubAppInstallationPage",
+        "description": "Where on GitHub people install an app."
+      },
+      "GitHubAppOrigin": {
+        "type": "string",
+        "enum": [
+          "configuration",
+          "web_ui"
+        ],
+        "title": "GitHubAppOrigin",
+        "description": "Where the instance's GitHub App comes from, which says who can change it."
+      },
+      "GitHubAppOut": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "title": "Client Id",
+            "description": "The app's client ID, which names it here."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/GitHubAppOrigin",
+            "description": "Where the app comes from: `configuration` cannot be changed here."
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url",
+            "description": "The GitHub its repositories are on, such as `https://github.com`; null when `unreadable`."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Its name on GitHub; null for an app of the configuration, whose name is not stored."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "Its page on GitHub, as `name`."
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner",
+            "description": "The account it belongs to, as `name`: a private app is installed only there."
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization",
+            "description": "Whether that account is an organization, not a person; null when GitHub did not say."
+          },
+          "unreadable": {
+            "type": "boolean",
+            "title": "Unreadable",
+            "description": "True when the server's secret key changed since it was connected: connect it again.",
+            "default": false
+          },
+          "libraries": {
+            "type": "integer",
+            "title": "Libraries",
+            "description": "How many libraries are read with it.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_id",
+          "origin"
+        ],
+        "title": "GitHubAppOut",
+        "description": "A GitHub App the instance reads private repositories with. Nothing here is secret."
+      },
+      "GitHubAppSetupOut": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "Where to post it, the one-time `state` included."
+          },
+          "manifest": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Manifest",
+            "description": "The form's `manifest` field, to be written as JSON: what the app may do."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "manifest"
+        ],
+        "title": "GitHubAppSetupOut",
+        "description": "What the browser posts to GitHub, as a form, to create the app."
+      },
+      "GitHubAppsOut": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/GitHubAppOut"
+            },
+            "type": "array",
+            "title": "Apps",
+            "description": "The one of the server's configuration first, then in the order they were connected."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "apps"
+        ],
+        "title": "GitHubAppsOut",
+        "description": "The instance's GitHub Apps."
       },
       "GrantSort": {
         "type": "string",
@@ -18083,12 +19353,21 @@
             "type": "array",
             "title": "Jobs",
             "description": "One job per (library, version); the jobs of a whole library count as one version."
+          },
+          "no_access": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "No Access",
+            "description": "The libraries among them that a GitHub App read which is not connected any more: they keep\nwhat was imported, and no sync of theirs can succeed."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "jobs"
+          "jobs",
+          "no_access"
         ],
         "title": "LatestJobs",
         "description": "The newest job of every (library, version), ordered by library and version."
@@ -18261,12 +19540,24 @@
             "type": "boolean",
             "title": "Private",
             "description": "True when a token, a deploy key or the GitHub App reads the library's repository."
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CredentialKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of them, never the secret itself; null when the library is not private, or when what\nis stored cannot be read any more (the server's secret key changed)."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "private"
+          "private",
+          "credential"
         ],
         "title": "LibraryAccess",
         "description": "Whether the library's repository is private: it is read with a credential."
@@ -19865,6 +21156,15 @@
         ],
         "title": "LoginForTokenCommand",
         "description": "Credentials exchanged for an API token (the CLI's login); ``name`` labels the token."
+      },
+      "LostGitHubApp": {
+        "type": "string",
+        "enum": [
+          "deleted",
+          "refused"
+        ],
+        "title": "LostGitHubApp",
+        "description": "Why an app the instance has does not work any more."
       },
       "ManualTagInfo": {
         "properties": {
@@ -23304,6 +24604,58 @@
         "type": "object",
         "title": "StartAccountLinkRequest",
         "description": "Where to come back to once the provider linked the identity (or refused it)."
+      },
+      "StartGitHubAppSetupCommand": {
+        "properties": {
+          "return_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Return Url",
+            "description": "The page of this instance GitHub sends the browser back to, with `code` and `state`."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 39,
+                "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Who will own the app, an organization or a person: it is named after them. Null: the\npersonal account signed in on GitHub."
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization",
+            "description": "Whether `account` is an organization; null: GitHub is asked."
+          },
+          "base_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Base Url",
+            "description": "The GitHub to create it on.",
+            "default": "https://github.com"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "return_url"
+        ],
+        "title": "StartGitHubAppSetupCommand",
+        "description": "Begin creating an app on GitHub."
       },
       "Subject": {
         "type": "string",

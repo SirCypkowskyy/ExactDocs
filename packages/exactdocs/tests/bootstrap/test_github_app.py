@@ -14,6 +14,7 @@ import httpx
 import pytest
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import SettingsError
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._wire.git import wire_github_app
 from exactdocs.bootstrap._wire.git._system import locate_git
@@ -24,8 +25,13 @@ from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE
 from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.settings._github_app import GitHubAppSettings
+from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.identity.constants import SESSION_COOKIE
-from exactdocs.ingestion.adapters.driven.github_app import GitHubAppGit
+from exactdocs.ingestion.adapters.driven.github_app import (
+    ConnectedGitHubApps,
+    GitHubAppGit,
+    GitHubAppReader,
+)
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault
 from exactdocs.ingestion.models import (
     AccessToken,
@@ -110,6 +116,17 @@ async def _add(client: httpx.AsyncClient, github: FakeGitHubApp, credential: obj
     assert (await _job(client, added.json()["job_id"]))["state"] == "succeeded"
 
 
+class _OtherKey:
+    """Seals with a key the instance does not have."""
+
+    def seal(self, plaintext: str) -> str:
+        del plaintext
+        return "sealed elsewhere"
+
+    def open(self, sealed: str) -> str:
+        raise NotImplementedError(sealed)
+
+
 def _push(github: FakeGitHubApp, to: str) -> None:
     git("update-ref", "refs/heads/next", to, cwd=github.root / "acme" / "docs")
 
@@ -170,9 +187,12 @@ async def test_every_way_to_git_works_and_nothing_secret_leaves_memory(
     assert set(states) == {"succeeded"}, (queued, newest)
     assert (await client.get(f"{LIBRARY}/auto-sync")).json()["last_error"] is None
 
-    assert (await client.get(f"{LIBRARY}/access")).json() == {"private": True}
+    assert (await client.get(f"{LIBRARY}/access")).json() == {
+        "private": True,
+        "credential": "github_app",
+    }
     assert await _stored(container, github) == GitHubAppAccess(
-        installation_id=7, repository_id=1000
+        installation_id=7, repository_id=1000, client_id=CLIENT_ID
     )
     assert all(body["permissions"] == {"contents": "read"} for body in github.asked)
     key_line = github.pem.splitlines()[5]
@@ -185,13 +205,20 @@ async def test_every_way_to_git_works_and_nothing_secret_leaves_memory(
             assert not file.is_file() or hidden.encode() not in file.read_bytes(), file
 
 
+@pytest.fixture
+async def database() -> AsyncIterator[AsyncEngine]:
+    engine = open_database(Settings())
+    await migrate(engine)
+    yield engine
+    await engine.dispose()
+
+
 async def test_a_public_repository_that_took_the_old_name_is_never_read(
-    github: FakeGitHubApp, tmp_path: Path
+    github: FakeGitHubApp, tmp_path: Path, database: AsyncEngine
 ) -> None:
     # Git sends a token only when asked, and a public repository never asks.
     settings = Settings(github_app=GitHubAppSettings(**github.settings()))
-    app = wire_github_app(settings)
-    assert app is not None
+    app = wire_github_app(settings, database).app
     reader = GitHubAppGit(git=locate_git(settings, tmp_path / "work"), app=app)
     url = RepositoryUrl.parse(github.clone_url("acme/docs"))
     access = await app.connect(url)
@@ -203,7 +230,6 @@ async def test_a_public_repository_that_took_the_old_name_is_never_read(
     who = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
     git(*who, "commit", "-qm", "planted", cwd=github.root / "acme/docs")
     github.install("acme/docs", installation=None).public = True
-    del github.moved["acme/docs"]
 
     refs = await reader.list_refs(url, "HEAD", credential=access)
     assert [ref.sha for ref in refs.refs] == [ours]
@@ -232,7 +258,10 @@ async def test_a_library_switches_to_the_app_and_its_token_is_deleted(
     github.repositories["acme/docs"].installation = 7
     switched = await client.put(f"{LIBRARY}/credential", json={"credential": APP})
 
-    assert (switched.status_code, switched.json()) == (200, {"private": True})
+    assert (switched.status_code, switched.json()) == (
+        200,
+        {"private": True, "credential": "github_app"},
+    )
     assert isinstance(await _stored(container, github), GitHubAppAccess)
     assert (await client.get(LIBRARY)).json()["versions"] == versions
     assert (await client.post(f"{LIBRARY}/sync")).status_code == 200
@@ -276,14 +305,76 @@ async def test_only_an_admins_session_may_use_the_app_but_a_contributor_may_sync
     assert (synced.status_code, version.status_code) == (200, 202), version.text
 
 
-async def test_without_an_app_the_kind_is_refused_and_no_client_is_made(
+async def test_who_may_ask_about_the_app(
+    client: httpx.AsyncClient, container: Container, github: FakeGitHubApp
+) -> None:
+    bob = {"username": "bob", "password": PHRASE}
+    assert (await client.post("/api/v1/users", json=bob)).status_code == 201
+    token = (await client.post("/api/v1/tokens", json={"name": "ci"})).json()["token"]
+
+    async with (
+        _client(container) as person,
+        _client(container, headers={"Authorization": f"Bearer {token}"}) as api,
+        _client(container) as nobody,
+    ):
+        await person.post("/api/v1/session", json=bob)
+        app = [await c.get("/api/v1/github-apps") for c in (client, person, api, nobody)]
+        assert github.calls == []  # the form does not wait for GitHub
+        pages = [
+            await c.get(f"/api/v1/github-apps/{CLIENT_ID}/repositories")
+            for c in (client, person, nobody)
+        ]
+
+    assert [r.status_code for r in app] == [200, 403, 401, 401]
+    assert app[0].json()["apps"][0]["base_url"] == github.url
+    assert [r.status_code for r in pages] == [200, 403, 401]
+    assert pages[0].json()["install_page"] == f"{github.page}/installations/new"
+
+
+async def test_only_an_admin_learns_where_the_app_is_installed(
+    client: httpx.AsyncClient, container: Container, github: FakeGitHubApp
+) -> None:
+    path = "/api/v1/github-apps/installation"
+    bob = {"username": "bob", "password": PHRASE}
+    assert (await client.post("/api/v1/users", json=bob)).status_code == 201
+    docs, secret = ({"url": github.clone_url(name)} for name in ("acme/docs", "acme/secret"))
+
+    async with _client(container) as person, _client(container) as nobody:
+        await person.post("/api/v1/session", json=bob)
+        refused = [(await c.post(path, json=docs)).status_code for c in (person, nobody)]
+    assert (refused, github.calls) == ([403, 401], [])
+
+    assert (await client.post(path, json=docs)).json()["installed"] is True
+    assert (await client.post(path, json=secret)).json()["installed"] is False
+    github.uninstall("acme/docs")
+    assert (await client.post(path, json=docs)).json()["installed"] is False
+    elsewhere = await client.post(path, json={"url": "https://git.example/acme/docs"})
+    assert elsewhere.json()["app"] is None  # another GitHub: this app is not one for it
+
+
+async def test_a_stored_credential_that_cannot_be_read_names_no_kind(
+    client: httpx.AsyncClient, container: Container, github: FakeGitHubApp
+) -> None:
+    await _add(client, github, APP)
+    other = SqliteCredentialVault(engine=container.engine, box=_OtherKey())
+    await other.save("/acme/docs", github.url, AccessToken(token="t"))
+
+    answer = await client.get(f"{LIBRARY}/access")
+
+    assert answer.json() == {"private": True, "credential": None}
+
+
+async def test_without_an_app_the_kind_is_refused_and_github_is_not_asked(
     demo_catalog: dict[str, str], github: FakeGitHubApp
 ) -> None:
     async with _running(Settings()) as built, _client(built, cookies=demo_catalog) as client:
         body = {"url": github.clone_url("acme/docs"), "credential": APP}
         refused = await client.post("/api/v1/repositories/check", json=body)
+        app = await client.get("/api/v1/github-apps")
+        page = await client.get(f"/api/v1/github-apps/{CLIENT_ID}/repositories")
 
-    assert built.github_app is None
+    assert (app.status_code, app.json()) == (200, {"apps": []})
+    assert (page.status_code, page.json()["error"]) == (422, "github_app_not_configured")
     assert (refused.status_code, refused.json()["error"]) == (422, "github_app_not_configured")
     assert github.calls == []
 
@@ -305,6 +396,13 @@ async def test_a_library_of_an_app_that_was_taken_away_says_so(
 # ----------------------------------------------------------------- settings
 
 
+def _wired(settings: Settings) -> GitHubAppReader | None:
+    """The app of the settings."""
+    app = wire_github_app(settings, open_database(settings)).app
+    assert isinstance(app, ConnectedGitHubApps)
+    return app.configured
+
+
 @pytest.mark.parametrize(
     ("base_url", "api_url"),
     [
@@ -319,9 +417,9 @@ def test_the_api_address_follows_from_the_base_url(
 ) -> None:
     settings = github.settings() | {"base_url": base_url}
 
-    app = wire_github_app(Settings(github_app=GitHubAppSettings(**settings)))
+    app = _wired(Settings(github_app=GitHubAppSettings(**settings)))
 
-    assert app is not None
+    assert isinstance(app, GitHubAppReader)
     assert app.api.api_url == api_url
     assert app.base_url == base_url.rstrip("/")
 
@@ -333,12 +431,12 @@ def test_the_key_comes_from_the_environment_or_a_file(
     file.write_text(github.pem)
     monkeypatch.setenv("EXACTDOCS_GITHUB_APP__CLIENT_ID", CLIENT_ID)
     monkeypatch.setenv("EXACTDOCS_GITHUB_APP__PRIVATE_KEY_FILE", str(file))
-    assert wire_github_app(Settings()) is not None
+    assert isinstance(_wired(Settings()), GitHubAppReader)
 
     monkeypatch.setenv("EXACTDOCS_GITHUB_APP__PRIVATE_KEY_FILE", "")
     monkeypatch.setenv("EXACTDOCS_GITHUB_APP__PRIVATE_KEY", github.pem)
     settings = Settings()
-    assert wire_github_app(settings) is not None
+    assert isinstance(_wired(settings), GitHubAppReader)
     assert github.pem.splitlines()[5] not in repr(settings) + settings.model_dump_json()
 
     for name in ("CLIENT_ID", "PRIVATE_KEY"):  # as a Compose file passes unset variables
@@ -400,9 +498,8 @@ async def test_github_is_reached_through_the_proxy_trusting_the_ca_bundle(
             )
             async with _running(settings) as built:
                 url = RepositoryUrl.parse(github.clone_url("acme/docs"))
-                assert built.github_app is not None
-                access = await built.github_app.connect(url)
                 remote = built.ingestion.list_repository_refs.remote  # ty: ignore[missing-attribute]
+                access = await remote.app.connect(url)
                 refs = await remote.list_refs(url, "HEAD", credential=access)
 
     assert refs.default_branch == "main"

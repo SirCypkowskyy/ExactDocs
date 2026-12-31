@@ -1,6 +1,7 @@
 """The calls of GitHub's REST API the app makes, and what its answers mean."""
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -23,7 +24,7 @@ from exactdocs.ingestion.constants._secrets import (
     JWT_BACKDATE,
     JWT_LIFETIME,
 )
-from exactdocs.ingestion.errors import GitHubUnavailableError
+from exactdocs.ingestion.errors import GitHubAppGoneError, GitHubUnavailableError
 from exactdocs.ingestion.models import AccessToken
 from exactdocs_kernel import Clock
 
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GitHubAppApi:
-    """Calls GitHub as the app; an answer it cannot use is one of the app's three errors."""
+    """Calls GitHub as the app; an answer it cannot use is one of the app's four errors."""
 
     client: httpx2.AsyncClient
     """Sends the requests, through the instance's proxy; follows no redirect by itself."""
@@ -67,7 +68,8 @@ class GitHubAppApi:
             A success or a redirect.
 
         Raises:
-            refusal: ``GitHubAppRefusedError`` or ``GitHubAppNoAccessError``, for good.
+            refusal: ``GitHubAppRefusedError`` or ``GitHubAppNoAccessError``, for good; or
+                ``GitHubAppGoneError`` when GitHub has no such app any more.
             GitHubUnavailableError: No usable answer after the last attempt.
         """
         for attempt in range(1, API_ATTEMPTS + 1):
@@ -87,6 +89,8 @@ class GitHubAppApi:
                 if response.status_code < HTTPStatus.BAD_REQUEST:
                     return response
                 if not is_passing(response):
+                    if token is None and response.status_code == HTTPStatus.NOT_FOUND:
+                        await self._check_app(url)
                     raise refusal(response)
                 logger.warning("GitHub App: %s answered %s", self.api_url, response.status_code)
                 wait = retry_wait(response)
@@ -94,6 +98,21 @@ class GitHubAppApi:
                 break
             await self.pause(wait)
         raise GitHubUnavailableError
+
+    async def _check_app(self, missing: str) -> None:
+        """Tell an app that was deleted from one that is not installed: both are answered 404.
+
+        Args:
+            missing: The address GitHub found nothing at.
+
+        Raises:
+            GitHubAppGoneError: GitHub does not know the app itself.
+        """
+        itself = f"{self.api_url}/app"
+        if missing == itself:
+            raise GitHubAppGoneError
+        with contextlib.suppress(GitHubUnavailableError):  # then only the first answer counts
+            await self.call("GET", itself)
 
     def _headers(self, token: AccessToken | None) -> dict[str, str]:
         """Name the API's version and prove who asks.

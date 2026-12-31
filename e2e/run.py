@@ -1,6 +1,10 @@
 """Run the browser test against a real server and the fixture HTTP git server.
 
-    python3 run.py [--wheels DIR]
+    uv run python e2e/run.py [--wheels DIR]
+
+A stand-in GitHub (`fake_github_app.py`) serves private repositories, and the test creates the
+GitHub App there from the web UI; its key is made for the run. The stand-in needs joserfc, so run
+this in the project's environment.
 
 With --wheels (a directory holding the exactdocs and exactdocs-kernel wheels) the server is
 `uvx --find-links DIR --from exactdocs==<version> exactdocs serve`; without it,
@@ -24,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages/exactdocs/tests/fixtures"))
 import fixture_repo  # ruff: ignore[module-import-not-at-top-of-file]  (test support next to the package, not installed)
+from fake_github_app import fake_github_app  # ruff: ignore[module-import-not-at-top-of-file]
 
 
 def free_port() -> int:
@@ -114,9 +119,15 @@ def main() -> int:
     with (
         tempfile.TemporaryDirectory(prefix="exactdocs-e2e-") as tmp,
         fixture_repo.served(Path(tmp) / "git") as docs,
+        fake_github_app(docs.path, Path(tmp) / "github") as github,
         exactdocs(server_command(args.wheels), Path(tmp) / "data") as url,
     ):
-        env = {**os.environ, "EXACTDOCS_URL": url, "FIXTURE_REPO_URL": docs.http_url}
+        env = {
+            **os.environ,
+            "EXACTDOCS_URL": url,
+            "FIXTURE_REPO_URL": docs.http_url,
+            "GITHUB_URL": github.url,
+        }
         return playwright(args.playwright_args, env)
 
 

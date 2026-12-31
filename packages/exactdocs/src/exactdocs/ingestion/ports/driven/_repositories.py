@@ -4,9 +4,13 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from exactdocs.ingestion.models import (
+    AppLibrary,
     Credential,
     FetchedFile,
     GitHubAppAccess,
+    GitHubAppMatch,
+    GitHubAppProfile,
+    GitHubAppReach,
     GitRename,
     ImportedRef,
     ImportSource,
@@ -122,13 +126,50 @@ class RepositoryTree(Protocol):
 
 
 class GitHubApp(Protocol):
-    """Read private repositories as a GitHub App; ``connect`` and ``issue`` raise its errors."""
+    """Read private repositories as the instance's GitHub Apps; raises the apps' errors.
 
-    async def connect(self, repository: RepositoryUrl) -> GitHubAppAccess:
-        """Find the app's installation on a repository and GitHub's ID of that repository.
+    A private app reads only the repositories of the account it belongs to, so an instance may
+    have one for each. Which one reads a repository is found here.
+    """
+
+    async def describe(self) -> Sequence[GitHubAppProfile]:
+        """Say which apps there are, without asking GitHub.
+
+        Returns:
+            The apps, without their keys, the configured one first.
+        """
+        ...
+
+    async def reach(self, client_id: str) -> GitHubAppReach:
+        """Ask GitHub where an app is installed, and which repositories it reads.
 
         Args:
-            repository: The repository; ``InvalidCredentialError`` when not on the app's host.
+            client_id: The app's client ID; ``GitHubAppNotConfiguredError`` for an unknown one.
+
+        Returns:
+            Its installations, and the page where it is installed.
+        """
+        ...
+
+    async def find(
+        self, repository: RepositoryUrl, repository_id: int | None = None
+    ) -> GitHubAppMatch:
+        """Ask GitHub which of the apps is, or can be, installed on a repository.
+
+        Args:
+            repository: The repository.
+            repository_id: GitHub's ID of a library's repository; its address may be another's now.
+
+        Returns:
+            The app; nothing when a new one is needed.
+        """
+        ...
+
+    async def connect(self, repository: RepositoryUrl) -> GitHubAppAccess:
+        """Find an app installed on a repository, and GitHub's ID of that repository.
+
+        Args:
+            repository: The repository; ``InvalidCredentialError`` when on no app's host.
 
         Returns:
             What the library stores: IDs, no secret.
@@ -247,5 +288,13 @@ class CredentialVault(Protocol):
 
         Returns:
             True when one is stored, readable or not.
+        """
+        ...
+
+    async def read_by_apps(self) -> Sequence[AppLibrary]:
+        """List the libraries GitHub Apps read; one that cannot be opened is left out.
+
+        Returns:
+            The libraries, by ID.
         """
         ...

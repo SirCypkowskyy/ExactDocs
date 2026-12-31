@@ -48,3 +48,11 @@ class NoCredentials:
         """
         del library
         return False
+
+    async def read_by_apps(self) -> tuple[()]:
+        """List nothing: nothing is kept.
+
+        Returns:
+            Always empty.
+        """
+        return ()

@@ -4,10 +4,12 @@ import {
   hostKeyChanged,
   refusedCredential,
 } from "@/shared/lib/credentials";
+import { explainGitHubApp } from "@/shared/lib/github-app/refusals";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
 import { tagRuleHint } from "@/shared/lib/path-selection";
 import { explained, failureReason } from "@/shared/ui/states/failure";
+import { SYNC_SECTION } from "../constants";
 import { errorMessages } from "../messages/errors";
 import type { Problem } from "./settings";
 
@@ -83,6 +85,16 @@ export function explainRetrievalSave(
   return error.status === 422 ? { message: m.refusedForm } : fail("save", error, language);
 }
 
+/** Why the library was not switched to the GitHub App. Nothing is changed after a refusal. */
+export function explainSwitch(error: unknown, language: Language = currentLanguage()): Problem {
+  const m = messagesFor(errorMessages, language);
+  if (!(error instanceof HttpError)) return fail("access", error, language);
+  const gone = session(error, m);
+  if (gone) return gone;
+  if (error.status === 404) return { message: m.gone };
+  return explainGitHubApp(error, language) ?? fail("access", error, language);
+}
+
 /** `sent`: the kind of token or key the request carried to replace the stored one, if any. */
 export function explainAddVersion(
   error: unknown,
@@ -95,6 +107,10 @@ export function explainAddVersion(
   if (!(error instanceof HttpError)) return fail("addVersion", error, language);
   const gone = session(error, m);
   if (gone) return gone;
+  const app = explainGitHubApp(error, language);
+  // Without the app this library needs a token or key again: ask for one here.
+  if (app)
+    return error.code === "github_app_not_configured" ? { field: "credential", ...app } : app;
   switch (error.code) {
     case "not_found":
       return { message: m.gone };
@@ -102,7 +118,7 @@ export function explainAddVersion(
       return {
         field: "ref",
         message: a.exists(ref),
-        jump: { href: "#sync-heading", label: a.resyncBranches },
+        jump: { href: SYNC_SECTION, label: a.resyncBranches },
       };
     case "version_importing":
       return { field: "ref", message: a.importing(ref) };
@@ -140,6 +156,8 @@ export function explainSync(error: unknown, language: Language = currentLanguage
   if (gone) return gone;
   if (error.status === 404) return { message: m.gone };
   if (error.status === 409) return { tone: "info", message: m.sync.stillImporting };
+  const app = explainGitHubApp(error, language);
+  if (app) return { ...app, message: `${app.message} ${m.sync.kept}` };
   if (error.status === 422 && error.code === "auth_failed") return { message: m.sync.authFailed };
   if (error.status === 422 && error.code === "host_key_changed") {
     return { message: m.sync.hostKeyChanged };
@@ -152,7 +170,7 @@ export function explainReimport(error: unknown, language: Language = currentLang
   const m = messagesFor(errorMessages, language);
   const r = m.reimport;
   if (!(error instanceof HttpError)) return fail("reimport", error, language);
-  const gone = session(error, m);
+  const gone = session(error, m) ?? explainGitHubApp(error, language);
   if (gone) return gone;
   switch (error.code) {
     case "not_found":

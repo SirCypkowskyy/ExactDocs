@@ -12,7 +12,7 @@ from exactdocs.ingestion.adapters.driven.sqlite._jobs._reads import SqliteJobRea
 from exactdocs.ingestion.adapters.driven.sqlite._jobs._rows import read_job
 from exactdocs.ingestion.adapters.driven.sqlite._tables import jobs
 from exactdocs.ingestion.constants._jobs import ABOVE_EVERY_JOB_ID
-from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind, JobState
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobState
 from exactdocs.ingestion.models import Job, JobDayCount, JobFilter
 from exactdocs_kernel import Sort, SortValue
 
@@ -93,18 +93,20 @@ class SqliteJobOverview(SqliteJobReads):
             return (await connection.execute(query)).scalar_one()
 
     async def list_latest(self) -> Sequence[Job]:
-        """Return the newest job of every (library, version), ordered by library and version.
+        """Return the newest ``import`` or ``refresh`` job of every (library, version).
 
-        ``push`` jobs are left out: they name a ref but say nothing about how its version fared.
+        Any other kind is left out before the newest is chosen: a later ``embed`` or ``push`` says
+        nothing about how the version's last sync fared.
 
         Returns:
-            One job per pair; the jobs without a version count as one pair per library.
+            One job per pair, ordered by library and version; the jobs without a version count as
+            one pair per library.
         """
         # One grouped query (job IDs are time-ordered, so max(id) is the newest); NULL versions
-        # group together. A `push` job names a ref but says nothing about how the version fared.
+        # group together.
         newest = (
             select(func.max(jobs.c.id))
-            .where(jobs.c.kind != JobKind.PUSH)
+            .where(jobs.c.kind.in_(sorted(IMPORT_KINDS)))
             .group_by(jobs.c.library, jobs.c.version)
         )
         query = (

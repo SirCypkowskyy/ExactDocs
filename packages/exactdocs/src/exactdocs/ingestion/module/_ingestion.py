@@ -119,7 +119,8 @@ class IngestionModule(IngestionPorts):
             texts: Where a library's title and description are stored; None: none can be.
             embedder: Embeds versions; None: no ``embed`` job.
             checkpoints: Makes the ``embed`` job's batches durable steps.
-            known_libraries: Lists the libraries, for a sources file; None: none is known.
+            known_libraries: Lists the libraries, for a sources file and what an app reads; None:
+                none is known.
             wrap_handler: Wraps the ``push`` handler, given its kind; None: it runs as built.
             access: Library roles: what the caller may do with a library; everything without it.
             requester: Names the person whose request queues a job (``created_by``); without
@@ -141,6 +142,7 @@ class IngestionModule(IngestionPorts):
         stores = secrets or SecretStores()
         shared = Fallbacks.build(
             sources=sources,
+            known_libraries=known_libraries,
             vault=stores.vault,
             github_app=stores.github_app,
             auto_syncs=auto_syncs,
@@ -188,6 +190,7 @@ class IngestionModule(IngestionPorts):
         )
         following = Remote.build(
             fallbacks=shared,
+            stores=stores,
             remote=remote,
             tree=tree,
             library_ids=library_ids,
@@ -200,10 +203,9 @@ class IngestionModule(IngestionPorts):
             wrap_handler=wrap_handler,
         )
         scheduling, repositories = following.scheduling, following.repositories
-        hooks = following.webhooks
+        hooks, app = following.webhooks, following.github_app
         queue.handlers[JobKind.PUSH] = scheduling.push
         files = Sources.build(
-            known_libraries=known_libraries,
             fallbacks=shared,
             jobs=jobs,
             texts=texts,
@@ -216,11 +218,17 @@ class IngestionModule(IngestionPorts):
             add_version=edits.add_version,
             apply_sources=files.apply_sources,
             cancel_job=queue.reads.cancel_job,
+            check_app_installation=app.check_app_installation,
             check_repository=repositories.check_repository,
+            connect_github_app=app.connect_github_app,
             disable_auto_sync=scheduling.disable_auto_sync,
             disable_webhook=hooks.disable_webhook,
             enqueue_job=enqueue_job,
+            finish_github_app_setup=app.finish_github_app_setup,
             get_auto_sync=scheduling.get_auto_sync,
+            get_library_installation_page=repositories.get_library_installation_page,
+            list_github_apps=app.list_github_apps,
+            list_app_repositories=app.list_app_repositories,
             get_job=queue.reads.get_job,
             get_job_stats=queue.reads.get_job_stats,
             get_library_access=edits.get_library_access,
@@ -237,6 +245,7 @@ class IngestionModule(IngestionPorts):
             recover_jobs=queue.running.recover_jobs,
             reimport_version=edits.reimport_version,
             replace_credential=repositories.replace_credential,
+            remove_github_app=app.remove_github_app,
             remove_library=contents.remove_library,
             remove_version=contents.remove_version,
             run_job=queue.running.run_job,
@@ -244,6 +253,7 @@ class IngestionModule(IngestionPorts):
             run_scheduled_checks=scheduling.run_scheduled_checks,
             set_auto_sync=scheduling.set_auto_sync,
             set_webhook=hooks.set_webhook,
+            start_github_app_setup=app.start_github_app_setup,
             submit_queued_jobs=queue.running.submit_queued_jobs,
             switch_schedule=scheduling.switch_schedule,
             sync_library=edits.sync_library,

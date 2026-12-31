@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from exactdocs.catalog.dtos import LibraryList, ListLibrariesQuery
 from exactdocs.catalog.ports.driving import ListLibraries
 from exactdocs.ingestion.dtos import SyncStatesQuery
-from exactdocs.ingestion.kinds import JobState
+from exactdocs.ingestion.kinds import SyncState
 from exactdocs.ingestion.ports.driving import ListLibrariesInSyncStates
 from exactdocs.retrieval.ports.driven import LibraryModes
 
@@ -81,7 +81,7 @@ class ListLibrariesBySync:
         if not query.sync_state:
             return await self.list_libraries(query, only=only, without=without)
         found = await self.in_sync_states(
-            SyncStatesQuery(states=[JobState(state) for state in query.sync_state])
+            SyncStatesQuery(states=[SyncState(state) for state in query.sync_state])
         )
         synced = frozenset(found.libraries)
         return await self.list_libraries(

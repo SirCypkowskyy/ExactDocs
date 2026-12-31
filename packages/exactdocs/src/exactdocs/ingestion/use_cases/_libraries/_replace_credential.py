@@ -12,7 +12,7 @@ from exactdocs.ingestion.ports.driven import (
     LibrarySources,
 )
 from exactdocs.ingestion.use_cases._access import require_role
-from exactdocs.ingestion.use_cases._credentials import checked_credential
+from exactdocs.ingestion.use_cases._credentials import checked_credential, kind_of
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -50,4 +50,5 @@ class ReplaceCredentialUseCase:
         if credential is not None:
             await self.access.set_private(library, private=True)
             await self.vault.save(library, source.url.credential_scope, credential)
-        return LibraryAccess(private=True)
+        kind = kind_of(credential) if credential is not None else None
+        return LibraryAccess(private=True, credential=kind)

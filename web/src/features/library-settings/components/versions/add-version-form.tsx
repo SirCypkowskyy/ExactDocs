@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
-import { EMPTY_CREDENTIAL } from "@/shared/config/credentials";
+import { EMPTY_CREDENTIAL, GITHUB_APP } from "@/shared/config/credentials";
 import {
   type Credential,
   type CredentialDraft,
@@ -16,6 +16,7 @@ import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { Button } from "@/shared/ui/button";
 import { CredentialField } from "@/shared/ui/credential-field";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { GitHubAppInstallLink } from "@/shared/ui/github-app/install-link";
 import { RefPicker } from "@/shared/ui/ref-picker";
 import { accessQueryOptions, addVersion, refreshLibraries } from "../../api/settings";
 import { versionsMessages } from "../../messages/versions";
@@ -24,8 +25,15 @@ import type { AddedVersion, Problem } from "../../model/settings";
 import { AccessGate } from "../access/access-gate";
 import type { Props } from "./props";
 
-/** A refusal's words, with the way out when the answer is elsewhere on this page. */
-function fieldMessage(p: Problem): ReactNode {
+/** A refusal's words, with the way out when the answer is on GitHub or elsewhere on this page. */
+function fieldMessage(p: Problem, library: string): ReactNode {
+  if (p.install) {
+    return (
+      <>
+        {p.message} <GitHubAppInstallLink library={library} />
+      </>
+    );
+  }
   if (!p.jump) return p.message;
   return (
     <>
@@ -50,6 +58,7 @@ export function AddVersionForm({
   repo,
   library,
   Import,
+  operator,
   onClose,
   onStart,
 }: Props & { onClose: () => void }) {
@@ -61,6 +70,8 @@ export function AddVersionForm({
   // Known before the picker asks anything: a private repository's refs need a credential.
   const access = useQuery(accessQueryOptions(owner, repo));
   const isPrivate = access.data?.private;
+  // Read with the GitHub App: there is no token to give, and an instance admin lists with the app.
+  const byApp = access.data?.credential === "github_app";
   // No version is preselected: adding one is a decision, not a default.
   const [choice, setChoice] = useState<RefChoice>({ kind: "none" });
   const [typed, setTyped] = useState("");
@@ -78,7 +89,7 @@ export function AddVersionForm({
 
   const ref = refToSend(choice, typed);
   const kind = credentialKindFor(library.source_url);
-  const showCredential = Boolean(kind && (isPrivate || askCredential));
+  const showCredential = Boolean(kind && ((isPrivate && !byApp) || askCredential));
 
   function typedCredential(): { credential?: Credential; error?: string } {
     if (!kind || !showCredential || !draft.secret.trim()) return {};
@@ -104,7 +115,7 @@ export function AddVersionForm({
       setFieldError(undefined);
       setProblem(undefined);
     } else if (p.field) {
-      setFieldError(fieldMessage(p));
+      setFieldError(fieldMessage(p, `/${owner}/${repo}`));
       setProblem(undefined);
     } else {
       setProblem(p);
@@ -118,7 +129,7 @@ export function AddVersionForm({
   // A replacement that does not even list the refs would not import either: say so now.
   const listRefused = (error: unknown) => {
     const p = explainAddVersion(error, "", kind, language);
-    return p.field === "credential" ? p.message : undefined;
+    return p.field === "credential" || p.install ? fieldMessage(p, `/${owner}/${repo}`) : undefined;
   };
 
   async function submit(event: FormEvent) {
@@ -185,7 +196,9 @@ export function AddVersionForm({
               kind={kind}
               draft={draft}
               error={credentialError}
-              hint={isPrivate ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint}
+              hint={
+                isPrivate && !byApp ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint
+              }
               onChange={(d) => {
                 setDraft(d);
                 setCredentialError(undefined);
@@ -197,9 +210,9 @@ export function AddVersionForm({
         <AccessGate access={access}>
           <RefPicker
             url={library.source_url}
-            credential={listedWith}
+            credential={listedWith ?? (byApp && operator ? GITHUB_APP : undefined)}
             explainRefusal={listRefused}
-            unlisted={isPrivate ? t.unlisted : undefined}
+            unlisted={isPrivate ? (byApp ? t.unlistedApp : t.unlisted) : undefined}
             choice={choice}
             typed={typed}
             error={fieldError}

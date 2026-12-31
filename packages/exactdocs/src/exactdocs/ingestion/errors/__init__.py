@@ -2,10 +2,16 @@
 
 from exactdocs.ingestion.errors._access import LibraryAccessDeniedError, LibraryCreationDeniedError
 from exactdocs.ingestion.errors._github_app import (
+    GitHubAppGoneError,
     GitHubAppNoAccessError,
     GitHubAppNotConfiguredError,
+    GitHubAppReadOnlyError,
     GitHubAppRefusedError,
+    GitHubAppSetupError,
+    GitHubAppSuspendedError,
+    GitHubAppUnreadableError,
     GitHubUnavailableError,
+    InvalidGitHubAppError,
 )
 from exactdocs.ingestion.errors._imports import (
     CommitImportedError,
@@ -92,9 +98,14 @@ __all__ = [
     "EmbeddingUnavailableError",
     "FileTooSlowError",
     "FilesOverBudgetError",
+    "GitHubAppGoneError",
     "GitHubAppNoAccessError",
     "GitHubAppNotConfiguredError",
+    "GitHubAppReadOnlyError",
     "GitHubAppRefusedError",
+    "GitHubAppSetupError",
+    "GitHubAppSuspendedError",
+    "GitHubAppUnreadableError",
     "GitHubUnavailableError",
     "GitNotInstalledError",
     "HostKeyChangedError",
@@ -105,6 +116,7 @@ __all__ = [
     "InvalidChunkingConfigError",
     "InvalidContext7Error",
     "InvalidCredentialError",
+    "InvalidGitHubAppError",
     "InvalidPathPatternError",
     "InvalidProgressError",
     "InvalidRepositoryUrlError",

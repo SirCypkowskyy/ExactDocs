@@ -10,12 +10,14 @@ from exactdocs.ingestion.module._absent._no_runner import NoRunner
 from exactdocs.ingestion.module._absent._no_switch import NoSwitch
 from exactdocs.ingestion.module._absent._no_webhooks import NoWebhooks
 from exactdocs.ingestion.module._absent._stores._no_credentials import NoCredentials
+from exactdocs.ingestion.module._absent._stores._no_known_libraries import NoKnownLibraries
 from exactdocs.ingestion.module._absent._stores._no_library_sources import NoLibrarySources
 from exactdocs.ingestion.ports.driven import (
     AutoSyncStore,
     CredentialVault,
     GitHubApp,
     JobRunner,
+    KnownLibraries,
     LibrarySources,
     ScheduleSwitch,
     WebhookDeliveries,
@@ -29,6 +31,8 @@ class Fallbacks:
 
     sources: LibrarySources
     """Where a library's articles come from."""
+    known_libraries: KnownLibraries
+    """Lists the libraries."""
     vault: CredentialVault
     """Where credentials are kept."""
     github_app: GitHubApp
@@ -49,6 +53,7 @@ class Fallbacks:
         cls,
         *,
         sources: LibrarySources | None,
+        known_libraries: KnownLibraries | None,
         vault: CredentialVault | None,
         github_app: GitHubApp | None,
         auto_syncs: AutoSyncStore | None,
@@ -61,6 +66,7 @@ class Fallbacks:
 
         Args:
             sources: Where a library's articles come from; None: no library is known.
+            known_libraries: Lists the libraries; None: none is known.
             vault: Where credentials are kept; None: only public repositories work.
             github_app: Reads repositories as the GitHub App; None: there is no app.
             auto_syncs: Where the scheduled checks are kept; None: no library has one.
@@ -74,6 +80,7 @@ class Fallbacks:
         """
         return cls(
             sources=sources or NoLibrarySources(),
+            known_libraries=known_libraries or NoKnownLibraries(),
             vault=vault or NoCredentials(),
             github_app=github_app or NoGitHubApp(),
             schedules=auto_syncs or NoAutoSyncs(),

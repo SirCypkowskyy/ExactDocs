@@ -63,7 +63,13 @@ from exactdocs.ingestion.ports.driven._repositories import (
     LibrarySources,
     RepositoryTree,
 )
-from exactdocs.ingestion.ports.driven._secrets import SecretBox, WebhookDeliveries, WebhookSecrets
+from exactdocs.ingestion.ports.driven._secrets import (
+    GitHubAppRegistrar,
+    GitHubAppStore,
+    SecretBox,
+    WebhookDeliveries,
+    WebhookSecrets,
+)
 from exactdocs.ingestion.ports.driven._stored_jobs import JobProgress
 from exactdocs.ingestion.ports.driven._versions import (
     ChunkIndex,
@@ -85,6 +91,8 @@ __all__ = [
     "ExecutorSlots",
     "GitGateway",
     "GitHubApp",
+    "GitHubAppRegistrar",
+    "GitHubAppStore",
     "GitPorts",
     "GitRemote",
     "GuidancePolicy",

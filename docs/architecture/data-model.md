@@ -174,6 +174,17 @@ erDiagram
         text library PK "by value"
         text sealed "Fernet-encrypted token, key or GitHub App IDs"
     }
+    ingestion_github_apps {
+        text client_id PK "GitHub's, public"
+        text sealed "Fernet-encrypted app connected in the web UI"
+        text connected_at "the order they are listed in"
+    }
+    ingestion_github_app_setups {
+        text state_hash PK "SHA-256 of the one-time state"
+        text owner "account and hash of its session"
+        text base_url
+        text created_at "pruned after an hour"
+    }
     ingestion_auto_syncs {
         text library PK "by value"
         text tag_pattern "glob, null: no tag"

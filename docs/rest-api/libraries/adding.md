@@ -119,8 +119,73 @@ its error codes.
 - It is stored encrypted for that library and its host, and never returned.
 - A deploy key keeps its line breaks (`\n` in JSON). One sent on a single line, or with a
   passphrase, is 422 `invalid_credential` with a sentence saying so.
-- `GET /libraries/{owner}/{repo}/access` answers `{"private": true | false}`: whether the library
-  has a stored credential.
+- `GET /libraries/{owner}/{repo}/access` answers `private`, whether the library has a stored
+  credential, and `credential`, its kind: `token`, `ssh_key` or `github_app`. The kind is null for a
+  library without one, and for one that can no longer be read with the current secret key.
+
+### The GitHub Apps
+
+`github_app` reads with one of the instance's apps: the one that is installed on the repository. A
+private app is installed only on the account that owns it, so an instance has one for each account whose
+repositories it reads. These endpoints list the apps and change them. All but the last are for instance
+admins on a signed-in session: an API token gets 401, anyone else 403.
+
+- `GET /github-apps` answers `{"apps": [...]}` without asking GitHub, the app of the configuration first.
+  No answer ever holds a key. Of each app:
+    - `client_id`, which names it here, and `origin`: `configuration`, which is read-only, or `web_ui`.
+    - `base_url`: the GitHub whose repositories it reads, null when it is `unreadable`.
+    - `name`, `page`, `owner`, the account it belongs to, and `organization`, whether that account is an
+      organization. They are null for the app of the configuration.
+    - `unreadable`: true when it does not open with the current secret key.
+    - `libraries`: how many libraries are read with it. A library whose app was removed counts for
+      the other apps of the account in its ID, because they may read it now.
+- `PUT /github-apps` with `{"client_id", "private_key", "base_url"?}` connects an app that exists, or
+  gives a connected one a new key. The key is tried on GitHub first. It answers with every app.
+- `POST /github-apps/setups` with `{"return_url", "account"?, "organization"?, "base_url"?}` begins creating one from
+  a [manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest).
+    - `account` will own the app, a person or an organization, and the app is named after it. Without it,
+      the account signed in on GitHub owns it. `organization` says which of the two it is; GitHub is asked
+      when you leave it out.
+    - It answers `{"action", "manifest"}`: the browser posts a form with the field `manifest`, written as
+      JSON, to `action`.
+    - GitHub sends the browser to `return_url` with `code` and `state`.
+- `POST /github-apps/setups/finish` with `{"code", "state"}` connects the app GitHub created, and answers
+  with every app. It works once, within an hour, in the session that began it.
+- `DELETE /github-apps/{client_id}` forgets an app and its key. It stays on GitHub.
+- `POST /github-apps/installation` with `{"url"}` asks GitHub which app that repository can be read with
+  now:
+    - `installed`, and `app` with its installation `page`: the app installed there, or else the one that
+      belongs to the repository's owner.
+    - `suspended`: `app` is installed there, but someone suspended it on GitHub, so it reads nothing;
+      `installed` is false then, and `page` is where it is unsuspended.
+    - With `library` beside `url`, GitHub is asked about the repository that library is read from, also
+      when it was renamed and another one has its address now.
+    - 422 `github_unavailable` only when GitHub did not answer about an app that may read the
+      repository, and no other reads it.
+    - Without an `app` a new one is needed. `lost` and `lost_because` (`deleted` or `refused`) then name
+      the owner's app that stopped working, and `organization` says whether the owner is an
+      organization, null when GitHub did not say.
+- `GET /github-apps/{client_id}/repositories` asks GitHub what an app reads now:
+    - `install_page`: where people install the app.
+    - `installations`: the accounts it is installed on, none before it is installed. Of each: `account`;
+      `page`, where its owner adds and removes repositories; `every_repository`, whether it reads all of
+      them; `suspended`; `total`; and up to 1,000 `repositories`, each with its `name`, `url`,
+      whether it is `private`, and the `library` that comes from it, if any.
+- `GET /libraries/{owner}/{repo}/access/installation-page` answers `{"url", "installed", "suspended"}`
+  to anyone who may read the library: the page on GitHub where the app the library is, or can be, read with
+  is installed, and whether it is installed on the repository now. While it is `suspended` there,
+  `installed` is false and `url` is where it is unsuspended. 422
+  `github_app_no_access` when no app fits.
+
+No endpoint changes which repositories an app reads: GitHub would want a permission for that which lets
+the app widen its own access.
+
+| Status | `error` | When |
+|---|---|---|
+| 409 | `github_app_read_only` | a change of the app the configuration sets |
+| 422 | `invalid_github_app` | the key is not one, the address is not a GitHub's, or `return_url` is not a web address |
+| 422 | `github_app_setup_failed` | the `state` is unknown, used, too old or another session's, or GitHub refuses the `code` |
+| 422 | `github_app_not_configured`, `github_app_unreadable`, `github_app_gone`, `github_app_refused`, `github_unavailable` | see [When something is wrong](../../getting-started/private-repositories.md#when-something-is-wrong) |
 
 ## `context7.json`
 

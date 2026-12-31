@@ -16,6 +16,9 @@ export const versionsMessages = defineMessages(
     newHint: "A new one is stored encrypted for this library, replacing any stored one.",
     unlisted:
       "Branches and tags of a private repository are listed with its token or key: enter it above to see them, or type a version below.",
+    /** The library is read with the GitHub App: nothing to enter, for an admin or anyone else. */
+    unlistedApp:
+      "This library is read with the GitHub App. Only an instance admin sees its branches and tags here: type a version below.",
     sameRules: "It is imported with the same paths and tag rules as the other versions.",
     chooseRef: "Choose a branch or tag from the list, or pick “Another ref or commit…”.",
     importingToast: (ref: string) => `Importing ${ref}`,
@@ -105,6 +108,8 @@ export const versionsMessages = defineMessages(
       "Nowy zostanie zapisany w postaci zaszyfrowanej dla tej biblioteki i zastąpi dotychczasowy.",
     unlisted:
       "Gałęzie i tagi prywatnego repozytorium są wyświetlane dopiero po podaniu jego tokenu lub klucza: wpisz go powyżej, aby je zobaczyć, albo wpisz wersję poniżej.",
+    unlistedApp:
+      "Tę bibliotekę odczytuje aplikacja GitHub App. Jej gałęzie i tagi widzi tutaj tylko administrator instancji: wpisz wersję poniżej.",
     sameRules:
       "Zostanie zaimportowana z tymi samymi ścieżkami i regułami tagów co pozostałe wersje.",
     chooseRef: "Wybierz gałąź lub tag z listy albo wybierz „Inny ref lub commit…”.",

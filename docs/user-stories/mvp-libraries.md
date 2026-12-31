@@ -64,7 +64,7 @@
     - Acceptance:
         - credentials are encrypted with a key from `EXACTDOCS_SECRET_KEY` (generated and stored in the data volume on first run if unset), never shown after saving, never logged, and sent only to that library's host
         - losing the key means re-entering credentials, not losing docs
-        - on GitHub, an instance admin can use the instance's GitHub App instead: its tokens last an hour, read one repository and are never stored.
+        - on GitHub, an instance admin can use a GitHub App of the instance instead, one for each account, connected in the web UI or set by the configuration: its tokens last an hour, read one repository and are never stored.
 - **[LIB-06]** *(MVP-2)* As a user, I want ExactDocs to honor a `context7.json` in the repository (`projectTitle`, `description`, `folders`, `excludeFolders`, `excludeFiles`, `rules`, `previousVersions`), because many projects already describe their docs for context7 and I shouldn't repeat that.
     - Acceptance:
         - when the file exists it pre-fills title, description and path selection (all still editable)

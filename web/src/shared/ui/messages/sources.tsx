@@ -5,7 +5,7 @@ import { defineMessages, plural } from "@/shared/lib/i18n";
 export const sourceMessages = defineMessages(
   {
     credential: {
-      fileTooBig: "That file is too big to be a deploy key.",
+      fileTooBig: "That file is too big to be a private key.",
       token: "Access token",
       key: "Deploy key",
       pasteToken: "Paste the token",
@@ -19,6 +19,15 @@ export const sourceMessages = defineMessages(
         "Leave it empty for GitHub and GitLab. Bitbucket repository tokens use x-token-auth.",
       chooseFile: "Choose key file",
       keyRead: (file: string) => `Key read from ${file}.`,
+    },
+    githubApp: {
+      install: "Install the app on GitHub",
+      resume: "Unsuspend the app on GitHub",
+      resumed: "The app is no longer suspended there.",
+      newTab: "(opens in a new tab)",
+      gone: "GitHub no longer has this app: it was deleted there.",
+      none: "None of this server's GitHub Apps belongs to the repository's owner: an admin connects one that does.",
+      noPage: "Its installation page can't be found right now: open the app's settings on GitHub.",
     },
     paths: {
       include: "Only these paths",
@@ -45,7 +54,7 @@ export const sourceMessages = defineMessages(
   },
   {
     credential: {
-      fileTooBig: "Ten plik jest za duży, aby mógł być kluczem wdrożeniowym.",
+      fileTooBig: "Ten plik jest za duży, aby mógł być kluczem prywatnym.",
       token: "Token dostępu",
       key: "Klucz wdrożeniowy",
       pasteToken: "Wklej token",
@@ -59,6 +68,16 @@ export const sourceMessages = defineMessages(
         "W przypadku GitHuba i GitLaba zostaw puste. Tokeny repozytoriów Bitbucket używają x-token-auth.",
       chooseFile: "Wybierz plik klucza",
       keyRead: (file) => `Wczytano klucz z pliku ${file}.`,
+    },
+    githubApp: {
+      install: "Zainstaluj aplikację na GitHubie",
+      resume: "Wznów aplikację na GitHubie",
+      resumed: "Aplikacja nie jest już tam zawieszona.",
+      newTab: "(otwiera się w nowej karcie)",
+      gone: "Na GitHubie nie ma już tej aplikacji: została tam usunięta.",
+      none: "Żadna aplikacja GitHub App tego serwera nie należy do właściciela repozytorium: administrator podłącza taką, która należy.",
+      noPage:
+        "Nie można teraz znaleźć strony jej instalacji: otwórz ustawienia aplikacji na GitHubie.",
     },
     paths: {
       include: "Tylko te ścieżki",

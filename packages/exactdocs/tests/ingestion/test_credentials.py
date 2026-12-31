@@ -21,6 +21,7 @@ from exactdocs.ingestion.dtos import (
     CheckRepositoryCommand,
     DeployKeyIn,
     GetLibraryAccessQuery,
+    LibraryAccess,
 )
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
@@ -28,7 +29,7 @@ from exactdocs.ingestion.errors import (
     RepositoryAuthRequiredError,
     UnknownLibraryError,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import CredentialKind, JobKind
 from exactdocs.ingestion.models import (
     AccessToken,
     Credential,
@@ -383,6 +384,7 @@ def AccessToken_in() -> AccessTokenIn:  # ruff: ignore[non-lowercase-function-na
 
 async def test_a_library_is_private_exactly_when_it_has_a_stored_credential() -> None:
     vault = InMemoryCredentialVault()
+    source = ImportSource(url=RepositoryUrl.parse(f"{SCOPE}/acme/x"), selection=PathSelection())
     module = IngestionModule.build(
         jobs=InMemoryJobRepository(),
         clock=SystemClock(),
@@ -391,13 +393,19 @@ async def test_a_library_is_private_exactly_when_it_has_a_stored_credential() ->
         libraries=Catalog(),
         removals=NoRemovals(),
         index=NoIndex(),
+        sources=InMemoryLibrarySources(sources={"/acme/x": source}),
         secrets=SecretStores(vault=vault),
     )
     query = GetLibraryAccessQuery(library="/acme/x")
 
     assert (await module.get_library_access(query)).private is False
     await vault.save("/acme/x", SCOPE, AccessToken(token=TOKEN))
-    assert (await module.get_library_access(query)).private is True
+    assert await module.get_library_access(query) == LibraryAccess(
+        private=True, credential=CredentialKind.TOKEN
+    )
+    # Stored for another host: still private, though nothing can say with what.
+    await vault.save("/acme/x", "https://other.example", AccessToken(token=TOKEN))
+    assert await module.get_library_access(query) == LibraryAccess(private=True, credential=None)
     # IDs are case-insensitive: the vault is keyed by the lower-case one
     assert (await module.get_library_access(GetLibraryAccessQuery(library="/ACME/X"))).private
     await vault.delete("/acme/x")

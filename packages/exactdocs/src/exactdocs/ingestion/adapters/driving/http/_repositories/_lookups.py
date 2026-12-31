@@ -13,7 +13,11 @@ from exactdocs.ingestion.dtos import (
     RepositoryPreview,
     RepositoryRefs,
 )
-from exactdocs.ingestion.ports.driving import CheckRepository, ListRepositoryRefs, PreviewRepository
+from exactdocs.ingestion.ports.driving import (
+    CheckRepository,
+    ListRepositoryRefs,
+    PreviewRepository,
+)
 
 
 def add_repository_routes(

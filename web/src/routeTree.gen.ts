@@ -16,6 +16,7 @@ import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAccessLogRouteImport } from './routes/_app.access-log'
 import { Route as AppAccountRouteImport } from './routes/_app.account'
 import { Route as AppAiRouteImport } from './routes/_app.ai'
+import { Route as AppGithubAppRouteImport } from './routes/_app/github-app'
 import { Route as AppJobsRouteImport } from './routes/_app.jobs'
 import { Route as AppLeaderboardRouteImport } from './routes/_app.leaderboard'
 import { Route as AppOverviewRouteImport } from './routes/_app.overview'
@@ -62,6 +63,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
 const AppAiRoute = AppAiRouteImport.update({
   id: '/ai',
   path: '/ai',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGithubAppRoute = AppGithubAppRouteImport.update({
+  id: '/github-app',
+  path: '/github-app',
   getParentRoute: () => AppRoute,
 } as any)
 const AppJobsRoute = AppJobsRouteImport.update({
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/access-log': typeof AppAccessLogRoute
   '/account': typeof AppAccountRoute
   '/ai': typeof AppAiRoute
+  '/github-app': typeof AppGithubAppRoute
   '/jobs': typeof AppJobsRoute
   '/leaderboard': typeof AppLeaderboardRoute
   '/overview': typeof AppOverviewRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/access-log': typeof AppAccessLogRoute
   '/account': typeof AppAccountRoute
   '/ai': typeof AppAiRoute
+  '/github-app': typeof AppGithubAppRoute
   '/jobs': typeof AppJobsRoute
   '/leaderboard': typeof AppLeaderboardRoute
   '/overview': typeof AppOverviewRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/_app/access-log': typeof AppAccessLogRoute
   '/_app/account': typeof AppAccountRoute
   '/_app/ai': typeof AppAiRoute
+  '/_app/github-app': typeof AppGithubAppRoute
   '/_app/jobs': typeof AppJobsRoute
   '/_app/leaderboard': typeof AppLeaderboardRoute
   '/_app/overview': typeof AppOverviewRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/access-log'
     | '/account'
     | '/ai'
+    | '/github-app'
     | '/jobs'
     | '/leaderboard'
     | '/overview'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/access-log'
     | '/account'
     | '/ai'
+    | '/github-app'
     | '/jobs'
     | '/leaderboard'
     | '/overview'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_app/access-log'
     | '/_app/account'
     | '/_app/ai'
+    | '/_app/github-app'
     | '/_app/jobs'
     | '/_app/leaderboard'
     | '/_app/overview'
@@ -320,6 +332,13 @@ declare module '@tanstack/react-router' {
       path: '/ai'
       fullPath: '/ai'
       preLoaderRoute: typeof AppAiRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/github-app': {
+      id: '/_app/github-app'
+      path: '/github-app'
+      fullPath: '/github-app'
+      preLoaderRoute: typeof AppGithubAppRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/jobs': {
@@ -420,6 +439,7 @@ interface AppRouteChildren {
   AppAccessLogRoute: typeof AppAccessLogRoute
   AppAccountRoute: typeof AppAccountRoute
   AppAiRoute: typeof AppAiRoute
+  AppGithubAppRoute: typeof AppGithubAppRoute
   AppJobsRoute: typeof AppJobsRoute
   AppLeaderboardRoute: typeof AppLeaderboardRoute
   AppOverviewRoute: typeof AppOverviewRoute
@@ -440,6 +460,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccessLogRoute: AppAccessLogRoute,
   AppAccountRoute: AppAccountRoute,
   AppAiRoute: AppAiRoute,
+  AppGithubAppRoute: AppGithubAppRoute,
   AppJobsRoute: AppJobsRoute,
   AppLeaderboardRoute: AppLeaderboardRoute,
   AppOverviewRoute: AppOverviewRoute,

@@ -8,6 +8,7 @@ export const errorMessages = defineMessages(
       save: "Couldn't save the changes.",
       addVersion: "Couldn't add the version.",
       sync: "Couldn't re-sync the library.",
+      access: "Couldn't switch to the GitHub App, so nothing changed.",
       reimport: "Couldn't queue the re-import.",
       /** `what`: `library` or `version(ref)` of `remove`. */
       remove: (what: string) => `Couldn't remove ${what}.`,
@@ -41,6 +42,8 @@ export const errorMessages = defineMessages(
       refused: "The server refused that version. Check it and try again.",
     },
     sync: {
+      /** Said after a refusal of the GitHub App. */
+      kept: "Every version keeps what it served.",
       stillImporting:
         "A version is still importing, so there is nothing new to queue. Re-sync once it finishes.",
       authFailed:
@@ -84,6 +87,7 @@ export const errorMessages = defineMessages(
       save: "Nie udało się zapisać zmian.",
       addVersion: "Nie udało się dodać wersji.",
       sync: "Nie udało się zsynchronizować biblioteki.",
+      access: "Nie udało się przełączyć na aplikację GitHub App, więc nic się nie zmieniło.",
       reimport: "Nie udało się dodać importu do kolejki.",
       remove: (what) => `Nie udało się usunąć ${what}.`,
     },
@@ -115,6 +119,7 @@ export const errorMessages = defineMessages(
       refused: "Serwer odrzucił tę wersję. Sprawdź ją i spróbuj ponownie.",
     },
     sync: {
+      kept: "Każda wersja nadal udostępnia to, co dotąd.",
       stillImporting:
         "Jedna z wersji wciąż jest importowana, więc nie ma nic nowego do kolejki. Zsynchronizuj ponownie, gdy import się zakończy.",
       authFailed:

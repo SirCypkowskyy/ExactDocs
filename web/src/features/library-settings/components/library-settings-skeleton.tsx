@@ -7,6 +7,7 @@ import { messages } from "@/shared/ui/messages";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { MAX_DESCRIPTION, SECTIONS } from "../constants";
+import { accessMessages } from "../messages/access";
 import { pageMessages } from "../messages/page";
 import { pathsMessages } from "../messages/paths";
 import { retrievalMessages } from "../messages/retrieval";
@@ -39,6 +40,7 @@ export function LibrarySettingsSkeleton() {
   const retrieval = useMessages(retrievalMessages);
   const { paths: boxes } = useMessages(messages);
   const sync = useMessages(syncMessages);
+  const access = useMessages(accessMessages);
   const { owner = "", repo = "" } = useParams({ strict: false }) as Record<string, string>;
   const body: Record<SectionId, [ReactNode, ReactNode]> = {
     details: [
@@ -68,6 +70,7 @@ export function LibrarySettingsSkeleton() {
         <Skeleton className="h-48 w-full rounded-lg" />
       </div>,
     ],
+    access: [access.description, <Skeleton key="access" className="h-5 w-64" />],
     ai: [
       retrieval.description,
       <div key="ai" className="flex flex-col gap-3">

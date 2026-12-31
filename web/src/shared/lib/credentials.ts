@@ -29,6 +29,8 @@ const messages = defineMessages(
       "The repository refused this token. Check that it can read the repository and hasn't expired.",
     refusedKey:
       "The repository refused this deploy key. Check that its public half is added to the repository.",
+    refusedApp:
+      "The repository refused the GitHub App. Check that the app is installed on it and may read its contents.",
   },
   {
     pasteToken: "Wklej token dostępu.",
@@ -48,16 +50,22 @@ const messages = defineMessages(
       "Repozytorium odrzuciło ten token. Sprawdź, czy ma prawo odczytu repozytorium i czy nie wygasł.",
     refusedKey:
       "Repozytorium odrzuciło ten klucz wdrożeniowy. Sprawdź, czy jego część publiczna została dodana do repozytorium.",
+    refusedApp:
+      "Repozytorium odrzuciło aplikację GitHub App. Sprawdź, czy jest w nim zainstalowana i czy ma prawo odczytu jego zawartości.",
   },
 );
 
 /**
- * What reads a private repository: a token (https) or a deploy key (ssh). Write-only: it lives in
- * the form's own state, goes out in a request body, and never into a query key, the query cache,
- * a URL, storage or a log.
+ * A secret that reads a private repository: a token (https) or a deploy key (ssh). Write-only: it
+ * lives in the form's own state, goes out in a request body, and never into a query key, the query
+ * cache, a URL, storage or a log.
  */
-export type Credential =
+type SecretCredential =
   components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"];
+export type SecretKind = SecretCredential["kind"];
+
+/** What reads a private repository: a secret, or the instance's GitHub App, which needs none. */
+export type Credential = SecretCredential | components["schemas"]["GitHubAppIn"];
 export type CredentialKind = Credential["kind"];
 
 /** What the person typed. `username` only counts for a token. */
@@ -67,11 +75,11 @@ export interface CredentialDraft {
 }
 
 /**
- * Which credential the address can carry: a token over https, a key over ssh, else none. Plain
+ * Which secret the address can carry: a token over https, a key over ssh, else none. Plain
  * http to localhost takes a token too: it mirrors the server's `check_credential_fits`, which
  * allows it for local mirrors (the token never crosses a network there).
  */
-export function credentialKindFor(rawUrl: string): CredentialKind | undefined {
+export function credentialKindFor(rawUrl: string): SecretKind | undefined {
   const url = rawUrl.trim();
   if (/^https:\/\//i.test(url) || LOOPBACK.test(url)) return "token";
   if (/^ssh:\/\//i.test(url) || /^[\w.-]+@[\w.-]+:(?!\/\/)/.test(url)) return "ssh_key";
@@ -96,7 +104,7 @@ export function normalizeKey(raw: string): string {
 
 /** The checks that need no server; the words never repeat the secret. */
 export function validateCredential(
-  kind: CredentialKind,
+  kind: SecretKind,
   draft: CredentialDraft,
   language: Language = currentLanguage(),
 ) {
@@ -148,7 +156,10 @@ export function hasPassphrase(raw: string): boolean {
 }
 
 /** The value to send, or nothing when the boxes are empty. Validate first. */
-export function credentialOf(kind: CredentialKind, draft: CredentialDraft): Credential | undefined {
+export function credentialOf(
+  kind: SecretKind,
+  draft: CredentialDraft,
+): SecretCredential | undefined {
   if (!draft.secret.trim()) return undefined;
   if (kind === "ssh_key") return { kind, private_key: normalizeKey(draft.secret) };
   const username = draft.username.trim();
@@ -170,6 +181,8 @@ export function explainInvalidCredential(detail: string, language: Language = cu
 export const hostKeyChanged = (language: Language = currentLanguage()) =>
   messages[language].hostKeyChanged;
 
-/** A login refused with a token or key sent: it does not read this repository. */
-export const refusedCredential = (kind: CredentialKind, language: Language = currentLanguage()) =>
-  kind === "token" ? messages[language].refusedToken : messages[language].refusedKey;
+/** A login refused with a credential sent: it does not read this repository. */
+export const refusedCredential = (kind: CredentialKind, language: Language = currentLanguage()) => {
+  const t = messages[language];
+  return { token: t.refusedToken, ssh_key: t.refusedKey, github_app: t.refusedApp }[kind];
+};

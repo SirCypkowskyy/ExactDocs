@@ -128,12 +128,14 @@ class StoredJobs(Protocol):
         ...
 
     async def list_latest(self) -> Sequence[Job]:
-        """Return the newest job of every (library, version), ordered by library and version.
+        """Return the newest ``import`` or ``refresh`` job of every (library, version).
 
-        ``push`` jobs are left out: they name a ref but say nothing about how its version fared.
+        Any other kind is left out before the newest is chosen: a later ``embed`` or ``push`` says
+        nothing about how the version's last sync fared.
 
         Returns:
-            One job per pair; the jobs without a version count as one pair per library.
+            One job per pair, ordered by library and version; the jobs without a version count as
+            one pair per library.
         """
         ...
 

@@ -18,7 +18,7 @@ from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.settings._github_app import GitHubAppSettings
 from exactdocs.identity.constants import SESSION_COOKIE
-from fake_github_app import fake_github_app
+from fake_github_app import CLIENT_ID, fake_github_app
 from steps.http_steps import DEMO_COOKIE, store_demo_catalog
 from steps.import_steps import wait_for_job
 
@@ -26,16 +26,23 @@ LIBRARY = "/acme/docs"
 BRANCH = "next"
 BOB_PHRASE = "bob's long passphrase"
 APP = {"kind": "github_app"}
+PASTED = "pasted-token"
 
 
 @given('the instance is configured with a GitHub App installed on "acme/docs"')
 def step_configured(context: Context) -> None:
+    start_instance(context, configured=True)
+
+
+def start_instance(context: Context, *, configured: bool) -> None:
+    """Serve an instance beside a stand-in GitHub, with or without its app in the settings."""
     stack = ExitStack()
     context.add_cleanup(stack.close)
     root = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="exactdocs-github-")))
     context.github = stack.enter_context(fake_github_app(context.fixture_repo.path, root))
     data = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="exactdocs-")))
-    settings = Settings(data_dir=data, github_app=GitHubAppSettings(**context.github.settings()))
+    app = GitHubAppSettings(**context.github.settings()) if configured else None
+    settings = Settings(data_dir=data, github_app=app)
     asyncio.run(store_demo_catalog(settings))
     context.data_dir = data
     # The system git, as in production: only a stand-in GitHub, nothing replaced in the app.
@@ -48,16 +55,28 @@ def step_configured(context: Context) -> None:
     )
 
 
-def _add(context: Context, name: str) -> None:
+def _add(context: Context, name: str, credential: dict | None = None) -> None:
     context.response = context.client.post(
         "/api/v1/libraries",
         json={
             "url": context.github.clone_url(name),
             "ref": BRANCH,
             "include_paths": ["docs/"],
-            "credential": APP,
+            "credential": credential or APP,
         },
     )
+
+
+@when('an instance admin adds the repository "{name}" with the GitHub App')
+def step_add_other(context: Context, name: str) -> None:
+    _add(context, name)
+
+
+@then('the library "{library}" is read')
+def step_other_is_read(context: Context, library: str) -> None:
+    assert context.response.status_code == HTTPStatus.CREATED, context.response.text
+    job = wait_for_job(context, context.response.json()["job_id"])
+    assert (job["state"], job["library"]) == ("succeeded", library), job
 
 
 @given('the library "/acme/docs" was added through the GitHub App')
@@ -95,7 +114,7 @@ def step_imported(context: Context) -> None:
 @then('no access token is stored for the library "/acme/docs"')
 def step_no_token_stored(context: Context) -> None:
     access = context.client.get(f"/api/v1/libraries{LIBRARY}/access")
-    assert access.json() == {"private": True}, access.text
+    assert access.json() == {"private": True, "credential": "github_app"}, access.text
     stored = b"".join(p.read_bytes() for p in context.data_dir.rglob("*.*db*"))
     assert stored, "the database was not found"
     assert context.github.issued
@@ -121,11 +140,11 @@ def step_new_token(context: Context) -> None:
     assert not set(sent) & set(context.old_tokens)
 
 
-@when('an instance admin checks "acme/secret" with the credential kind "github_app"')
-def step_check(context: Context) -> None:
+@when('an instance admin checks "{name}" with the credential kind "github_app"')
+def step_check(context: Context, name: str) -> None:
     context.response = context.client.post(
         "/api/v1/repositories/check",
-        json={"url": context.github.clone_url("acme/secret"), "credential": APP},
+        json={"url": context.github.clone_url(name), "credential": APP},
     )
 
 
@@ -184,6 +203,19 @@ def step_uninstalled(context: Context) -> None:
     context.response = context.client.post(f"/api/v1/libraries{LIBRARY}/sync")
 
 
+@when("the app is suspended on GitHub and the library is synced")
+def step_suspended(context: Context) -> None:
+    context.github.suspended.add(context.github.repositories["acme/docs"].installation)
+    context.response = context.client.post(f"/api/v1/libraries{LIBRARY}/sync")
+
+
+@then("the message says to unsuspend the app, not to install it")
+def step_unsuspend(context: Context) -> None:
+    message = context.response.json()["message"]
+    assert "unsuspend it there" in message, message
+    assert "install" not in message, message
+
+
 @then('the sync fails with "{code}"')
 def step_sync_fails(context: Context, code: str) -> None:
     assert context.response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, context.response.text
@@ -194,3 +226,89 @@ def step_sync_fails(context: Context, code: str) -> None:
 def step_still_served(context: Context) -> None:
     articles = context.client.get(f"/api/v1/libraries{LIBRARY}/articles", params={"ref": BRANCH})
     assert articles.json()["articles"], articles.text
+
+
+@when("an instance admin asks whether the instance has a GitHub App")
+def step_ask_app(context: Context) -> None:
+    context.response = context.client.get("/api/v1/github-apps")
+
+
+@then("the answer names the GitHub the app reads repositories on")
+def step_names_github(context: Context) -> None:
+    (app,) = context.response.json()["apps"]
+    assert (app["base_url"], app["origin"]) == (context.github.url, "configuration"), app
+
+
+@then("the answer holds no secret")
+def step_no_secret(context: Context) -> None:
+    assert context.github.pem.splitlines()[5] not in context.response.text
+
+
+@when("an instance admin asks where the GitHub App is installed")
+def step_ask_page(context: Context) -> None:
+    context.response = context.client.get(f"/api/v1/github-apps/{CLIENT_ID}/repositories")
+
+
+@then("the answer is the app's installation page on GitHub")
+def step_page(context: Context) -> None:
+    page = f"{context.github.page}/installations/new"
+    assert context.response.json()["install_page"] == page, context.response.text
+
+
+@then('"{name}" is listed as a repository of "{account}", and "{other}" is not')
+def step_repositories(context: Context, name: str, account: str, other: str) -> None:
+    [installation] = context.response.json()["installations"]
+    names = [repository["name"] for repository in installation["repositories"]]
+    assert (installation["account"], names) == (account, [name]), context.response.text
+    assert other not in names
+
+
+@when('an instance admin asks whether the app is installed on "{name}"')
+def step_ask_installed(context: Context, name: str) -> None:
+    body = {"url": context.github.clone_url(name)}
+    context.response = context.client.post("/api/v1/github-apps/installation", json=body)
+
+
+@when('the app is uninstalled from "acme/docs" on GitHub')
+def step_uninstall(context: Context) -> None:
+    context.github.uninstall("acme/docs")
+
+
+@then("the answer is that it is installed")
+def step_is_installed(context: Context) -> None:
+    assert context.response.json()["installed"] is True, context.response.text
+
+
+@then("the answer is that it is not installed")
+def step_is_not_installed(context: Context) -> None:
+    assert context.response.json()["installed"] is False, context.response.text
+
+
+@given('the library "/acme/docs" was added with an access token')
+def step_add_token(context: Context) -> None:
+    context.github.opens[PASTED] = {context.github.repositories["acme/docs"].id}
+    _add(context, "acme/docs", {"kind": "token", "token": PASTED})
+    assert context.response.status_code == HTTPStatus.CREATED, context.response.text
+    assert wait_for_job(context, context.response.json()["job_id"])["state"] == "succeeded"
+    step_read_with(context, "token")
+
+
+@when('an instance admin switches "/acme/docs" to the GitHub App')
+def step_switch(context: Context) -> None:
+    context.response = context.client.put(
+        f"/api/v1/libraries{LIBRARY}/credential", json={"credential": APP}
+    )
+    assert context.response.status_code == HTTPStatus.OK, context.response.text
+
+
+@then('the library "/acme/docs" is read with the "{kind}"')
+def step_read_with(context: Context, kind: str) -> None:
+    access = context.client.get(f"/api/v1/libraries{LIBRARY}/access")
+    assert access.json() == {"private": True, "credential": kind}, access.text
+
+
+@then("its access token is no longer stored")
+def step_token_gone(context: Context) -> None:
+    context.github.opens.pop(PASTED)  # only the app's own tokens open it now
+    synced = context.client.post(f"/api/v1/libraries{LIBRARY}/sync")
+    assert synced.status_code == HTTPStatus.OK, synced.text

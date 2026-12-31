@@ -1,7 +1,9 @@
 """Constants of credentials and the GitHub App (the secret box is in ``exactdocs.bootstrap``)."""
 
 import re
+from collections.abc import Mapping
 from datetime import timedelta
+from types import MappingProxyType
 from typing import Final
 
 OPENSSH_MAGIC: Final[bytes] = b"openssh-key-v1\0"
@@ -27,3 +29,31 @@ API_VERSION: Final[str] = "2022-11-28"
 """The version of GitHub's REST API the app speaks."""
 MOVED_REPOSITORY: Final[re.Pattern[str]] = re.compile(r"/repositories/(\d+)/installation")
 """The end of the address GitHub redirects a renamed repository's lookup to: its ID."""
+
+APP_INSTALLATIONS: Final[int] = 10
+"""How many accounts of an app are looked at: a private one is on its owner's only."""
+APP_REPOSITORIES: Final[int] = 100
+"""How many repositories of an installation GitHub gives at once: its limit."""
+APP_REPOSITORY_PAGES: Final[int] = 10
+"""How many times it is asked for more of them."""
+
+SETUP_LIFETIME: Final[timedelta] = timedelta(hours=1)
+"""How long GitHub may take to send the browser back: its code is valid for an hour."""
+SETUP_STATE_BYTES: Final[int] = 32
+"""Random bytes of the ``state`` GitHub repeats."""
+APP_NAME: Final[str] = "ExactDocs"
+"""How the name GitHub's page proposes begins; the account the app belongs to follows."""
+MAX_APP_NAME: Final[int] = 34
+"""The longest name GitHub takes."""
+APP_NAME_BYTES: Final[int] = 3
+"""Random bytes of the ending of a name that is taken, or without an account, written in hex."""
+APP_HOMEPAGE: Final[str] = "https://github.com/SirCypkowskyy/ExactDocs"
+"""The homepage GitHub requires of every app."""
+APP_DESCRIPTION: Final[str] = "Lets an ExactDocs server read the documentation it indexes."
+"""What the app's page says."""
+APP_PERMISSIONS: Final[Mapping[str, str]] = MappingProxyType({"contents": "read"})
+"""All the app may do. GitHub adds the metadata permission itself."""
+MAX_APP_KEY: Final[int] = 32768
+"""Longest private key accepted, in characters."""
+GITHUB_URL: Final[str] = "https://github.com"
+"""The GitHub most apps are on; the only one known to be a GitHub before an app says so."""

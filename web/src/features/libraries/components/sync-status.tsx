@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, CircleX, ListChecks, RefreshCw, TriangleAlert } from "lucide-react";
 import { useContext, useId, useState } from "react";
+import { appSuspended, lostAccess } from "@/shared/lib/github-app/refusals";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTime, absoluteTimeWithZone, relativeTime } from "@/shared/lib/time";
 import { useNow } from "@/shared/lib/use-now";
@@ -10,6 +11,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { StateBadge } from "@/shared/ui/data-table/cells";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { GitHubAppInstallLink } from "@/shared/ui/github-app/install-link";
 import { Meter } from "@/shared/ui/meter";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -22,6 +24,7 @@ import type { SyncState } from "../hooks/use-libraries";
 import { listMessages } from "../messages/list";
 import { explainReimport, type LatestJob } from "../model/library";
 import { CancelJob } from "./cancel-job";
+import { NoAccess } from "./progress/no-access";
 
 /*
  * The Sync column of the libraries table: what the newest job of each version says, as a state
@@ -104,6 +107,7 @@ function ReimportMovedTag({ library, version }: { library: string; version: stri
         id={alertId}
         message={problem?.message}
         cause={problem?.cause}
+        installFor={problem?.install ? library : undefined}
         tone={problem?.tone === "info" ? "info" : "error"}
       />
     </div>
@@ -130,6 +134,11 @@ function FailureDetail({ job }: { job: LatestJob }) {
       <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-secondary px-3 py-2 font-mono text-small whitespace-pre-wrap [overflow-wrap:anywhere]">
         {job.error ?? t.noReason}
       </pre>
+      {lostAccess(job.error_code) && (
+        <p className="mt-3">
+          <GitHubAppInstallLink library={job.library} wasSuspended={appSuspended(job.error_code)} />
+        </p>
+      )}
       <SkippedFiles job={job} />
       {moved && job.version && <ReimportMovedTag library={job.library} version={job.version} />}
       <Link
@@ -241,6 +250,8 @@ export function SyncCell({ library }: { library: string }) {
       return <Failed job={sync.job} failures={sync.failures} />;
     case "cancelled":
       return <StateBadge state="cancelled" label={t.cancelled(sync.job.cancelled_by ?? null)} />;
+    case "no_access":
+      return <NoAccess library={library} />;
     case "ok":
       return (
         <StateBadge
