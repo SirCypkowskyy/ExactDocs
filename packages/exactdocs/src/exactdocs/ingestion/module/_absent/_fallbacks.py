@@ -18,11 +18,13 @@ from exactdocs.ingestion.ports.driven import (
     GitHubApp,
     JobRunner,
     KnownLibraries,
+    LibraryLocks,
     LibrarySources,
     ScheduleSwitch,
     WebhookDeliveries,
     WebhookSecrets,
 )
+from exactdocs.ingestion.use_cases import TagLocks
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,6 +49,8 @@ class Fallbacks:
     """Where webhook secrets are kept."""
     deliveries: WebhookDeliveries
     """Where webhook deliveries are remembered."""
+    library_locks: LibraryLocks
+    """Order what changes one library: its settings, its credential and its removal."""
 
     @classmethod
     def build(
@@ -61,6 +65,7 @@ class Fallbacks:
         runner: JobRunner | None,
         webhooks: WebhookSecrets | None,
         deliveries: WebhookDeliveries | None,
+        library_locks: LibraryLocks | None,
     ) -> Self:
         """Take the adapters given and a stand-in for each one that is not.
 
@@ -74,6 +79,7 @@ class Fallbacks:
             runner: What runs queued jobs; None: they wait for ``run_next_job``.
             webhooks: Where webhook secrets are kept; None: no library can have one.
             deliveries: Where deliveries are remembered; None: none is.
+            library_locks: Order what changes one library; None: within this process only.
 
         Returns:
             The adapters, none missing.
@@ -88,4 +94,5 @@ class Fallbacks:
             runner=runner or NoRunner(),
             webhooks=webhooks or NoWebhooks(),
             deliveries=deliveries or NoDeliveries(),
+            library_locks=library_locks or TagLocks(),
         )

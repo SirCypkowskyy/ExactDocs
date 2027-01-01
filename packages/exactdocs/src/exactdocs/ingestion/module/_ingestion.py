@@ -112,7 +112,7 @@ class IngestionModule(IngestionPorts):
             runner: What runs queued jobs; None: they wait for ``run_next_job``.
             manual_tags: Where manual tags are kept; None: no library can be tagged.
             tag_locks: The locks ``import_job`` got; required with ``manual_tags``.
-            settings_locks: Order the settings edits of one library.
+            settings_locks: Order the settings edits, new credentials and removal of one library.
             auto_syncs: Where the scheduled checks are kept.
             schedule_switch: Turns the tick on or off.
             settings: Where edited settings are stored; None: no library can be edited.
@@ -150,6 +150,7 @@ class IngestionModule(IngestionPorts):
             runner=runner,
             webhooks=stores.webhooks,
             deliveries=stores.deliveries,
+            library_locks=settings_locks,
         )
         queue = Jobs.build(
             jobs=jobs,
@@ -176,7 +177,6 @@ class IngestionModule(IngestionPorts):
             libraries=libraries,
             tree=tree,
             settings=settings,
-            settings_locks=settings_locks,
         )
         contents = LibraryContents.build(
             jobs=jobs,

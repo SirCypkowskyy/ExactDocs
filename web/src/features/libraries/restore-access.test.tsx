@@ -143,9 +143,9 @@ describe("the way back to a repository that no app reads any more", () => {
   it("asks about the https address of a library added over SSH", async () => {
     const { asked } = renderRestore({ place: NEEDS_ONE }, { url: "git@github.com:acme/docs.git" });
     await waitFor(() => expect(asked).toEqual(["https://github.com/acme/docs.git"]));
-    expect(appAddress("ssh://git@git.acme.test:2222/acme/docs")).toBe(
-      "https://git.acme.test/acme/docs",
-    );
+    for (const ssh of ["ssh://git@git.acme.test:2222", "ssh://git.acme.test"]) {
+      expect(appAddress(`${ssh}/acme/docs`)).toBe("https://git.acme.test/acme/docs");
+    }
     expect(appAddress("https://github.com/acme/docs")).toBe("https://github.com/acme/docs");
   });
 });

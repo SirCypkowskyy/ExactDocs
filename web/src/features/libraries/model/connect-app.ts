@@ -26,6 +26,6 @@ export function connectFor(url: string, place: AppPlace | undefined) {
  */
 export function appAddress(url: string): string {
   const [, host, path] =
-    /^(?:ssh:\/\/)?[^@/]+@([^:/]+)(?::\d+)?[:/]\/?(.+)$/.exec(url.trim()) ?? [];
+    /^(?:ssh:\/\/(?:[^@/]+@)?|[^@/]+@)([^:/]+)(?::\d+)?[:/]\/?(.+)$/.exec(url.trim()) ?? [];
   return host && path ? `https://${host}/${path}` : url;
 }

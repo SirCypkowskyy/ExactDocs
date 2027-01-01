@@ -3,18 +3,18 @@
 from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import LibraryAccess, ReplaceCredentialCommand
-from exactdocs.ingestion.errors import UnknownLibraryError
-from exactdocs.ingestion.models import Access, Credential, RepositoryUrl, kind_of
+from exactdocs.ingestion.models import Access, kind_of
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     CredentialVault,
     GitHubApp,
     GitRemote,
+    LibraryLocks,
     LibrarySources,
 )
 from exactdocs.ingestion.use_cases._access import require_role
 from exactdocs.ingestion.use_cases._credentials import replacement_credential
-from exactdocs_kernel import NotFoundError
+from exactdocs.ingestion.use_cases._libraries._credentials import store_replacement
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -31,6 +31,8 @@ class ReplaceCredentialUseCase:
     """Reads repositories when the client chose the instance's GitHub App."""
     access: AccessPolicy
     """Decides what the caller may do with the library."""
+    locks: LibraryLocks
+    """Shared with the removal of a library."""
 
     async def __call__(self, command: ReplaceCredentialCommand) -> LibraryAccess:
         """Try the credential on the repository, then store it in place of the old one.
@@ -52,31 +54,14 @@ class ReplaceCredentialUseCase:
         )
         await self.remote.list_refs(source.url, "HEAD", credential=credential)
         if credential is not None:
-            await self._store(library, source.url, credential)
+            await store_replacement(
+                library,
+                source.url,
+                credential,
+                vault=self.vault,
+                access=self.access,
+                sources=self.sources,
+                locks=self.locks,
+            )
         kind = kind_of(credential) if credential is not None else None
         return LibraryAccess(private=True, credential=kind)
-
-    async def _store(self, library: str, tried: RepositoryUrl, credential: Credential) -> None:
-        """Store the credential, unless the library was removed while it was tried.
-
-        A removal takes the library away first and its credential after that, so one saved too
-        late is found by looking for the library again.
-
-        Args:
-            library: The library ID.
-            tried: The repository the credential reads.
-            credential: The credential.
-
-        Raises:
-            UnknownLibraryError: The library is one of another repository by now.
-            NotFoundError: The library is gone.
-        """
-        if (await self.sources.get(library)).url != tried:
-            raise UnknownLibraryError(library)
-        await self.access.set_private(library, private=True)
-        await self.vault.save(library, tried.credential_scope, credential)
-        try:
-            await self.sources.get(library)
-        except NotFoundError:
-            await self.vault.delete(library)
-            raise

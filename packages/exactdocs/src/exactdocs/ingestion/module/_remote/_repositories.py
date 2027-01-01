@@ -82,5 +82,6 @@ class Repositories:
                 vault=fallbacks.vault,
                 github_app=github_app,
                 access=access,
+                locks=fallbacks.library_locks,
             ),
         )

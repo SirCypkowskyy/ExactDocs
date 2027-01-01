@@ -10,6 +10,7 @@ from exactdocs.ingestion.ports.driven import (
     ChunkIndex,
     CredentialVault,
     JobRepository,
+    LibraryLocks,
     Removals,
     ScheduleSwitch,
     WebhookDeliveries,
@@ -47,6 +48,8 @@ class RemoveLibraryUseCase:
     """Where the library's webhook deliveries are forgotten."""
     access: AccessPolicy
     """Decides what the caller may do with the library."""
+    locks: LibraryLocks
+    """Shared with what stores a credential, so none is stored for a library that is gone."""
 
     async def __call__(self, command: RemoveLibraryCommand) -> RemovalResult:
         """Refuse during any import of the library, remove it from the catalog, then clean up.
@@ -59,10 +62,11 @@ class RemoveLibraryUseCase:
         """
         await require_role(self.access, command.library, Access.OWN)
         library = command.library.lower()
-        await refuse_while_importing(self.jobs, library, None)
-        removed = await self.removals.remove_library(library)
-        await self.jobs.delete_for(library)
-        await self.vault.delete(library)  # the removed library's token or key goes with it
+        async with self.locks.of(library):
+            await refuse_while_importing(self.jobs, library, None)
+            removed = await self.removals.remove_library(library)
+            await self.jobs.delete_for(library)
+            await self.vault.delete(library)  # the removed library's token or key goes with it
         await self.schedules.delete(library)  # and its scheduled check
         await self.webhooks.delete(library)  # and its webhook secret
         await self.deliveries.delete_for(library)

@@ -25,6 +25,7 @@ from exactdocs.ingestion.use_cases._access import require_role
 from exactdocs.ingestion.use_cases._busy import busy_refs
 from exactdocs.ingestion.use_cases._credentials import replacement_credential
 from exactdocs.ingestion.use_cases._imports._enqueue import enqueue_import
+from exactdocs.ingestion.use_cases._libraries._credentials import store_replacement
 from exactdocs.ingestion.use_cases._libraries._settings._saving import saving_settings
 from exactdocs_kernel import ValidationError
 
@@ -80,8 +81,7 @@ class AddVersionUseCase:
         sent = await replacement_credential(
             command.credential, library, source.url, vault=self.vault, github_app=self.github_app
         )
-        scope = source.url.credential_scope
-        credential = sent or await self.vault.load(library, scope)
+        credential = sent or await self.vault.load(library, source.url.credential_scope)
         refs = await self.remote.list_refs(source.url, credential=credential)
         resolved = resolve_ref(refs, command.ref)
         if resolved.name in existing:
@@ -93,8 +93,15 @@ class AddVersionUseCase:
         if resolved.name in busy_refs(await self.jobs.list_unfinished_for_library(library)):
             raise VersionImportingError(library, resolved.name)
         if sent is not None:
-            await self.access.set_private(library, private=True)
-            await self.vault.save(library, scope, sent)  # The job reads it as soon as it starts.
+            await store_replacement(  # The job reads it as soon as it starts.
+                library,
+                source.url,
+                sent,
+                vault=self.vault,
+                access=self.access,
+                sources=self.sources,
+                locks=self.locks,
+            )
         async with AsyncExitStack() as edits:
             if command.include_paths is not None:
                 await edits.enter_async_context(self.locks.of(library))
