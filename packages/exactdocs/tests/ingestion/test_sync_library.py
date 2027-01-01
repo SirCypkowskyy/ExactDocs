@@ -1,7 +1,8 @@
 """``SyncLibraryUseCase``: which versions are re-imported, and what is recorded on failure."""
 
 import asyncio
-from dataclasses import dataclass, field
+import uuid
+from dataclasses import dataclass, field, replace
 
 import pytest
 
@@ -382,6 +383,29 @@ async def test_a_recovered_remote_clears_the_failure_with_a_succeeded_job(
     assert {j.state for j in newest.values()} == {JobState.SUCCEEDED}
     assert len(jobs.jobs) == 4  # two failures, two no-ops; the third sync adds nothing
     assert all(v.job_id is None for v in again.versions)
+
+
+async def test_a_later_embedding_does_not_hide_a_failure_that_a_sync_clears(
+    module: IngestionModule, remote: Remote, jobs: InMemoryJobRepository
+) -> None:
+    remote.error = RepositoryUnreachableError("connection refused")
+    with pytest.raises(SyncFailedError):
+        await module.sync_library(SYNC)
+    remote.error = None
+    for failed in list(jobs.jobs.values()):  # embedded meanwhile, and that went well
+        embedded = replace(
+            failed,
+            id=JobId(str(uuid.uuid7())),
+            kind=JobKind.EMBED,
+            state=JobState.SUCCEEDED,
+            error=None,
+            error_code=None,
+        )
+        await jobs.add(embedded)
+
+    await module.sync_library(SYNC)
+
+    assert {job.state for job in await jobs.list_latest()} == {JobState.SUCCEEDED}
 
 
 async def test_a_branch_gone_upstream_fails_its_job_and_the_others_still_sync(
