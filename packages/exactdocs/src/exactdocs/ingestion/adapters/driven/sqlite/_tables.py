@@ -82,6 +82,9 @@ credentials = Table(
     Column("library", Text, primary_key=True),
     # Fernet token of `dump_credential`'s JSON; the only place a secret is ever stored.
     Column("sealed", Text, nullable=False),
+    # `CredentialKind`, to find the GitHub Apps' rows without opening every one. NULL: stored
+    # before an app could read a library, so a token or a deploy key.
+    Column("kind", Text),
 )
 
 

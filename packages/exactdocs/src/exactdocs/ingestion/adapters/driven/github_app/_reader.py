@@ -78,27 +78,31 @@ class GitHubAppReader:
             organization=is_organization(app.get("owner")),
         )
 
-    async def connect(self, repository: RepositoryUrl) -> GitHubAppAccess:
+    async def connect(
+        self, repository: RepositoryUrl, repository_id: int | None = None
+    ) -> GitHubAppAccess:
         """Find the app's installation on a repository and GitHub's ID of that repository.
 
         Args:
             repository: The repository; ``InvalidCredentialError`` when not on the app's host.
+            repository_id: GitHub's ID of it, when a library is bound to it already.
 
         Returns:
             What the library stores: IDs, no secret.
         """
         self._check_host(repository)
-        found, moved_to = await self.installation(repository)
+        found, moved_to = await self.installation(repository, repository_id)
         installation = active(found)
+        known = moved_to if repository_id is None else repository_id
         wanted = (
             {"repositories": [repository.owner_and_name[1]]}
-            if moved_to is None
-            else {"repository_ids": [moved_to]}
+            if known is None
+            else {"repository_ids": [known]}
         )
-        repository_id, issued = await self._mint(installation, wanted)
+        found_id, issued = await self._mint(installation, wanted)
         access = GitHubAppAccess(
             installation_id=installation,
-            repository_id=repository_id,
+            repository_id=found_id,
             client_id=self.api.client_id,
         )
         self._keep(access, issued)
@@ -262,7 +266,12 @@ class GitHubAppReader:
         if expires_at.tzinfo is None:
             raise GitHubUnavailableError
         check_credential_fits(address, token)
-        return repository_id, IssuedAccess(repository=address, token=token, expires_at=expires_at)
+        return repository_id, IssuedAccess(
+            repository=address,
+            token=token,
+            expires_at=expires_at,
+            client_id=self.api.client_id,
+        )
 
     def _is_valid(self, issued: IssuedAccess) -> bool:
         """Whether a token lasts long enough to start a fetch with it.

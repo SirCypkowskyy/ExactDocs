@@ -12,6 +12,7 @@ from exactdocs.ingestion.models._sources._git._credentials import (
     GitSecret,
     check_credential_fits,
     dump_credential,
+    kind_of,
     load_credential,
 )
 from exactdocs.ingestion.models._sources._git._github_app import (
@@ -65,6 +66,7 @@ __all__ = [
     "check_credential_fits",
     "dump_credential",
     "github_address",
+    "kind_of",
     "load_credential",
     "ref_tips",
     "resolve_ref",

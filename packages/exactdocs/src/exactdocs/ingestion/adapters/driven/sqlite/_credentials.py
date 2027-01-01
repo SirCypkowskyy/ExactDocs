@@ -11,11 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.ingestion.adapters.driven.sqlite._rows import conflict_insert
 from exactdocs.ingestion.adapters.driven.sqlite._tables import credentials
 from exactdocs.ingestion.errors import CredentialsRequiredError, InvalidCredentialError
+from exactdocs.ingestion.kinds import CredentialKind
 from exactdocs.ingestion.models import (
     AppLibrary,
     Credential,
     GitHubAppAccess,
     dump_credential,
+    kind_of,
     load_credential,
 )
 from exactdocs.ingestion.ports.driven import SecretBox
@@ -40,9 +42,10 @@ class SqliteCredentialVault:
             credential: The token or deploy key.
         """
         sealed = self.box.seal(dump_credential(library, scope, credential))
-        statement = conflict_insert(self.engine, credentials).values(library=library, sealed=sealed)
+        row = {"sealed": sealed, "kind": kind_of(credential)}
+        statement = conflict_insert(self.engine, credentials).values(library=library, **row)
         statement = statement.on_conflict_do_update(
-            index_elements=[credentials.c.library], set_={"sealed": sealed}
+            index_elements=[credentials.c.library], set_=row
         )
         async with self.engine.begin() as connection:
             await connection.execute(statement)
@@ -105,12 +108,13 @@ class SqliteCredentialVault:
             return row.first() is not None
 
     async def read_by_apps(self) -> Sequence[AppLibrary]:
-        """Open every credential and pick the GitHub Apps'.
+        """Open the GitHub Apps' rows, and no other credential.
 
         Returns:
             The libraries they read, by ID, as far as the rows can be opened.
         """
-        query = select(credentials).order_by(credentials.c.library)
+        by_app = credentials.c.kind == CredentialKind.GITHUB_APP
+        query = select(credentials).where(by_app).order_by(credentials.c.library)
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
         found: list[AppLibrary] = []

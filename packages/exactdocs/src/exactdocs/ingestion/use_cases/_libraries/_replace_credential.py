@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import LibraryAccess, ReplaceCredentialCommand
-from exactdocs.ingestion.models import Access
+from exactdocs.ingestion.models import Access, kind_of
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     CredentialVault,
@@ -12,7 +12,7 @@ from exactdocs.ingestion.ports.driven import (
     LibrarySources,
 )
 from exactdocs.ingestion.use_cases._access import require_role
-from exactdocs.ingestion.use_cases._credentials import checked_credential, kind_of
+from exactdocs.ingestion.use_cases._credentials import replacement_credential
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -45,7 +45,9 @@ class ReplaceCredentialUseCase:
         library = command.library
         await require_role(self.access, library, Access.ADMINISTER)
         source = await self.sources.get(library)
-        credential = await checked_credential(command.credential, source.url, self.github_app)
+        credential = await replacement_credential(
+            command.credential, library, source.url, vault=self.vault, github_app=self.github_app
+        )
         await self.remote.list_refs(source.url, "HEAD", credential=credential)
         if credential is not None:
             await self.access.set_private(library, private=True)

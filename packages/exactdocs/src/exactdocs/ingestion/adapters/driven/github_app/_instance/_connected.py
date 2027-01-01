@@ -111,11 +111,14 @@ class ConnectedGitHubApps:
         known = {app.client_id: app for app in await self.describe()}
         return Placed.match(repository.owner_and_name[0], found, known)
 
-    async def connect(self, repository: RepositoryUrl) -> GitHubAppAccess:
+    async def connect(
+        self, repository: RepositoryUrl, repository_id: int | None = None
+    ) -> GitHubAppAccess:
         """Find an app installed on a repository, and GitHub's ID of that repository.
 
         Args:
             repository: The repository.
+            repository_id: GitHub's ID of it, when a library is bound to it already.
 
         Returns:
             What the library stores.
@@ -129,7 +132,7 @@ class ConnectedGitHubApps:
             if not reader.reads(repository):
                 continue
             try:
-                return await reader.connect(repository)
+                return await reader.connect(repository, repository_id)
             except (
                 GitHubUnavailableError,
                 GitHubAppNoAccessError,
@@ -179,17 +182,20 @@ class ConnectedGitHubApps:
         raise worst(refusals)
 
     async def confirm(self, issued: IssuedAccess, access: GitHubAppAccess) -> bool:
-        """Ask GitHub which repository is at the address git just read.
+        """Ask the GitHub that issued the token which repository is at the address git just read.
 
         Args:
             issued: What git read with.
             access: What ``connect`` returned.
 
         Returns:
-            True for the library's own.
+            True for the library's own; False also when the app was removed during the read: no
+            other app's GitHub is sent its token.
         """
-        readers = await self._readers(first=self._reading.get(access, access.client_id))
-        return await readers[0].confirm(issued, access)
+        for reader in await self._readers():
+            if reader.api.client_id == issued.client_id and reader.reads(issued.repository):
+                return await reader.confirm(issued, access)
+        return False
 
     async def _readers(self, *, first: str | None = None) -> list[GitHubAppReader]:
         """Read the store and return the readers of every app.

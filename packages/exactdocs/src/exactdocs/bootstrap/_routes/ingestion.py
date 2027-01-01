@@ -69,7 +69,8 @@ def include_library_routers(
 
         Returns:
             The account and a hash of its session: the same for the same browser until it signs
-            out, and of no use to sign in with.
+            out, and of no use to sign in with. Someone signed in without a session cookie, as
+            through Cloudflare Access, has the same one in every browser: that of their account.
         """
         token = request.cookies.get(SESSION_COOKIE)
         account = await session_caller(request, token)

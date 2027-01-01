@@ -13,11 +13,14 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from exactdocs.bootstrap._wire.git._github_app import wire_github_app
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.settings._github_app import GitHubAppSettings
+from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.identity.constants import SESSION_COOKIE
+from exactdocs.ingestion.models import GitHubAppRegistration, RepositoryUrl
 from fake_github_app import APP_NAME, APP_OWNER, CLIENT_ID, FakeGitHubApp, fake_github_app
 from fixture_repo import DocsRepo
 
@@ -413,6 +416,38 @@ async def test_an_app_on_another_github_never_reads_by_the_old_ids(
         assert other.git_seen == []
 
 
+async def test_a_token_goes_to_no_other_github_when_its_app_is_removed_during_a_read(
+    github: FakeGitHubApp, tmp_path: Path, docs_repo: DocsRepo
+) -> None:
+    engine = open_database(Settings())
+    await migrate(engine)
+    wired = wire_github_app(Settings(), engine)
+    url = RepositoryUrl.parse(github.clone_url("acme/docs"))
+    with fake_github_app(docs_repo.path, tmp_path / "other") as other:
+        other_id = other.add_app("other")
+        for server, client_id in ((other, other_id), (github, CLIENT_ID)):
+            await wired.store.save(
+                GitHubAppRegistration(
+                    base_url=server.url,
+                    client_id=client_id,
+                    private_key=server.pem,
+                    name=APP_NAME,
+                    page=server.page,
+                )
+            )
+        access = await wired.app.connect(url)
+        issued = await wired.app.issue(url, access)
+        assert await wired.app.confirm(issued, access)
+
+        await wired.store.delete(CLIENT_ID)
+        other.calls.clear()
+
+        assert not await wired.app.confirm(issued, access)
+        assert other.calls == []
+    await wired.client.aclose()
+    await engine.dispose()
+
+
 async def test_after_the_secret_key_changed_the_app_is_connected_again(
     demo_catalog: dict[str, str], github: FakeGitHubApp
 ) -> None:
@@ -587,6 +622,22 @@ async def test_the_repositories_of_an_app_are_listed_with_their_libraries(
     }
     # The token for it opens no contents.
     assert github.asked[-1] == {"permissions": {"metadata": "read"}}
+
+
+async def test_a_new_repository_under_a_library_s_old_name_is_not_that_library(
+    client: httpx.AsyncClient, github: FakeGitHubApp
+) -> None:
+    await _connect(client, github)
+    added = await _add(client, github, "acme/docs")
+    assert await _finished(client, added.json()["job_id"]) == "succeeded"
+    github.rename("acme/docs", "acme/handbook")
+    github.install("acme/docs").id = 4242
+
+    [installation] = (await _reach(client))["installations"]
+    assert {found["name"]: found["library"] for found in installation["repositories"]} == {
+        "acme/handbook": "/acme/docs",
+        "acme/docs": None,
+    }
 
 
 async def test_a_public_repository_added_without_the_app_is_a_library_too(

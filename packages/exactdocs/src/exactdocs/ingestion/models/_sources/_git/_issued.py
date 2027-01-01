@@ -17,3 +17,5 @@ class IssuedAccess:
     """The token; never printed."""
     expires_at: datetime
     """When GitHub stops accepting it."""
+    client_id: str
+    """The app GitHub issued it to: only that one's GitHub is ever sent the token."""

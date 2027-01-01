@@ -242,6 +242,29 @@ async def test_a_public_repository_that_took_the_old_name_is_never_read(
     assert github.git_seen[-1][1] is not None  # read with the token, so from the private one
 
 
+async def test_sending_the_app_again_keeps_the_library_on_its_repository(
+    client: httpx.AsyncClient, container: Container, github: FakeGitHubApp
+) -> None:
+    await _add(client, github, APP)
+    bound = await _stored(container, github)
+    github.rename("acme/docs", "acme/handbook")
+    shutil.copytree(github.root / "acme/handbook", github.root / "acme/docs")
+    github.install("acme/docs").id = 4242  # another one took the name, and the app reads it too
+
+    kept = await client.put(f"{LIBRARY}/credential", json={"credential": APP})
+    added = await client.post(f"{LIBRARY}/versions", json={"ref": "v1.4.0", "credential": APP})
+
+    assert (kept.status_code, added.is_success) == (200, True), (kept.text, added.text)
+    assert await _stored(container, github) == bound
+    github.repositories["acme/handbook"].installation = None  # the library's own is out of reach
+    for refused in (
+        await client.put(f"{LIBRARY}/credential", json={"credential": APP}),
+        await client.post(f"{LIBRARY}/versions", json={"ref": "v1.5.0", "credential": APP}),
+    ):
+        assert (refused.status_code, refused.json()["error"]) == (422, "github_app_no_access")
+    assert await _stored(container, github) == bound
+
+
 async def test_a_library_switches_to_the_app_and_its_token_is_deleted(
     client: httpx.AsyncClient, container: Container, github: FakeGitHubApp
 ) -> None:

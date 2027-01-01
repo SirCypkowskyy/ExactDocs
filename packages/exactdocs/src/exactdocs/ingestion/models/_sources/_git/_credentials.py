@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from exactdocs.ingestion.constants import OPENSSH_MAGIC
 from exactdocs.ingestion.constants._models import _LOOPBACK, _MAX_KEY, _MAX_TOKEN, _TOKEN_USER
 from exactdocs.ingestion.errors import CredentialProblem, InvalidCredentialError
+from exactdocs.ingestion.kinds import CredentialKind
 from exactdocs.ingestion.models._sources._git._urls import RepositoryUrl
 
 
@@ -125,6 +126,24 @@ GitSecret = AccessToken | DeployKey
 
 Credential = GitSecret | GitHubAppAccess
 """What a library stores; the GitHub App's is exchanged for a token before git runs."""
+
+
+def kind_of(credential: Credential) -> CredentialKind:
+    """Name what a repository is read with, for people.
+
+    Args:
+        credential: The library's credential.
+
+    Returns:
+        Its kind.
+    """
+    match credential:
+        case AccessToken():
+            return CredentialKind.TOKEN
+        case DeployKey():
+            return CredentialKind.SSH_KEY
+        case GitHubAppAccess():
+            return CredentialKind.GITHUB_APP
 
 
 def check_credential_fits(repository: RepositoryUrl, credential: GitSecret) -> None:

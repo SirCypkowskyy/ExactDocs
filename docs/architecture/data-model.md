@@ -173,6 +173,7 @@ erDiagram
     ingestion_library_credentials {
         text library PK "by value"
         text sealed "Fernet-encrypted token, key or GitHub App IDs"
+        text kind "token, ssh_key or github_app, NULL for an older token or key"
     }
     ingestion_github_apps {
         text client_id PK "GitHub's, public"

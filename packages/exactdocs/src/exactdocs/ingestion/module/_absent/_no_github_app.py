@@ -44,16 +44,17 @@ class NoGitHubApp:
         del repository, repository_id
         return GitHubAppMatch()
 
-    async def connect(self, repository: RepositoryUrl) -> Never:
+    async def connect(self, repository: RepositoryUrl, repository_id: int | None = None) -> Never:
         """Refuse: there is no app.
 
         Args:
             repository: The repository.
+            repository_id: GitHub's ID of it.
 
         Raises:
             GitHubAppNotConfiguredError: Always.
         """
-        del repository
+        del repository, repository_id
         raise GitHubAppNotConfiguredError
 
     async def issue(

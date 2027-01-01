@@ -3,6 +3,8 @@
 ``ingestion_github_apps`` has a row for each: the app and its private key, sealed with the
 instance's key under its own purpose. ``ingestion_github_app_setups`` remembers for an hour who
 started creating an app on GitHub; taking a row out is what makes GitHub's answer count once.
+``ingestion_library_credentials.kind`` says which libraries an app reads, without opening every
+credential; it is NULL for the tokens and deploy keys stored before.
 
 Revision ID: 4d8f2b6c91ae
 Revises: 9c3e5a7f1d24
@@ -18,6 +20,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    op.add_column("ingestion_library_credentials", sa.Column("kind", sa.Text))
     op.create_table(
         "ingestion_github_apps",
         sa.Column("client_id", sa.Text, primary_key=True),
@@ -36,3 +39,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("ingestion_github_app_setups")
     op.drop_table("ingestion_github_apps")
+    op.drop_column("ingestion_library_credentials", "kind")

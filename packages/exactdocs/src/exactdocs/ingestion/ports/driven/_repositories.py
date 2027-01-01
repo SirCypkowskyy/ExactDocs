@@ -126,11 +126,7 @@ class RepositoryTree(Protocol):
 
 
 class GitHubApp(Protocol):
-    """Read private repositories as the instance's GitHub Apps; raises the apps' errors.
-
-    A private app reads only the repositories of the account it belongs to, so an instance may
-    have one for each. Which one reads a repository is found here.
-    """
+    """Read private repositories as the instance's GitHub Apps, one or more for each account."""
 
     async def describe(self) -> Sequence[GitHubAppProfile]:
         """Say which apps there are, without asking GitHub.
@@ -158,18 +154,21 @@ class GitHubApp(Protocol):
 
         Args:
             repository: The repository.
-            repository_id: GitHub's ID of a library's repository; its address may be another's now.
+            repository_id: As in ``connect``.
 
         Returns:
             The app; nothing when a new one is needed.
         """
         ...
 
-    async def connect(self, repository: RepositoryUrl) -> GitHubAppAccess:
-        """Find an app installed on a repository, and GitHub's ID of that repository.
+    async def connect(
+        self, repository: RepositoryUrl, repository_id: int | None = None
+    ) -> GitHubAppAccess:
+        """Find an app installed on a repository; ``InvalidCredentialError`` when on no app's host.
 
         Args:
-            repository: The repository; ``InvalidCredentialError`` when on no app's host.
+            repository: The repository.
+            repository_id: The one a library is bound to, whatever is at the address now.
 
         Returns:
             What the library stores: IDs, no secret.

@@ -23,7 +23,7 @@ from exactdocs.ingestion.ports.driven import (
 from exactdocs.ingestion.ports.driving import EnqueueJob
 from exactdocs.ingestion.use_cases._access import require_role
 from exactdocs.ingestion.use_cases._busy import busy_refs
-from exactdocs.ingestion.use_cases._credentials import checked_credential
+from exactdocs.ingestion.use_cases._credentials import replacement_credential
 from exactdocs.ingestion.use_cases._imports._enqueue import enqueue_import
 from exactdocs.ingestion.use_cases._libraries._settings._saving import saving_settings
 from exactdocs_kernel import ValidationError
@@ -77,7 +77,9 @@ class AddVersionUseCase:
             await require_role(self.access, library, Access.ADMINISTER)
             PathSelection.of(command.include_paths, source.selection.exclude)
         existing = {v.ref: v for v in await self.sources.imported_versions(library)}
-        sent = await checked_credential(command.credential, source.url, self.github_app)
+        sent = await replacement_credential(
+            command.credential, library, source.url, vault=self.vault, github_app=self.github_app
+        )
         scope = source.url.credential_scope
         credential = sent or await self.vault.load(library, scope)
         refs = await self.remote.list_refs(source.url, credential=credential)

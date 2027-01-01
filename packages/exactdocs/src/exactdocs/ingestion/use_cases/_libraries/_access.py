@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import GetLibraryAccessQuery, LibraryAccess
 from exactdocs.ingestion.errors import CredentialsRequiredError, UnknownLibraryError
-from exactdocs.ingestion.models import Access, ProposedId
+from exactdocs.ingestion.models import Access, ProposedId, kind_of
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     CredentialVault,
@@ -12,7 +12,6 @@ from exactdocs.ingestion.ports.driven import (
     LibrarySources,
 )
 from exactdocs.ingestion.use_cases._access import require_role
-from exactdocs.ingestion.use_cases._credentials import kind_of
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

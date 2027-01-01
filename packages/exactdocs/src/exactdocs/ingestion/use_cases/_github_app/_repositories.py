@@ -1,5 +1,6 @@
 """List the repositories one of the instance's GitHub Apps reads."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -23,7 +24,8 @@ class ListAppRepositoriesUseCase:
         """Ask GitHub, and say which of the repositories are libraries already.
 
         A library that an app reads, whichever it is, is found by GitHub's ID of its repository, so
-        a renamed one is found too. Any other is found by its address.
+        a renamed one is found too, and another repository that took its old name is not taken for
+        it. Any other library is found by its address.
 
         Args:
             client_id: The app's client ID.
@@ -38,7 +40,9 @@ class ListAppRepositoriesUseCase:
             for read in await self.vault.read_by_apps()
             if urlsplit(read.scope).hostname == host
         }
-        by_address = await self._by_address(host)
+        by_address = await self._by_address(
+            host, {bound.casefold() for bound in libraries.values()}
+        )
         return AppRepositoriesOut(
             install_page=reach.install_page,
             installations=[
@@ -63,11 +67,12 @@ class ListAppRepositoriesUseCase:
             ],
         )
 
-    async def _by_address(self, host: str | None) -> dict[str, str]:
+    async def _by_address(self, host: str | None, bound: Collection[str]) -> dict[str, str]:
         """Find the libraries of a GitHub by where they come from.
 
         Args:
             host: The GitHub's host name.
+            bound: The libraries to leave out, case-folded: they are found by GitHub's ID.
 
         Returns:
             Each library's ID, by the lower-case ``owner/name`` of its repository.
@@ -79,5 +84,5 @@ class ListAppRepositoriesUseCase:
         return {
             "/".join(url.owner_and_name).lower(): library
             for url, library in urls
-            if url.hostname == host
+            if url.hostname == host and library.casefold() not in bound
         }
