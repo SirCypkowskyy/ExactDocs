@@ -94,6 +94,8 @@ class LostGitHubApp(StrEnum):
     """It was deleted on GitHub."""
     REFUSED = "refused"
     """GitHub does not accept its key."""
+    UNREADABLE = "unreadable"
+    """The instance's secret key has changed, so its key does not open."""
 
 
 class GitHubAppProblem(StrEnum):

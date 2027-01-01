@@ -3035,7 +3035,10 @@ export interface components {
              * @description Without an `app`: the name of the owner's app that does not work any more.
              */
             readonly lost?: string | null;
-            /** @description What happened to it. */
+            /**
+             * @description What happened to it. Without `lost`, `unreadable`: the instance's secret key has changed, so
+             *     none of its apps can be read and each is connected again.
+             */
             readonly lost_because?: components["schemas"]["LostGitHubApp"] | null;
             /**
              * Organization
@@ -5974,7 +5977,7 @@ export interface components {
          * @description Why an app the instance has does not work any more.
          * @enum {string}
          */
-        readonly LostGitHubApp: "deleted" | "refused";
+        readonly LostGitHubApp: "deleted" | "refused" | "unreadable";
         /**
          * ManualTagInfo
          * @description A tag set by hand, and the article path it was set on.

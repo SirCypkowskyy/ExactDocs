@@ -165,7 +165,8 @@ admins on a signed-in session: an API token gets 401, anyone else 403.
     - 422 `github_unavailable` only when GitHub did not answer about an app that may read the
       repository, and no other reads it.
     - Without an `app` a new one is needed. `lost` and `lost_because` (`deleted` or `refused`) then name
-      the owner's app that stopped working, and `organization` says whether the owner is an
+      the owner's app that stopped working. `unreadable`, without `lost`, means that the server's
+      secret key has changed, so its apps have to be connected again. `organization` says whether the owner is an
       organization, null when GitHub did not say.
 - `GET /github-apps/{client_id}/repositories` asks GitHub what an app reads now:
     - `install_page`: where people install the app.

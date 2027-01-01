@@ -12,6 +12,8 @@ export const appStepsMessages = defineMessages(
         another: (owner: string) => `Repositories of ${owner} need an app of their own.`,
         deleted: (app: string) => `${app} was deleted on GitHub. Connect another.`,
         refused: (app: string) => `GitHub refuses the key of ${app}. Connect it again, or another.`,
+        unreadable:
+          "This server's secret key has changed, so it can't read its app. Connect it again.",
       },
       install: {
         title: "Install it",
@@ -52,6 +54,8 @@ export const appStepsMessages = defineMessages(
         deleted: (app) => `Aplikację ${app} usunięto na GitHubie. Podłącz inną.`,
         refused: (app) =>
           `GitHub odrzuca klucz aplikacji ${app}. Podłącz ją ponownie albo podłącz inną.`,
+        unreadable:
+          "Zmienił się klucz tajny tego serwera, więc nie może on odczytać swojej aplikacji. Podłącz ją ponownie.",
       },
       install: {
         title: "Zainstaluj ją",

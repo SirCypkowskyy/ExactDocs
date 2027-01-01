@@ -116,7 +116,8 @@ class AppInstallationOut(Dto):
     lost: str | None = None
     """Without an `app`: the name of the owner's app that does not work any more."""
     lost_because: LostGitHubApp | None = None
-    """What happened to it."""
+    """What happened to it. Without `lost`, `unreadable`: the instance's secret key has changed, so
+    none of its apps can be read and each is connected again."""
     organization: bool | None = None
     """Without an `app`: whether the repository's owner is an organization, whose app is created
     in the organization's settings; false for a person, null when GitHub does not say."""

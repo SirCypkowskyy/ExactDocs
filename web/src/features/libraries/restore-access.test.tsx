@@ -99,6 +99,12 @@ describe("the way back to a repository that no app reads any more", () => {
     expect(screen.getByRole("list")).toBeInTheDocument();
   });
 
+  it("connects the app again after the server's secret key changed", async () => {
+    renderRestore({ place: { ...NEEDS_ONE, lost_because: "unreadable" } }, { refusals: 1 });
+    expect(await screen.findByText(/secret key has changed.*Connect it again/)).toBeInTheDocument();
+    expect(screen.getByText("Connect one for acme on https://github.com")).toBeInTheDocument();
+  });
+
   it("says when someone suspended the app, and links to where that is undone", async () => {
     renderRestore({ place: { ...MISSING, suspended: true } });
     const resume = await screen.findByRole("link", { name: /Unsuspend on GitHub/ });

@@ -3,8 +3,9 @@
 from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import AppInstallationOut, AppInstallationQuery
+from exactdocs.ingestion.errors import GitHubAppUnreadableError
 from exactdocs.ingestion.kinds import LostGitHubApp
-from exactdocs.ingestion.models import RepositoryUrl
+from exactdocs.ingestion.models import GitHubAppMatch, RepositoryUrl
 from exactdocs.ingestion.ports.driven import CredentialVault, GitHubApp, GitHubAppRegistrar
 from exactdocs.ingestion.use_cases._github_app._known_githubs import KnownGitHubs
 from exactdocs.ingestion.use_cases._github_app._libraries._ids import RepositoryIds
@@ -33,15 +34,20 @@ class CheckAppInstallationUseCase:
         repository = RepositoryUrl.parse(query.url)
         library, ids = query.library, RepositoryIds(vault=self.vault)
         repository_id = None if library is None else await ids.of(library, repository)
-        found = await self.github_app.find(repository, repository_id)
+        because: LostGitHubApp | None = None
+        try:
+            found = await self.github_app.find(repository, repository_id)
+        except GitHubAppUnreadableError:  # which one it was is not known: connecting one helps
+            found, because = GitHubAppMatch(), LostGitHubApp.UNREADABLE
         if found.app is None:
             owner, _ = repository.owner_and_name
             known = KnownGitHubs(github_app=self.github_app, registrar=self.registrar)
-            because = LostGitHubApp.DELETED if found.deleted else LostGitHubApp.REFUSED
+            if found.lost:
+                because = LostGitHubApp.DELETED if found.deleted else LostGitHubApp.REFUSED
             return AppInstallationOut(
                 installed=False,
                 lost=(found.lost.name or found.lost.client_id) if found.lost else None,
-                lost_because=because if found.lost else None,
+                lost_because=because,
                 organization=await known.is_organization(repository.credential_scope, owner),
             )
         return AppInstallationOut(

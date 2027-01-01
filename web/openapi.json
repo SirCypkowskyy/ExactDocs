@@ -16228,7 +16228,7 @@
                 "type": "null"
               }
             ],
-            "description": "What happened to it."
+            "description": "What happened to it. Without `lost`, `unreadable`: the instance's secret key has changed, so\nnone of its apps can be read and each is connected again."
           },
           "organization": {
             "anyOf": [
@@ -21175,7 +21175,8 @@
         "type": "string",
         "enum": [
           "deleted",
-          "refused"
+          "refused",
+          "unreadable"
         ],
         "title": "LostGitHubApp",
         "description": "Why an app the instance has does not work any more."

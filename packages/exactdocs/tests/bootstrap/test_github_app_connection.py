@@ -461,6 +461,8 @@ async def test_after_the_secret_key_changed_the_app_is_connected_again(
         assert (shown["origin"], shown["base_url"], shown["unreadable"]) == ("web_ui", None, True)
         assert shown["client_id"] == CLIENT_ID
         assert await _check(client, github) == (422, "github_app_unreadable")
+        place = await _place(client, github, "acme/docs")
+        assert (place["app"], place["lost"], place["lost_because"]) == (None, None, "unreadable")
         await _connect(client, github)
         assert await _check(client, github) == (200, None)
 

@@ -113,6 +113,7 @@ function useConnectHint(connected: boolean, { url, place, another }: Where) {
   if (place?.lost) {
     return place.lost_because === "deleted" ? t.deleted(place.lost) : t.refused(place.lost);
   }
+  if (place?.lost_because === "unreadable") return t.unreadable;
   const owner = ownerAndName(url)?.owner;
   return owner && another ? t.another(owner) : t.hint;
 }
