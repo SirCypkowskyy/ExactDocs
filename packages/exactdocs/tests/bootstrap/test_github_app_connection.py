@@ -666,6 +666,18 @@ async def test_every_page_of_the_repositories_is_listed(
     assert names == sorted(names)
 
 
+async def test_every_account_an_app_is_installed_on_is_listed(
+    client: httpx.AsyncClient, github: FakeGitHubApp
+) -> None:
+    await _connect(client, github)
+    for number in range(100):
+        github.install(f"acme/r{number:03}", installation=1000 + number)
+
+    installations = (await _reach(client))["installations"]
+    names = {found["name"] for each in installations for found in each["repositories"]}
+    assert len(installations) == len(names) == 101
+
+
 async def test_an_app_that_reads_nothing_says_why(
     client: httpx.AsyncClient, github: FakeGitHubApp
 ) -> None:

@@ -8,6 +8,7 @@ from exactdocs.ingestion.adapters.driven.github_app._answers import answered, li
 from exactdocs.ingestion.adapters.driven.github_app._reader import GitHubAppReader
 from exactdocs.ingestion.constants._secrets import (
     APP_INSTALLATIONS,
+    APP_INSTALLATIONS_AT_ONCE,
     APP_REPOSITORIES,
     APP_REPOSITORY_PAGES,
 )
@@ -31,8 +32,19 @@ async def ask_reach(reader: GitHubAppReader) -> GitHubAppReach:
     """
     app = await reader.ask()
     url = f"{reader.api.api_url}/app/installations?per_page={APP_INSTALLATIONS}"
-    found = listed(await reader.api.call("GET", url))
-    installations = await asyncio.gather(*(_installation(reader, each) for each in found))
+    found, page, turns = {}, 1, asyncio.Semaphore(APP_INSTALLATIONS_AT_ONCE)
+    while True:
+        shown = listed(await reader.api.call("GET", f"{url}&page={page}"))
+        found |= {number(each, "id"): each for each in shown}
+        if len(shown) < APP_INSTALLATIONS:
+            break
+        page += 1
+
+    async def describe(each: dict[str, Any]) -> AppInstallation:
+        async with turns:
+            return await _installation(reader, each)
+
+    installations = await asyncio.gather(*map(describe, found.values()))
     return GitHubAppReach(
         base_url=reader.base_url,
         install_page=f"{app.page}/installations/new",

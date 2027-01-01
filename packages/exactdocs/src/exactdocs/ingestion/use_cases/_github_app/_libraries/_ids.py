@@ -1,9 +1,8 @@
 """Say which repository a library is read from, by GitHub's ID."""
 
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
-from exactdocs.ingestion.models import RepositoryUrl
+from exactdocs.ingestion.models import RepositoryUrl, is_on_github
 from exactdocs.ingestion.ports.driven import CredentialVault
 
 
@@ -27,6 +26,6 @@ class RepositoryIds:
         wanted = library.casefold()
         for read in await self.vault.read_by_apps():
             if read.library.casefold() == wanted:
-                same = urlsplit(read.scope).hostname == repository.hostname
+                same = is_on_github(read.scope, repository.credential_scope)
                 return read.access.repository_id if same else None
         return None

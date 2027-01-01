@@ -12,10 +12,12 @@ from exactdocs.ingestion.models import (
     GitHubAppProfile,
     GitHubAppReach,
     KnownLibrary,
+    RepositoryUrl,
     is_on_github,
 )
 from exactdocs.ingestion.ports.driven import CredentialVault, GitHubApp, KnownLibraries
 from exactdocs.ingestion.use_cases import ListAppRepositoriesUseCase, ListGitHubAppsUseCase
+from exactdocs.ingestion.use_cases._github_app._libraries._ids import RepositoryIds
 from exactdocs.ingestion.use_cases._github_app._libraries._owners import RepositoryOwners
 
 HERE, THERE = "https://git.example.com", "https://git.example.com:8443"
@@ -98,4 +100,16 @@ async def test_a_repository_is_no_library_of_another_server_on_the_same_host() -
 
 def test_an_ssh_address_is_on_the_github_of_its_host() -> None:
     assert is_on_github("ssh://git.example.com:2222", THERE)
+    assert is_on_github(THERE, "ssh://git.example.com:2222")
     assert not is_on_github("ssh://github.com", THERE)
+
+
+async def test_an_id_is_that_of_the_server_the_address_is_on() -> None:
+    gone = GitHubAppAccess(client_id="gone", installation_id=7, repository_id=42)
+    library = AppLibrary(library="/acme/docs", scope=HERE, access=gone)
+    ids = RepositoryIds(vault=cast("CredentialVault", Instance(apps=[], libraries=[library])))
+    found = {
+        host: await ids.of("/Acme/docs", RepositoryUrl.parse(f"{host}/acme/docs"))
+        for host in (HERE, THERE, "ssh://git@git.example.com:2222")
+    }
+    assert found == {HERE: 42, THERE: None, "ssh://git@git.example.com:2222": 42}

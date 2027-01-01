@@ -49,6 +49,12 @@ def _key() -> RSAKey:
 type Reply = tuple[int, Mapping[str, str], Mapping[str, Any] | list[dict[str, Any]]]
 
 
+def _page(found: list[dict[str, Any]], query: dict[str, list[str]]) -> list[dict[str, Any]]:
+    """The page of a list that a query asks for."""
+    size, page = (int(query.get(name, [default])[0]) for name, default in PAGE.items())
+    return found[(page - 1) * size : page * size]
+
+
 @dataclass(slots=True)
 class FakeRepository:
     """A repository of the server, and the app's installation on it."""
@@ -241,7 +247,8 @@ class FakeGitHubApp:
             return self._opened(authorization.removeprefix("Bearer "), parse_qs(query))
         if match := re.fullmatch(r"/repos/([^/]+/[^/]+)", path):
             return self._repository(match[1].lower(), authorization.removeprefix("Bearer "))
-        return self._to_an_app(path, authorization, body)
+        status, headers, found = self._to_an_app(path, authorization, body)
+        return status, headers, _page(found, parse_qs(query)) if isinstance(found, list) else found
 
     def _to_an_app(self, path: str, authorization: str, body: dict[str, Any]) -> Reply:
         """Answer a call that needs an app's proof."""
@@ -302,9 +309,8 @@ class FakeGitHubApp:
             for name, r in self.repositories.items()
             if r.id in self.opens[token]
         ]
-        size, page = (int(query.get(name, [default])[0]) for name, default in PAGE.items())
-        shown = found[(page - 1) * size : page * size]
-        return HTTPStatus.OK, {}, {"total_count": len(found), "repositories": shown}
+        more = {"total_count": len(found), "repositories": _page(found, query)}
+        return HTTPStatus.OK, {}, more
 
     def _installations(self, client_id: str) -> list[dict[str, Any]]:
         """List where an app is installed: on its owner's account, or nowhere."""

@@ -30,8 +30,10 @@ API_VERSION: Final[str] = "2022-11-28"
 MOVED_REPOSITORY: Final[re.Pattern[str]] = re.compile(r"/repositories/(\d+)/installation")
 """The end of the address GitHub redirects a renamed repository's lookup to: its ID."""
 
-APP_INSTALLATIONS: Final[int] = 10
-"""How many accounts of an app are looked at: a private one is on its owner's only."""
+APP_INSTALLATIONS: Final[int] = 100
+"""How many accounts of an app GitHub gives at once: its limit."""
+APP_INSTALLATIONS_AT_ONCE: Final[int] = 10
+"""How many of them are looked at side by side; a private app is on its owner's only."""
 APP_REPOSITORIES: Final[int] = 100
 """How many repositories of an installation GitHub gives at once: its limit."""
 APP_REPOSITORY_PAGES: Final[int] = 10
