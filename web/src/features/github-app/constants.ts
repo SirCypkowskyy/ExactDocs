@@ -7,7 +7,7 @@ export const GITHUB_DOT_COM = "https://github.com/";
 export const RETURN_PATH = "/github-app";
 
 /** The login of a person or an organization, as the server checks it. */
-export const ACCOUNT = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const ACCOUNT = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 
 /** How many repositories of an app are listed before the rest is asked for. */
 export const REPOSITORIES_SHOWN = 8;

@@ -70,7 +70,9 @@ class Repositories:
                 vault=fallbacks.vault,
                 access=access,
             ),
-            list_repository_refs=ListRepositoryRefsUseCase(remote=remote, github_app=github_app),
+            list_repository_refs=ListRepositoryRefsUseCase(
+                remote=remote, github_app=github_app, vault=fallbacks.vault
+            ),
             preview_repository=PreviewRepositoryUseCase(
                 remote=remote, tree=tree or NoTree(), github_app=github_app
             ),

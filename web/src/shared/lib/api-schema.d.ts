@@ -5876,6 +5876,12 @@ export interface components {
              * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
             readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
+            /**
+             * Library
+             * @description The library that comes from it, if there is one: with a GitHub App, the refs are those of the
+             *     repository the library is read from, also when it was renamed and `url` is another one's now.
+             */
+            readonly library?: string | null;
         };
         /**
          * ListedVersion

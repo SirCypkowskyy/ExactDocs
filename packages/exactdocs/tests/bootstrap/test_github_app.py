@@ -256,6 +256,19 @@ async def test_sending_the_app_again_keeps_the_library_on_its_repository(
 
     assert (kept.status_code, added.is_success) == (200, True), (kept.text, added.text)
     assert await _stored(container, github) == bound
+
+    # The refs to choose from are the library's own, not those of the one at its old address.
+    git("branch", "another", cwd=github.root / "acme/docs")
+    asked = {"url": github.clone_url("acme/docs"), "credential": APP}
+
+    async def branches(**more: str) -> list[str]:
+        listed = await client.post("/api/v1/repositories/refs", json={**asked, **more})
+        assert listed.status_code == 200, listed.text
+        return [branch["name"] for branch in listed.json()["branches"]]
+
+    assert "another" in await branches()
+    assert "another" not in await branches(library="/acme/docs")
+
     github.repositories["acme/handbook"].installation = None  # the library's own is out of reach
     for refused in (
         await client.put(f"{LIBRARY}/credential", json={"credential": APP}),

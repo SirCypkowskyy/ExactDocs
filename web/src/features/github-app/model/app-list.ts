@@ -50,23 +50,32 @@ type Repository = AppRepositories["installations"][number]["repositories"][numbe
 /** An account, and what the apps on it read there. */
 interface Account {
   name: string;
+  /** The GitHub it is on. */
+  host: string;
   repositories: Repository[];
 }
 
+/** Tells accounts apart: two GitHubs may each have one of the same name. */
+export const accountKey = (host: string, name: string) => `${host}/${name}`.toLowerCase();
+
 /** The repositories of all apps by account; one that two apps read is there once. */
 export function accountsOf(reaches: readonly AppReach[]): Account[] {
-  const accounts = new Map<string, Map<string, Repository>>();
+  const accounts = new Map<string, Account & { known: Set<string> }>();
   for (const reach of reaches) {
-    for (const { account, repositories } of reach.lost ? [] : reach.installations) {
-      const known = accounts.get(account) ?? new Map<string, Repository>();
-      for (const repository of repositories) known.set(repository.url, repository);
-      accounts.set(account, known);
+    for (const { account: name, repositories } of reach.lost ? [] : reach.installations) {
+      for (const repository of repositories) {
+        const { host } = new URL(repository.url);
+        const key = accountKey(host, name);
+        const account = accounts.get(key) ?? { name, host, repositories: [], known: new Set() };
+        if (!account.known.has(repository.url)) account.repositories.push(repository);
+        account.known.add(repository.url);
+        accounts.set(key, account);
+      }
     }
   }
-  return [...accounts]
-    .map(([name, known]) => ({ name, repositories: [...known.values()] }))
-    .filter(({ repositories }) => repositories.length > 0)
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  return [...accounts.values()].toSorted(
+    (a, b) => a.name.localeCompare(b.name) || a.host.localeCompare(b.host),
+  );
 }
 
 /** Whether another app belongs to the same account of the same GitHub. */

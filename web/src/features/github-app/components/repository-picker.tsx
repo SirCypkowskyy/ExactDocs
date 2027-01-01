@@ -17,13 +17,17 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { accountGroup, quietLink } from "../constants";
 import { useAccounts } from "../hooks/use-app-repositories";
 import { repositoryMessages } from "../messages/repositories";
+import { accountKey } from "../model/app-list";
 
 /** The name of an account, and whose it is when GitHub said so. */
 function AccountHeading({
   name,
+  host,
   organization,
 }: {
   name: string;
+  /** Said when the accounts are on several GitHubs. */
+  host: string | undefined;
   organization: boolean | null | undefined;
 }) {
   const t = useMessages(repositoryMessages).picker;
@@ -32,6 +36,7 @@ function AccountHeading({
     <span className="flex items-center gap-2">
       {organization != null && <Icon aria-hidden="true" className="size-4 shrink-0" />}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>{" "}
+      {host && <span className="shrink-0 text-small font-normal">{host}</span>}{" "}
       {organization != null && (
         <span className="shrink-0 text-small font-normal text-muted-foreground">
           {organization ? t.organization : t.personal}
@@ -57,11 +62,17 @@ export function RepositoryPicker({
   const { data } = useQuery(gitHubAppsQueryOptions());
   const readable = data?.apps.filter((app) => !app.unreadable) ?? [];
   /** An app is private to its owner: the account it reads is that one. */
-  const kinds = new Map(readable.map((app) => [app.owner?.toLowerCase(), app.organization]));
+  const kinds = new Map(
+    readable.map(({ base_url, owner, organization }) => [
+      base_url && owner && accountKey(new URL(base_url).host, owner),
+      organization,
+    ]),
+  );
   const { loading, accounts } = useAccounts(
     readable.map((app) => app.client_id),
     open,
   );
+  const severalHosts = new Set(accounts.map((account) => account.host)).size > 1;
   if (readable.length === 0) return null;
   return (
     <Popover
@@ -89,21 +100,22 @@ export function RepositoryPicker({
           <CommandList label={t.label}>
             {loading && <Skeleton className="m-1 h-16" aria-label={t.loading} />}
             {!loading && <CommandEmpty>{accounts.length ? t.none : t.empty}</CommandEmpty>}
-            {accounts.map((account) => (
+            {accounts.map(({ name: owner, host, repositories }) => (
               <CommandGroup
-                key={account.name}
+                key={accountKey(host, owner)}
                 className={accountGroup}
                 heading={
                   <AccountHeading
-                    name={account.name}
-                    organization={kinds.get(account.name.toLowerCase())}
+                    name={owner}
+                    host={severalHosts ? host : undefined}
+                    organization={kinds.get(accountKey(host, owner))}
                   />
                 }
               >
-                {account.repositories.map(({ name, url, library, private: isPrivate }) => (
+                {repositories.map(({ name, url, library, private: isPrivate }) => (
                   <CommandItem
                     key={url}
-                    value={name}
+                    value={severalHosts ? `${name} ${host}` : name}
                     disabled={Boolean(library)}
                     className="scroll-mt-10 pl-8"
                     onSelect={() => {

@@ -69,6 +69,8 @@ Patterns are repo-relative and case-sensitive, never absolute or with `..`.
 
     Body `url`, optional `credential`. Gives the same answer for a private repository. The
     credential travels in the body, never in a URL, and is not stored.
+    With a GitHub App, `library` names the library that comes from `url`: the refs are then those of
+    the repository it is read from, also when that one was renamed.
 
 === "`POST /repositories/preview`"
 

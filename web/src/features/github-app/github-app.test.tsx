@@ -7,6 +7,7 @@ import { GITHUB_APP_KEY } from "@/shared/config/query-keys";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { ConnectApp, GitHubAppPage, parseSetupReturn, useSetupReturn } from "./index";
+import { validateSetup } from "./model/app";
 
 const PEM = `-----BEGIN RSA PRIVATE KEY-----\n${"QUJD".repeat(16)}\n-----END RSA PRIVATE KEY-----`;
 const APP = {
@@ -208,6 +209,18 @@ describe("creating the app on GitHub", () => {
       fields: { manifest: '{"name":"ExactDocs 1a2b"}' },
     });
     expect(document.querySelector("input[name=manifest]")).toBeNull();
+  });
+
+  it.each([
+    ["a", true],
+    ["acme-inc", true],
+    ["a".repeat(39), true],
+    ["a".repeat(40), false],
+    ["acme-", false],
+    ["-acme", false],
+  ])("takes the account %s as the server does (%s)", (account, taken) => {
+    const { account: refused } = validateSetup({ account, address: "https://github.com/" }, "en");
+    expect(refused === undefined).toBe(taken);
   });
 
   it("goes to GitHub without waiting for anything else to load", async () => {

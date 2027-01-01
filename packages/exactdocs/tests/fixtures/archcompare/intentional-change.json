@@ -33,6 +33,7 @@
     "openapi.components.schemas.ListRepositoryRefsQuery.properties.credential.anyOf[0].discriminator.mapping.github_app",
     "openapi.components.schemas.ListRepositoryRefsQuery.properties.credential.anyOf[0].oneOf",
     "openapi.components.schemas.ListRepositoryRefsQuery.properties.credential.description",
+    "openapi.components.schemas.ListRepositoryRefsQuery.properties.library",
     "openapi.components.schemas.LostGitHubApp",
     "openapi.components.schemas.PreviewRepositoryCommand.properties.credential.anyOf[0].discriminator.mapping.github_app",
     "openapi.components.schemas.PreviewRepositoryCommand.properties.credential.anyOf[0].oneOf",
@@ -55,5 +56,5 @@
     "openapi_bytes",
     "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261230_4d8f2b6c91ae_ingestion_github_app.py"
   ],
-  "sha256": "ac3930d5a58db1a18818e655ae6842b2e9bc135e6d3021c22573418fa27e8678"
+  "sha256": "734165a5a0d8d46c6ebcf098216f8b64788d15530e66292151bd63bb05f8eb13"
 }

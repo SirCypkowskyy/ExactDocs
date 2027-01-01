@@ -39,7 +39,7 @@ function serve(apps: Record<string, object[] | null>, more: object = {}) {
       if (path === "") {
         const listed = Object.keys(apps).map((client_id) => ({
           client_id,
-          base_url: "https://github.com",
+          base_url: client_id === "ghe" ? "https://git.example.com" : "https://github.com",
           owner: client_id === "b" ? "Umbrella" : "acme",
           organization: client_id === "b",
           unreadable: false,
@@ -107,6 +107,21 @@ describe("picking a repository the apps read", () => {
     await userEvent.keyboard("{Enter}");
     expect(onPick).toHaveBeenCalledExactlyOnceWith("https://github.com/umbrella/handbook", true);
     await waitFor(() => expect(screen.queryByRole("combobox")).toBeNull());
+  });
+
+  it("says which GitHub each is on when the apps are on several", async () => {
+    const there = { url: "https://git.example.com/acme/api" };
+    serve({ a: [ACME], ghe: [installation("acme", [repository("acme/api", there)])] });
+    const onPick = renderPicker();
+    await open();
+    await screen.findByRole("group", { name: "acme git.example.com Personal account" });
+    expect(
+      screen.getByRole("group", { name: "acme github.com Personal account" }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard("acme/api example");
+    await waitFor(() => expect(options()).toEqual(["api"]));
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(there.url, true);
   });
 
   it("tells a public repository from a private one", async () => {

@@ -194,6 +194,9 @@ class ListRepositoryRefsQuery(Dto):
     """The repository URL; its schema description is ``_URL_DESCRIPTION``."""
     credential: CredentialIn | None = Field(default=None, description=_CREDENTIAL_DESCRIPTION)
     """The credential of a private repository; it is used for this call only, never stored."""
+    library: str | None = Field(default=None, min_length=1, max_length=200)
+    """The library that comes from it, if there is one: with a GitHub App, the refs are those of the
+    repository the library is read from, also when it was renamed and `url` is another one's now."""
 
 
 class RefOut(Dto):

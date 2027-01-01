@@ -247,6 +247,7 @@ export function AddVersionForm({
           <RefPicker
             url={library.source_url}
             credential={listedWith ?? (byApp && operator ? GITHUB_APP : undefined)}
+            library={listedWith ? undefined : library.id}
             explainRefusal={listRefused}
             unlisted={isPrivate ? (byApp ? t.unlistedApp : t.unlisted) : undefined}
             choice={choice}

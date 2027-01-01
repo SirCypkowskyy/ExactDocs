@@ -436,7 +436,11 @@ describe("adding a version of a library read with the GitHub App", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add version" }));
     expect(await screen.findByText("Importing v2.0.0")).toBeInTheDocument();
     const sent = calls.filter((c) => c.method === "POST").map((c) => c.body);
-    expect(sent).toEqual([{ url: HTTPS, credential: APP }, { ref: "v2.0.0" }]);
+    // The library tells which repository is meant: another one may have the address by now.
+    expect(sent).toEqual([
+      { url: HTTPS, credential: APP, library: "/acme/docs" },
+      { ref: "v2.0.0" },
+    ]);
   });
 
   it("lets anyone else type the version", async () => {

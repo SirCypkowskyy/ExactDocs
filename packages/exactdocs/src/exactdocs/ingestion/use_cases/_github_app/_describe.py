@@ -24,8 +24,9 @@ class ListGitHubAppsUseCase:
         """Read what is configured or stored; GitHub is not asked, so a form need not wait.
 
         A library whose app is not known any more, or was not stored with it, may be read with any
-        app of the account that owns its repository: it counts for each of them, and wherever an
-        account is not known, so that removing one does not hide that a library may stop.
+        app of the account that owns its repository, on the same GitHub: it counts for each of them,
+        and wherever an account is not known, so that removing one does not hide that a library may
+        stop.
 
         Returns:
             The apps, without their keys.
@@ -34,10 +35,8 @@ class ListGitHubAppsUseCase:
         counts = Counter(read.access.client_id for read in read_by_apps)
         apps = await self.github_app.describe()
         known = {app.client_id for app in apps}
-        orphans = [
-            read.library.casefold() for read in read_by_apps if read.access.client_id not in known
-        ]
-        owners = await self.owners.of(orphans)
+        orphans = [read for read in read_by_apps if read.access.client_id not in known]
+        owners = await self.owners.of([read.library for read in orphans])
         return GitHubAppsOut(
             apps=[
                 GitHubAppOut(
@@ -53,10 +52,8 @@ class ListGitHubAppsUseCase:
                     unreadable=not app.readable,
                     libraries=counts[app.client_id]
                     + sum(
-                        app.owner is None
-                        or library not in owners
-                        or app.belongs_to(owners[library])
-                        for library in orphans
+                        read.may_be_read_with(app, owners.get(read.library.casefold()))
+                        for read in orphans
                     ),
                 )
                 for app in apps
