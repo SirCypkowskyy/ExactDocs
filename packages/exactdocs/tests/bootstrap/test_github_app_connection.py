@@ -851,6 +851,31 @@ async def test_a_library_counts_for_the_app_that_took_it_over(
     assert (await client.get("/api/v1/jobs/latest")).json()["no_access"] == []
 
 
+@pytest.mark.parametrize("another", [False, True])
+async def test_an_installation_that_is_gone_is_asked_about_once(
+    client: httpx.AsyncClient, github: FakeGitHubApp, *, another: bool
+) -> None:
+    await _connect(client, github)
+    added = await _add(client, github, "acme/docs")
+    assert await _finished(client, added.json()["job_id"]) == "succeeded"
+    if another:  # else the same app, installed again
+        github.repositories["acme/docs"].app = github.add_app("ACME")
+        details = _details(github, client_id=github.repositories["acme/docs"].app)
+        await client.put(APPS, json=details)
+    github.repositories["acme/docs"].installation = 8
+
+    async def asked_about_the_old_one() -> bool:
+        github.opens.clear()  # every token has to be a new one
+        github.calls.clear()
+        synced = await client.post("/api/v1/libraries/acme/docs/sync")
+        assert synced.is_success, synced.text
+        assert any("/installations/8/" in call for call in github.calls)
+        return any("/installations/7/" in call for call in github.calls)
+
+    assert await asked_about_the_old_one()
+    assert not await asked_about_the_old_one()
+
+
 async def _libraries(client: httpx.AsyncClient) -> dict[str, int]:
     apps = (await client.get(APPS)).json()["apps"]
     return {app["client_id"]: app["libraries"] for app in apps}

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import { type FormEvent, type ReactNode, useCallback, useRef, useState } from "react";
+import { type FormEvent, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EMPTY_CREDENTIAL, GITHUB_APP } from "@/shared/config/credentials";
 import {
@@ -8,162 +8,23 @@ import {
   type CredentialDraft,
   credentialKindFor,
   credentialOf,
-  type SecretKind,
   validateCredential,
 } from "@/shared/lib/credentials";
 import { refreshGitHubApps } from "@/shared/lib/github-app/queries";
-import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
+import { common, useLanguage } from "@/shared/lib/i18n";
 import { type RefChoice, refToSend } from "@/shared/lib/refs";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { Button } from "@/shared/ui/button";
-import { CredentialField } from "@/shared/ui/credential-field";
 import { FormAlert } from "@/shared/ui/form-alert";
-import { GitHubAppInstallLink } from "@/shared/ui/github-app/install-link";
 import { RefPicker } from "@/shared/ui/ref-picker";
 import { accessQueryOptions, addVersion, refreshLibraries } from "../../api/settings";
+import { refField, useRefusals } from "../../hooks/use-refusals";
 import { versionsMessages } from "../../messages/versions";
 import { explainAddVersion } from "../../model/explain";
 import type { AddedVersion, Problem } from "../../model/settings";
 import { AccessGate } from "../access/access-gate";
 import type { Props } from "./props";
-
-/** A refusal's words, with the way out when the answer is on GitHub or elsewhere on this page. */
-function fieldMessage(p: Problem, library: string): ReactNode {
-  if (p.install) {
-    return (
-      <>
-        {p.message} <GitHubAppInstallLink library={library} />
-      </>
-    );
-  }
-  if (!p.jump) return p.message;
-  return (
-    <>
-      {p.message}{" "}
-      <a href={p.jump.href} className="underline underline-offset-2">
-        {p.jump.label}
-      </a>
-      .
-    </>
-  );
-}
-
-/** What an app was refused for, and the way on without it: a token or key, once `onInstead`. */
-function AppRefusal({
-  problem,
-  library,
-  kind,
-  onInstead,
-}: {
-  problem: Problem;
-  library: string;
-  /** What its address takes; undefined: neither. */
-  kind: SecretKind | undefined;
-  onInstead: () => void;
-}) {
-  const t = useMessages(versionsMessages);
-  return (
-    <>
-      {fieldMessage(problem, library)}{" "}
-      {kind && (
-        <button
-          type="button"
-          onClick={onInstead}
-          className="rounded underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {t.instead[kind]}
-        </button>
-      )}
-    </>
-  );
-}
-
-/** The field a ref error belongs to: the typed ref when it is shown, else the picker. */
-const refField = () => document.getElementById("ref-typed") ?? document.getElementById("ref");
-
-const credentialField = () => document.getElementById("version-credential");
-/** A replacement that does not even list the refs would not import either: say so now. */
-const listProblem = (p: Problem, library: string) =>
-  p.field === "credential" || p.install ? fieldMessage(p, library) : undefined;
-
-/** What was refused, and where the form says so. */
-function useRefusals(
-  library: string,
-  kind: SecretKind | undefined,
-  { byApp, isPrivate }: { byApp: boolean; isPrivate: boolean | undefined },
-) {
-  const focusAfterRender = useFocusAfterRender();
-  const [fieldError, setFieldError] = useState<ReactNode>();
-  const [credentialError, setCredentialError] = useState<Problem>();
-  const [problem, setProblem] = useState<Problem>();
-  const [askCredential, setAskCredential] = useState(false);
-  const showCredential = Boolean(kind && ((isPrivate && !byApp) || askCredential));
-  // A library stays with the app, also once that was refused, until someone asks for the box.
-  const withApp = byApp && !showCredential;
-
-  function takeSecret() {
-    setAskCredential(true);
-    setCredentialError(undefined);
-    focusAfterRender(credentialField);
-  }
-
-  function refuse(p: Problem) {
-    if (!p.field) {
-      setProblem(p);
-      return;
-    }
-    setProblem(undefined);
-    const secret = p.field === "credential";
-    setFieldError(secret ? undefined : fieldMessage(p, library));
-    setCredentialError(secret ? p : undefined);
-    setAskCredential((was) => was || (secret && !withApp));
-    // In the commit that shows the error, never a frame later.
-    focusAfterRender(secret && !withApp ? credentialField : refField);
-  }
-
-  return {
-    showCredential,
-    withApp,
-    problem,
-    setProblem,
-    fieldError,
-    setFieldError,
-    credentialError,
-    setCredentialError,
-    takeSecret,
-    refuse,
-  };
-}
-
-/** The box for a token or key that replaces what the library is read with. */
-function ReplacementField({
-  library,
-  kind,
-  problem,
-  stored,
-  ...field
-}: {
-  library: string;
-  kind: SecretKind;
-  draft: CredentialDraft;
-  problem: Problem | undefined;
-  /** A token or key is stored already, so this one may stay empty. */
-  stored: boolean | undefined;
-  onChange: (draft: CredentialDraft) => void;
-  onCommit: () => void;
-}) {
-  const t = useMessages(versionsMessages);
-  return (
-    <CredentialField
-      id="version-credential"
-      kind={kind}
-      error={problem?.message}
-      errorAction={problem?.install && <GitHubAppInstallLink library={library} />}
-      hint={stored ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint}
-      {...field}
-    />
-  );
-}
+import { AppRefusal, FieldMessage, ReplacementField } from "./refusals";
 
 export function AddVersionForm({
   owner,
@@ -208,7 +69,7 @@ export function AddVersionForm({
     setCredentialError,
     takeSecret,
     refuse,
-  } = useRefusals(`/${owner}/${repo}`, kind, { byApp, isPrivate });
+  } = useRefusals(kind, { byApp, isPrivate });
 
   function typedCredential(): { credential?: Credential; error?: string } {
     if (!kind || !showCredential || !draft.secret.trim()) return {};
@@ -233,11 +94,21 @@ export function AddVersionForm({
   );
 
   const unavailable = useCallback(() => setChoice({ kind: "other" }), []);
+  // A replacement that does not even list the refs would not import either: say so now.
   const listRefused = (error: unknown) => {
     const p = explainAddVersion(error, "", kind, language);
     // The refusal of the import says the same already.
     if (credentialError?.message === p.message) return t.notListed;
-    return withApp && p.field ? appRefusal(p) : listProblem(p, `/${owner}/${repo}`);
+    if (withApp && p.field) return appRefusal(p);
+    return (
+      (p.field === "credential" || p.install) && (
+        <FieldMessage problem={p} library={`/${owner}/${repo}`} />
+      )
+    );
+  };
+  const refused = () => {
+    if (fieldError) return <FieldMessage problem={fieldError} library={`/${owner}/${repo}`} />;
+    return withApp && credentialError && appRefusal(credentialError);
   };
 
   async function submit(event: FormEvent) {
@@ -245,7 +116,7 @@ export function AddVersionForm({
     if (busy.current) return;
     setProblem(undefined);
     if (!ref) {
-      setFieldError(t.chooseRef);
+      setFieldError({ message: t.chooseRef });
       focusAfterRender(refField);
       return;
     }
@@ -328,7 +199,7 @@ export function AddVersionForm({
             unlisted={isPrivate ? (byApp ? t.unlistedApp : t.unlisted) : undefined}
             choice={choice}
             typed={typed}
-            error={fieldError ?? (withApp && credentialError && appRefusal(credentialError))}
+            error={refused()}
             explicit
             exclude={library.versions.map((v) => v.ref)}
             onChoice={(c) => {

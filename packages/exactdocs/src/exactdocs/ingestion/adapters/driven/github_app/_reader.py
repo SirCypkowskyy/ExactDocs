@@ -271,6 +271,7 @@ class GitHubAppReader:
             token=token,
             expires_at=expires_at,
             client_id=self.api.client_id,
+            installation_id=installation,
         )
 
     def _is_valid(self, issued: IssuedAccess) -> bool:

@@ -19,3 +19,5 @@ class IssuedAccess:
     """When GitHub stops accepting it."""
     client_id: str
     """The app GitHub issued it to: only that one's GitHub is ever sent the token."""
+    installation_id: int
+    """The installation it is for."""

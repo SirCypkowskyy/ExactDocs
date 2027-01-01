@@ -149,14 +149,14 @@ class GitHubAppStore(Protocol):
 class AppTakeovers(Protocol):
     """Where a library's app is stored, once another one reads the library in its place."""
 
-    async def take_over(self, access: GitHubAppAccess, client_id: str) -> None:
-        """Store another app for the libraries that are read with one.
+    async def take_over(self, access: GitHubAppAccess, now: GitHubAppAccess) -> None:
+        """Store another app, or installation, for the libraries that are read with one.
 
         Nothing happens to a library whose credential was replaced or removed meanwhile.
 
         Args:
             access: What those libraries store.
-            client_id: The app that reads their repository now.
+            now: What reads their repository now.
         """
         ...
 

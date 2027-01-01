@@ -6,7 +6,6 @@ import os
 import stat
 import subprocess  # ruff: ignore[suspicious-subprocess-import]
 from collections.abc import AsyncIterator
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -119,9 +118,10 @@ async def test_another_app_takes_over_the_libraries_that_still_store_the_first(
     await vault.save("/c/d", SCOPE, other)
     await vault.save("/e/f", SCOPE, AccessToken(token=TOKEN))
 
-    await vault.take_over(first, "second")
+    second = GitHubAppAccess(installation_id=8, repository_id=42, client_id="second")
+    await vault.take_over(first, second)
 
-    assert await vault.load("/a/b", SCOPE) == replace(first, client_id="second")
+    assert await vault.load("/a/b", SCOPE) == second
     assert await vault.load("/c/d", SCOPE) == other
     assert await vault.load("/e/f", SCOPE) == AccessToken(token=TOKEN)
 

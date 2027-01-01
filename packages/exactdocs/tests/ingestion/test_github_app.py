@@ -467,6 +467,7 @@ class CountingApp:
             token=AccessToken(token=f"t{self.count}"),
             expires_at=datetime.max.replace(tzinfo=UTC),
             client_id=CLIENT_ID,
+            installation_id=7,
         )
 
     async def confirm(self, issued: IssuedAccess, access: GitHubAppAccess) -> bool:

@@ -3,7 +3,7 @@
 import contextlib
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -115,14 +115,13 @@ class SqliteCredentialVault:
         """
         return [read for read, _ in await self._opened()]
 
-    async def take_over(self, access: GitHubAppAccess, client_id: str) -> None:
-        """Store another app in the rows that hold ``access``, unless they changed meanwhile.
+    async def take_over(self, access: GitHubAppAccess, now: GitHubAppAccess) -> None:
+        """Store ``now`` in the rows that hold ``access``, unless they changed meanwhile.
 
         Args:
             access: What those libraries store.
-            client_id: The app that reads their repository now.
+            now: What reads their repository now.
         """
-        now = replace(access, client_id=client_id)
         for read, sealed in await self._opened():
             if read.access != access:
                 continue

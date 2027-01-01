@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Never
 
 from exactdocs.ingestion.adapters.driven.github_app._answers import worst
@@ -44,7 +44,7 @@ class ConnectedGitHubApps:
     store: GitHubAppStore
     """Where the apps connected in the web UI are kept."""
     takeovers: AppTakeovers
-    """Told when a library is read with another app than the one it stores."""
+    """Told when a library is read with another app, or installation, than the one it stores."""
     opener: GitHubAppOpener
     """Builds their readers."""
     configured: GitHubAppReader | None = None
@@ -153,7 +153,7 @@ class ConnectedGitHubApps:
         """Return a token that reads this one repository.
 
         The app that connected the library is asked first, then the others: one of them may have
-        taken its place. The library then stores that one: always the app that read it last.
+        taken its place, or it was installed again. The library then stores what read it last.
 
         Args:
             repository: The library's repository.
@@ -180,8 +180,11 @@ class ConnectedGitHubApps:
                 refusals.append(refused)
             else:
                 self._reading[access] = reader.api.client_id
-                if access.client_id != reader.api.client_id:
-                    await self.takeovers.take_over(access, reader.api.client_id)
+                now = replace(
+                    access, client_id=issued.client_id, installation_id=issued.installation_id
+                )
+                if now != access:
+                    await self.takeovers.take_over(access, now)
                 return issued
         raise worst(refusals)
 
