@@ -73,6 +73,9 @@ class AppLibrary:
     def may_be_read_with(self, app: GitHubAppProfile, owner: str | None) -> bool:
         """Say whether an app may read it, without asking GitHub.
 
+        A public app of another account may too, which only GitHub knows: once one has read the
+        library, it is the app stored for it (``AppTakeovers``), so ``is_read_with`` finds it.
+
         Args:
             app: One of the instance's apps.
             owner: The account that owns its repository, which its ID need not name; None: not
