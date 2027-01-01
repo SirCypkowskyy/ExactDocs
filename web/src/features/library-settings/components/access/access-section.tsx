@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, KeyRound } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { toast } from "sonner";
-import { appCanTakeOver, useGitHubApps } from "@/shared/lib/github-app/queries";
+import { appCanTakeOver, refreshGitHubApps, useGitHubApps } from "@/shared/lib/github-app/queries";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -102,6 +102,7 @@ function SwitchToApp({
       toast.success(t.switched, { description: t.switchedDescription });
       queryClient.setQueryData(accessQueryOptions(owner, repo).queryKey, access);
       refreshLibraries(queryClient);
+      void refreshGitHubApps(queryClient); // it counts the libraries read with each
     },
   });
   const problem = change.isError ? explainSwitch(change.error, language) : undefined;

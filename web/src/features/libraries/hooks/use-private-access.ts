@@ -48,10 +48,11 @@ function sameSecret(sent: Credential, current: Credential | undefined) {
 }
 
 /**
- * "This repository is private" and how it is read: the GitHub App, offered to an `operator` for
- * the addresses it reads and then chosen until they choose otherwise, or a token or key. The
- * secret lives in this state only (and in what a check passed with): never a query, storage or a
- * URL. `url`: the address typed now; `opened`: the box is ticked from the start.
+ * "This repository is private" and how it is read: a token or key, or the GitHub App, offered to
+ * an `operator` for the addresses on GitHub. The app is chosen from the start once one is connected
+ * there; before that it is theirs to choose, and GitHub is asked nothing. The secret lives in this
+ * state only (and in what a check passed with): never a query, storage or a URL. `url`: the address
+ * typed now; `opened`: the box is ticked from the start, by way of an app.
  */
 export function usePrivateAccess(operator: boolean, opened: boolean, url: string) {
   const t = useMessages(addMessages).address;
@@ -59,13 +60,13 @@ export function usePrivateAccess(operator: boolean, opened: boolean, url: string
   const [checked, setChecked] = useState<Checked>();
   const gitHubs = useGitHubApps(operator);
   const [open, setOpen] = useState(opened);
-  const [chosen, setChosen] = useState<AccessWay>();
+  const [chosen, setChosen] = useState<AccessWay | undefined>(opened ? "github_app" : undefined);
   const [draft, setDraft] = useState<CredentialDraft>(EMPTY_CREDENTIAL);
   /** On github.com an app can be connected; another GitHub is known by the app it has. */
   const offersWays = (url: string) =>
     gitHubs !== undefined && appReads(["https://github.com/", ...gitHubs], url);
   const wayFor = (url: string): AccessWay =>
-    offersWays(url) ? (chosen ?? "github_app") : "secret";
+    offersWays(url) ? (chosen ?? (appReads(gitHubs, url) ? "github_app" : "secret")) : "secret";
   const placed = useAppPlace(url, open && wayFor(url) === "github_app");
   /** Whether the instance has any app on this repository's GitHub. */
   const hasApps = appReads(gitHubs, url);

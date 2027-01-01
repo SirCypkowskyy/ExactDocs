@@ -57,6 +57,7 @@ function serve({
   replace,
   refs,
   sync,
+  version,
   page = () => ({ status: 200, body: { url: INSTALL, installed: true } }),
 }: {
   kind?: Kind;
@@ -66,11 +67,12 @@ function serve({
   replace?: () => Reply;
   refs?: () => Reply;
   sync?: () => Reply;
+  version?: (body: { credential?: unknown }) => Reply | undefined;
   page?: () => Reply;
 } = {}) {
   let stored = kind;
   const calls: { method: string; url: string; body: unknown }[] = [];
-  const answer = (method: string, url: string): Reply => {
+  const answer = (method: string, url: string, body: never): Reply => {
     const ok = (body: unknown) => ({ status: 200, body });
     if (url.endsWith("/access/installation-page")) return page();
     if (url.endsWith("/v1/github-apps")) {
@@ -89,6 +91,8 @@ function serve({
       return refs?.() ?? ok({ default_branch: "main", branches: [], tags, truncated: false });
     }
     if (method === "POST" && url.endsWith("/versions")) {
+      const refused = version?.(body);
+      if (refused) return refused;
       const ids = { library_id: "/acme/docs", ref: "v2.0.0", ref_kind: "tag" };
       return { status: 202, body: { ...ids, commit_sha: SHA, job_id: "j9" } };
     }
@@ -100,7 +104,7 @@ function serve({
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ method, url, body });
-      const reply = answer(method, url);
+      const reply = answer(method, url, body as never);
       return Response.json(reply.body, { status: reply.status });
     }),
   );
@@ -127,9 +131,10 @@ function renderPage({ operator = true, url = HTTPS } = {}) {
               library={libraryAt(url) as never}
               jobs={views}
               operator={operator}
-              restoreAccess={({ lost, synced, onResync }) => (
+              restoreAccess={({ lost, refusals, synced, onResync }) => (
                 <>
                   <p>Lost: {String(lost)}</p>
+                  <p>Refusals: {refusals}</p>
                   <p>Synced: {synced}</p>
                   <button type="button" onClick={onResync}>
                     Sync it
@@ -186,8 +191,11 @@ describe("switching a library to the GitHub App", () => {
     expect(dialog).toHaveAccessibleDescription(/access token stored .* will be deleted/);
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
 
+    const counted = () => calls.filter((c) => c.url.endsWith("/v1/github-apps")).length;
+    const before = counted();
     await userEvent.click(within(dialog).getByRole("button", { name: "Use the GitHub App" }));
     expect(await access.findByText(/^Read with the GitHub App/)).toBeInTheDocument();
+    await waitFor(() => expect(counted()).toBe(before + 1)); // it counts one more library
     expect(calls.filter((c) => c.method === "PUT")).toEqual([
       {
         method: "PUT",
@@ -333,11 +341,13 @@ describe("a library whose GitHub App lost access", () => {
       "#access-heading",
     );
 
+    expect(access.getByText("Refusals: 1")).toBeInTheDocument();
     refused = false;
     await userEvent.click(access.getByRole("button", { name: "Sync it" }));
     await waitFor(() => expect(sync.queryByRole("link")).toBeNull());
     expect(access.getByText("Lost: false")).toBeInTheDocument();
     expect(access.getByText("Synced: 1")).toBeInTheDocument();
+    expect(access.getByText("Refusals: 0")).toBeInTheDocument();
     expect(sync.getByRole("button", { name: "Re-sync now" })).toHaveFocus();
     expect(calls.filter((c) => c.url.endsWith("/sync"))).toHaveLength(2);
   });
@@ -402,12 +412,14 @@ describe("a library whose GitHub App lost access", () => {
     expect(explainSync(e("github_app_no_access"))).toMatchObject(lost);
     expect(explainReimport(e("github_app_no_access"))).toMatchObject(lost);
     expect(explainAddVersion(e("github_app_no_access"), "v1")).toMatchObject(lost);
-    expect(explainAddVersion(e("github_app_no_access"), "v1").field).toBeUndefined();
     const paused = { install: true, message: expect.stringMatching(/suspended.*Unsuspend/) };
     expect(explainSync(e("github_app_suspended"))).toMatchObject(paused);
     expect(explainAddVersion(e("github_unavailable"), "v1").install).toBe(false);
-    // Without the app only a token or key helps, so the form asks for one.
-    expect(explainAddVersion(e("github_app_not_configured"), "v1").field).toBe("credential");
+    // A token or key helps as well, so the form asks for one; an outage passes.
+    for (const code of ["no_access", "suspended", "gone", "refused", "not_configured"]) {
+      expect(explainAddVersion(e(`github_app_${code}`), "v1").field).toBe("credential");
+    }
+    expect(explainAddVersion(e("github_unavailable"), "v1").field).toBeUndefined();
   });
 });
 
@@ -437,6 +449,34 @@ describe("adding a version of a library read with the GitHub App", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add version" }));
     expect(await screen.findByText("Importing v2.0.0")).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes("/repositories/refs"))).toBe(false);
+  });
+
+  it("takes a token instead once the app was refused, next to the way to install it", async () => {
+    const calls = serve({
+      kind: "github_app",
+      version: (body) => (body.credential ? undefined : refusal("github_app_no_access")),
+    });
+    renderPage();
+    await open();
+    await userEvent.selectOptions(await screen.findByLabelText("Version to import"), "tag:v2.0.0");
+    await userEvent.click(screen.getByRole("button", { name: "Add version" }));
+
+    const box = await screen.findByLabelText("Access token");
+    expect(box).toHaveFocus();
+    expect(box).toHaveAccessibleDescription(/has no access to this repository/);
+    expect(await screen.findByRole("link", { name: /Install the app/ })).toHaveAttribute(
+      "href",
+      INSTALL,
+    );
+    const token = ["typed", "access", "value"].join("-");
+    await userEvent.type(box, token);
+    await userEvent.click(screen.getByRole("button", { name: "Add version" }));
+    expect(await screen.findByText("Importing v2.0.0")).toBeInTheDocument();
+    const sent = calls.filter((c) => c.url.endsWith("/versions")).map((c) => c.body);
+    expect(sent).toEqual([
+      { ref: "v2.0.0" },
+      { ref: "v2.0.0", credential: { kind: "token", token } },
+    ]);
   });
 
   it("links to the installation page when the app can't list them", async () => {

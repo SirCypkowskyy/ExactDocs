@@ -33,6 +33,9 @@ export const appStepsMessages = defineMessages(
     },
     restore: {
       lost: "New commits can't be read. Every version keeps what it served.",
+      stuck:
+        "The app is installed on this repository, but GitHub still refused it. Check on GitHub that it has the permission Contents: Read-only, and that no request for it waits for approval. Then re-sync.",
+      toGitHub: "Open the app on GitHub",
       sync: "Re-sync",
       syncHint: "Import what changed meanwhile.",
       syncNow: "Re-sync now",
@@ -71,6 +74,9 @@ export const appStepsMessages = defineMessages(
     },
     restore: {
       lost: "Nie można odczytać nowych commitów. Każda wersja nadal udostępnia to, co dotąd.",
+      stuck:
+        "Aplikacja jest zainstalowana w tym repozytorium, ale GitHub nadal jej odmówił. Sprawdź na GitHubie, czy ma uprawnienie Contents: Read-only i czy prośba o nie nie czeka na zatwierdzenie. Potem zsynchronizuj.",
+      toGitHub: "Otwórz aplikację na GitHubie",
       sync: "Zsynchronizuj",
       syncHint: "Zaimportuj to, co się w tym czasie zmieniło.",
       syncNow: "Synchronizuj teraz",

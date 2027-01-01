@@ -79,7 +79,7 @@ repositories shows only the first 1,000 GitHub lists.
 
 Each app is removed on its own. Before that the page says how many libraries are read with the app. They
 stop syncing until an app that is installed on their repositories is connected, or they get an access
-token, and the libraries list shows them with **No access** instead of **Synced**. The versions already
+token ([**Add a version**](#adding-a-private-library-in-the-web-ui) asks for one), and the libraries list shows them with **No access** instead of **Synced**. The versions already
 imported stay available. The app itself stays on GitHub: once it is removed
 here, the same dialog leads to the page where you can delete it there too, with **Delete on GitHub**.
 
@@ -192,13 +192,14 @@ On a library's settings page:
   deploy key. It never shows the token or key.
 - **Add a version** of a private library takes a replacement token or key. Use it when the stored one
   can no longer be read (`credentials_required`, after the secret key changed) or was refused. A
-  library read with the GitHub App needs none.
+  library read with the GitHub App needs none; only when no app can read it does the form ask for one.
 
 ### With the GitHub App
 
 For an instance admin and an `https://` address on GitHub, such as `https://github.com/acme/docs`, the
-form shows two ways side by side under **How ExactDocs reads it**: **GitHub App**, which is selected, and
-**Access token**.
+form shows two ways side by side under **How ExactDocs reads it**: **GitHub App** and **Access token**.
+The app is selected once the instance has one on that GitHub. Before that the token is, and GitHub is
+asked nothing until you choose the app.
 
 Under **GitHub App**, three steps lead to the repository: connect the app, install it, check. The form
 asks GitHub how far you are, for the address you typed, and again whenever you come back from GitHub. An

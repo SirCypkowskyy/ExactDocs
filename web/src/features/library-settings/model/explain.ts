@@ -108,9 +108,9 @@ export function explainAddVersion(
   const gone = session(error, m);
   if (gone) return gone;
   const app = explainGitHubApp(error, language);
-  // Without the app this library needs a token or key again: ask for one here.
-  if (app)
-    return error.code === "github_app_not_configured" ? { field: "credential", ...app } : app;
+  // While no app reads this library, a token or key does as well: ask for one here. Only an outage
+  // passes by itself.
+  if (app) return error.code === "github_unavailable" ? app : { field: "credential", ...app };
   switch (error.code) {
     case "not_found":
       return { message: m.gone };

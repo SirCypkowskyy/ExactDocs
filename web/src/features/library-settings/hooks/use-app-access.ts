@@ -20,13 +20,17 @@ export function useAppAccess(owner: string, repo: string) {
 
 /** What the syncs on this page said of the app: newer than any job. */
 export function useSyncOutcome() {
-  const [outcome, setOutcome] = useState<{ refused?: boolean; read: number }>({ read: 0 });
+  const [outcome, setOutcome] = useState<{ refusals?: number; read: number }>({ read: 0 });
   return {
     /** The last one was refused because of the app; undefined before the first. */
-    refused: outcome.refused,
+    refused: outcome.refusals === undefined ? undefined : outcome.refusals > 0,
+    /** How many were, since one last read the repository. */
+    refusals: outcome.refusals ?? 0,
     /** How many have read the repository. */
     read: outcome.read,
     onSynced: (refused: boolean) =>
-      setOutcome(({ read }) => ({ refused, read: refused ? read : read + 1 })),
+      setOutcome(({ refusals = 0, read }) =>
+        refused ? { refusals: refusals + 1, read } : { refusals: 0, read: read + 1 },
+      ),
   };
 }

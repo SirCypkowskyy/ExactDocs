@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { GITHUB_APP } from "@/shared/config/credentials";
-import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
+import { BROWSE_KEY, GITHUB_APP_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import type { Credential } from "@/shared/lib/credentials";
 import { getJson, sendJson } from "@/shared/lib/http";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
@@ -140,4 +140,6 @@ export function refreshLibraries(queryClient: QueryClient) {
 export function forgetLibrary(queryClient: QueryClient, owner: string, repo: string) {
   queryClient.removeQueries({ queryKey: [...BROWSE_KEY, owner, repo] });
   void queryClient.invalidateQueries({ queryKey: LIBRARIES_KEY });
+  // An app's page counts the libraries read with it.
+  void queryClient.invalidateQueries({ queryKey: GITHUB_APP_KEY });
 }

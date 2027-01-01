@@ -8,9 +8,11 @@ import {
   type CredentialDraft,
   credentialKindFor,
   credentialOf,
+  type SecretKind,
   validateCredential,
 } from "@/shared/lib/credentials";
-import { common, useLanguage } from "@/shared/lib/i18n";
+import { refreshGitHubApps } from "@/shared/lib/github-app/queries";
+import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { type RefChoice, refToSend } from "@/shared/lib/refs";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { Button } from "@/shared/ui/button";
@@ -53,6 +55,36 @@ const refField = () => document.getElementById("ref-typed") ?? document.getEleme
 const fieldOf = (p: Problem) =>
   p.field === "credential" ? () => document.getElementById("version-credential") : refField;
 
+/** The box for a token or key that replaces what the library is read with. */
+function ReplacementField({
+  library,
+  kind,
+  problem,
+  stored,
+  ...field
+}: {
+  library: string;
+  kind: SecretKind;
+  draft: CredentialDraft;
+  problem: Problem | undefined;
+  /** A token or key is stored already, so this one may stay empty. */
+  stored: boolean | undefined;
+  onChange: (draft: CredentialDraft) => void;
+  onCommit: () => void;
+}) {
+  const t = useMessages(versionsMessages);
+  return (
+    <CredentialField
+      id="version-credential"
+      kind={kind}
+      error={problem?.message}
+      errorAction={problem?.install && <GitHubAppInstallLink library={library} />}
+      hint={stored ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint}
+      {...field}
+    />
+  );
+}
+
 export function AddVersionForm({
   owner,
   repo,
@@ -76,7 +108,7 @@ export function AddVersionForm({
   const [choice, setChoice] = useState<RefChoice>({ kind: "none" });
   const [typed, setTyped] = useState("");
   const [fieldError, setFieldError] = useState<ReactNode>();
-  const [credentialError, setCredentialError] = useState<string>();
+  const [credentialError, setCredentialError] = useState<Problem>();
   const [problem, setProblem] = useState<Problem>();
   const [added, setAdded] = useState<AddedVersion>();
   const [pending, setPending] = useState(false);
@@ -111,7 +143,7 @@ export function AddVersionForm({
   function refuse(p: Problem) {
     if (p.field === "credential") {
       setAskCredential(true);
-      setCredentialError(p.message);
+      setCredentialError(p);
       setFieldError(undefined);
       setProblem(undefined);
     } else if (p.field) {
@@ -157,6 +189,8 @@ export function AddVersionForm({
       setDraft(EMPTY_CREDENTIAL);
       setListedWith(undefined);
       setAdded(result);
+      // The app's page counts the libraries read with it, and this one may not be any more.
+      if (sent.credential) void refreshGitHubApps(queryClient);
       toast.success(t.importingToast(ref), { description: t.importingDescription });
     } catch (error) {
       refuse(explainAddVersion(error, ref, sent.credential?.kind, language));
@@ -186,19 +220,21 @@ export function AddVersionForm({
     <form onSubmit={submit} noValidate>
       <h3 className="text-section font-semibold">{t.add}</h3>
       <div className="mt-4">
-        <FormAlert id="add-version-alert" {...problem} />
+        <FormAlert
+          id="add-version-alert"
+          {...problem}
+          installFor={problem?.install ? `/${owner}/${repo}` : undefined}
+        />
       </div>
       <div className="flex flex-col gap-5">
         {showCredential && kind && (
           <div className="fade-in">
-            <CredentialField
-              id="version-credential"
+            <ReplacementField
+              library={`/${owner}/${repo}`}
               kind={kind}
               draft={draft}
-              error={credentialError}
-              hint={
-                isPrivate && !byApp ? t.storedHint[kind === "token" ? "token" : "key"] : t.newHint
-              }
+              problem={credentialError}
+              stored={isPrivate && !byApp}
               onChange={(d) => {
                 setDraft(d);
                 setCredentialError(undefined);

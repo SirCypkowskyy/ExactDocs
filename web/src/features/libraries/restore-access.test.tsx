@@ -19,7 +19,10 @@ const MISSING = { ...NEEDS_ONE, app: "Docs reader", page: INSTALL, organization:
 const INSTALLED = { ...MISSING, installed: true };
 
 /** A library's page on a server whose answer about the repository is `now.place`. */
-function renderRestore(now: { place: object }, { lost = false, returned = false, url = "" } = {}) {
+function renderRestore(
+  now: { place: object },
+  { lost = false, refusals = 0, returned = false, url = "" } = {},
+) {
   const asked: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -32,12 +35,14 @@ function renderRestore(now: { place: object }, { lost = false, returned = false,
     }),
   );
   const onResync = vi.fn();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient();
+  const page = (refused: number) => (
+    <QueryClientProvider client={client}>
       <RestoreAccess
         library="/acme/docs"
         url={url || "https://github.com/acme/docs"}
         lost={lost}
+        refusals={refused}
         returned={returned}
         onResync={onResync}
         connectApp={({ account, baseUrl }) => (
@@ -46,9 +51,10 @@ function renderRestore(now: { place: object }, { lost = false, returned = false,
           </p>
         )}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { asked, onResync };
+  const { rerender } = render(page(refusals));
+  return { asked, onResync, refuse: (times: number) => rerender(page(times)) };
 }
 
 const current = () =>
@@ -102,6 +108,31 @@ describe("the way back to a repository that no app reads any more", () => {
   it("offers the sync when the app was refused last time and reads it again now", async () => {
     renderRestore({ place: INSTALLED }, { lost: true });
     expect(await screen.findByRole("button", { name: "Re-sync now" })).toBeInTheDocument();
+  });
+
+  it("says why a sync was refused although the app is installed, until that changes", async () => {
+    const now = { place: INSTALLED as object };
+    const { refuse } = renderRestore(now, { lost: true });
+    await screen.findByRole("button", { name: "Re-sync now" });
+    expect(screen.queryByRole("alert")).toBeNull(); // that refusal may be from before
+
+    refuse(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/GitHub still refused it.*Contents/);
+    expect(screen.getByRole("link", { name: /Open the app on GitHub/ })).toHaveAttribute(
+      "href",
+      INSTALL,
+    );
+    expect(screen.getByRole("button", { name: "Re-sync now" })).toBeInTheDocument();
+
+    now.place = MISSING;
+    await comeBack();
+    expect(await screen.findByText(/New commits can't be read/)).toBeInTheDocument();
+    now.place = INSTALLED; // installed after the refusal, which it explains
+    await comeBack();
+    await screen.findByRole("button", { name: "Re-sync now" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    refuse(2);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("offers the sync after coming back from GitHub, also when an app reads it by then", async () => {

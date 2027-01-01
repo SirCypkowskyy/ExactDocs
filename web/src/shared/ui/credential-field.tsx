@@ -1,5 +1,5 @@
 import { KeyRound } from "lucide-react";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { MAX_KEY_FILE } from "@/shared/config/ui";
 import type { CredentialDraft, SecretKind } from "@/shared/lib/credentials";
 import { useMessages } from "@/shared/lib/i18n";
@@ -15,6 +15,8 @@ interface Props {
   /** What the secret is called, when it is neither an access token nor a deploy key. */
   label?: string | undefined;
   error?: string | undefined;
+  /** A way on from the error (a link). */
+  errorAction?: ReactNode;
   /** Replaces the default hint (what happens to the secret). */
   hint?: string | undefined;
   onChange: (draft: CredentialDraft) => void;
@@ -33,6 +35,7 @@ export function CredentialField({
   label,
   draft,
   error,
+  errorAction,
   hint,
   onChange,
   onCommit,
@@ -81,6 +84,7 @@ export function CredentialField({
         placeholder={token ? t.pasteToken : t.pasteKey}
         ref={secret}
         error={error ?? (fileTooBig ? t.fileTooBig : undefined)}
+        errorAction={errorAction}
         hint={hint ?? (token ? t.tokenHint : t.keyHint)}
         className="font-mono"
         onChange={(e) => {

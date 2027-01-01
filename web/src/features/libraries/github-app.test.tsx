@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
+import { PLACE_DEBOUNCE_MS } from "./constants";
 import { AddLibraryPage, keepAddress } from "./index";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -212,8 +213,11 @@ describe("adding a private repository with the GitHub App", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.url.endsWith("/v1/repositories/preview"))).toBe(true),
     );
+    const counted = () => calls.filter((c) => c.url.endsWith("/v1/github-apps")).length;
+    const before = counted();
     await userEvent.click(screen.getByRole("button", { name: "Add library" }));
     expect(await screen.findByRole("heading", { name: "Import" })).toBeInTheDocument();
+    await waitFor(() => expect(counted()).toBe(before + 1)); // one more library is read with it
 
     const sent = calls
       .filter((c) => c.method === "POST" && c.body?.credential)
@@ -497,9 +501,16 @@ describe("connecting an app from the form", () => {
     expect(screen.queryAllByRole("radio")).toEqual([]);
     await userEvent.clear(await address());
     await userEvent.type(await address(), DOCS);
-    expect(app()).toBeChecked();
+    // As before there was an app, until it is chosen: a token, and no question to GitHub.
+    expect(app()).not.toBeChecked();
+    expect(secretBox()).toBeVisible();
+    await new Promise((later) => setTimeout(later, 2 * PLACE_DEBOUNCE_MS));
+    expect(calls.some((c) => c.url.endsWith("/installation"))).toBe(false);
+
+    await userEvent.click(app() as HTMLElement);
     expect(leave()).toBeVisible();
     expect(secretBox()).toBeNull();
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/installation"))).toBe(true));
 
     // Nothing can be checked with an app that isn't there: the choice says what to do.
     await check();
@@ -520,6 +531,7 @@ describe("connecting an app from the form", () => {
     serve({ app: () => (connected ? some() : none()) });
     const first = renderAdd();
     await enterPrivate(DOCS);
+    await userEvent.click(await screen.findByRole("radio", { name: "GitHub App" }));
     await userEvent.click(await screen.findByRole("button", { name: "Leave for GitHub" }));
     first.unmount();
 
@@ -578,6 +590,7 @@ describe("connecting an app from the form", () => {
     serve({ app: none });
     const first = renderAdd();
     await enterPrivate("https://ada:hunter2@github.com/acme/docs");
+    await userEvent.click(await screen.findByRole("radio", { name: "GitHub App" }));
     await userEvent.click(await screen.findByRole("button", { name: "Leave for GitHub" }));
     expect(JSON.stringify({ ...sessionStorage })).not.toContain("hunter2");
     first.unmount();
@@ -644,6 +657,7 @@ describe("connecting an app from the form", () => {
     serve({ app: none });
     renderAdd();
     await enterPrivate(DOCS);
+    await userEvent.click(await screen.findByRole("radio", { name: "GitHub App" }));
     await userEvent.click(await screen.findByRole("button", { name: "Connected here" }));
     expect(app()).toHaveFocus();
     expect(await address()).toHaveValue(DOCS);

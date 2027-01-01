@@ -37,7 +37,13 @@ interface Props {
   /** An instance admin, who may have the repository read with the instance's GitHub App. */
   operator?: boolean;
   /** The way back to a repository that no GitHub App reads any more (the libraries slice's steps). */
-  restoreAccess?: (props: { lost: boolean; synced: number; onResync: () => void }) => ReactNode;
+  restoreAccess?: (props: {
+    lost: boolean;
+    /** How many syncs on this page were refused because of the app, since one went well. */
+    refusals: number;
+    synced: number;
+    onResync: () => void;
+  }) => ReactNode;
 }
 
 /** The section being read: the last heading above the top third of the viewport. */
@@ -236,6 +242,7 @@ export function LibrarySettingsPage({
               restore={(lost) =>
                 restoreAccess?.({
                   lost,
+                  refusals: sync.refusals,
                   synced: sync.read,
                   // Pressed for the person: its progress and its answer show right there.
                   onResync: () => {

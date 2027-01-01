@@ -787,8 +787,9 @@ test("an admin creates a GitHub App and adds a private repository with it", asyn
   const check = page.getByRole("button", { name: "Check repository" });
   await page.getByLabel("Repository address").fill("https://github.com/acme/docs");
   await page.getByLabel("This repository is private").check();
-  await expect(app).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Access token" })).toBeVisible();
+  // No app is connected: a token is the way until the app is chosen.
+  await expect(page.getByRole("radio", { name: "Access token" })).toBeChecked();
+  await app.check();
   await expect(page.getByLabel("Account or organization (optional)")).toHaveValue("acme");
   await expectNoViolations(page, "connecting an app in the add form");
   await form.screenshot({ path: "shots/app-add-connect.png" });

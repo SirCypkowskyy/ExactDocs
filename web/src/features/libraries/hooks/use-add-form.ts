@@ -223,6 +223,7 @@ export function useAddForm(language: Language, operator: boolean) {
         })),
         ...(sent && { credential: sent }),
       });
+      if (sent?.kind === "github_app") void refreshGitHubApps(queryClient); // it counts libraries
       // Only the list and the newest-job feed; the progress screen owns the job's own query.
       void queryClient.invalidateQueries({ queryKey: librariesKeys.list() });
       void queryClient.invalidateQueries({ queryKey: librariesKeys.latestJobs() });

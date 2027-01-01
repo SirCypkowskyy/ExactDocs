@@ -183,13 +183,14 @@ export function SyncSection({
       toast.success(t.finished, { description: syncHeadline(data, language) });
       refreshLibraries(queryClient);
     },
-    onError: (error) => {
+    onError: async (error) => {
       setResult(undefined);
       if (mendedInAccess(error, operator)) {
-        // One error in one place: the access section says what is wrong, and what to do.
+        // One error in one place: the access section says what is wrong, and what to do. What
+        // GitHub says of the app now decides the words, so it is asked first.
         setProblem(undefined);
+        await refreshGitHubApps(queryClient);
         onSynced(true);
-        void refreshGitHubApps(queryClient);
       } else {
         const p = explainSync(error, language);
         setProblem(p);
