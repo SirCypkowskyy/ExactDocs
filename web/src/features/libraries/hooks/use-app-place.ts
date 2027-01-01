@@ -4,6 +4,7 @@ import { appPlaceQueryOptions } from "../api/app-place";
 import { PLACE_DEBOUNCE_MS } from "../constants";
 import type { AppPlace } from "../model/add-library";
 import { ownerAndName } from "../model/add-library";
+import { appAddress } from "../model/connect-app";
 
 /** Which app reads the typed repository, as far as GitHub has said. */
 interface Placed {
@@ -24,7 +25,7 @@ export function useAppPlace(rawUrl: string, wanted: boolean, library?: string): 
     const timer = setTimeout(() => setSettled(url), PLACE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [url]);
-  const whole = wanted && ownerAndName(url) !== undefined;
+  const whole = wanted && ownerAndName(appAddress(url)) !== undefined;
   const { data, isError } = useQuery({
     ...appPlaceQueryOptions(settled, library),
     enabled: whole && settled === url,

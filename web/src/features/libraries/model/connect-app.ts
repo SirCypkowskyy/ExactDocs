@@ -22,10 +22,13 @@ export function connectFor(url: string, place: AppPlace | undefined) {
 
 /**
  * The address an app reads a repository at. It reads over https, also a library that was added
- * with an SSH address (`git@github.com:acme/docs.git`).
+ * with an SSH address (`git@github.com:acme/docs.git`). Of `gitHubs`, those of the instance's apps,
+ * the one on that host says the port, which an SSH address can't.
  */
-export function appAddress(url: string): string {
+export function appAddress(url: string, gitHubs: readonly string[] = []): string {
   const [, host, path] =
     /^(?:ssh:\/\/(?:[^@/]+@)?|[^@/]+@)([^:/]+)(?::\d+)?[:/]\/?(.+)$/.exec(url.trim()) ?? [];
-  return host && path ? `https://${host}/${path}` : url;
+  if (!host || !path) return url;
+  const known = gitHubs.find((app) => new URL(app).hostname === host.toLowerCase());
+  return `${known ? new URL(known).origin : `https://${host}`}/${path}`;
 }

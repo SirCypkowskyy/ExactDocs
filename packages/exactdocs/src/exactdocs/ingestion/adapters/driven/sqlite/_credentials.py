@@ -3,9 +3,9 @@
 import contextlib
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.ingestion.adapters.driven.sqlite._rows import conflict_insert
@@ -26,7 +26,7 @@ from exactdocs_kernel import SealedTextUnreadableError
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SqliteCredentialVault:
-    """Implements ``ports.driven.CredentialVault``: rows of encrypted credentials."""
+    """Implements ``ports.driven.CredentialVault`` and ``AppTakeovers``: encrypted rows."""
 
     engine: AsyncEngine
     """The database the credentials table lives in."""
@@ -113,11 +113,35 @@ class SqliteCredentialVault:
         Returns:
             The libraries they read, by ID, as far as the rows can be opened.
         """
+        return [read for read, _ in await self._opened()]
+
+    async def take_over(self, access: GitHubAppAccess, client_id: str) -> None:
+        """Store another app in the rows that hold ``access``, unless they changed meanwhile.
+
+        Args:
+            access: What those libraries store.
+            client_id: The app that reads their repository now.
+        """
+        now = replace(access, client_id=client_id)
+        for read, sealed in await self._opened():
+            if read.access != access:
+                continue
+            same = (credentials.c.library == read.library) & (credentials.c.sealed == sealed)
+            text = self.box.seal(dump_credential(read.library, read.scope, now))
+            async with self.engine.begin() as connection:
+                await connection.execute(update(credentials).where(same).values(sealed=text))
+
+    async def _opened(self) -> list[tuple[AppLibrary, str]]:
+        """Open the GitHub Apps' rows.
+
+        Returns:
+            Those that can be opened, by library ID, each with its sealed text.
+        """
         by_app = credentials.c.kind == CredentialKind.GITHUB_APP
         query = select(credentials).where(by_app).order_by(credentials.c.library)
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
-        found: list[AppLibrary] = []
+        found: list[tuple[AppLibrary, str]] = []
         for row in rows:
             with contextlib.suppress(
                 SealedTextUnreadableError, ValueError, KeyError, TypeError, InvalidCredentialError
@@ -126,5 +150,6 @@ class SqliteCredentialVault:
                 scope = json.loads(text)["scope"]  # as ``dump_credential`` wrote it
                 access = load_credential(row.library, scope, text)
                 if isinstance(access, GitHubAppAccess):
-                    found.append(AppLibrary(library=row.library, scope=scope, access=access))
+                    read = AppLibrary(library=row.library, scope=scope, access=access)
+                    found.append((read, row.sealed))
         return found

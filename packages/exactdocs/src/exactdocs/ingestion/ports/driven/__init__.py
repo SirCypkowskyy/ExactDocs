@@ -64,6 +64,7 @@ from exactdocs.ingestion.ports.driven._repositories import (
     RepositoryTree,
 )
 from exactdocs.ingestion.ports.driven._secrets import (
+    AppTakeovers,
     GitHubAppRegistrar,
     GitHubAppStore,
     SecretBox,
@@ -82,6 +83,7 @@ from exactdocs.ingestion.ports.driven._versions import (
 
 __all__ = [
     "AccessPolicy",
+    "AppTakeovers",
     "AutoSyncStore",
     "Checkpoints",
     "ChunkIndex",

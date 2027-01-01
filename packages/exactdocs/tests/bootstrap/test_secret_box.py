@@ -6,6 +6,7 @@ import os
 import stat
 import subprocess  # ruff: ignore[suspicious-subprocess-import]
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -105,6 +106,24 @@ async def vault(request: pytest.FixtureRequest) -> AsyncIterator[CredentialVault
         engine=engine, box=FernetSecretBox.from_secret(SECRET, purpose=CREDENTIALS)
     )
     await engine.dispose()
+
+
+async def test_another_app_takes_over_the_libraries_that_still_store_the_first(
+    vault: CredentialVault,
+) -> None:
+    if not isinstance(vault, SqliteCredentialVault):
+        pytest.skip("only the database keeps them for the apps")
+    first = GitHubAppAccess(installation_id=7, repository_id=42, client_id="first")
+    other = GitHubAppAccess(installation_id=7, repository_id=43, client_id="first")
+    await vault.save("/a/b", SCOPE, first)
+    await vault.save("/c/d", SCOPE, other)
+    await vault.save("/e/f", SCOPE, AccessToken(token=TOKEN))
+
+    await vault.take_over(first, "second")
+
+    assert await vault.load("/a/b", SCOPE) == replace(first, client_id="second")
+    assert await vault.load("/c/d", SCOPE) == other
+    assert await vault.load("/e/f", SCOPE) == AccessToken(token=TOKEN)
 
 
 async def test_the_vault_round_trips_and_forgets(vault: CredentialVault) -> None:

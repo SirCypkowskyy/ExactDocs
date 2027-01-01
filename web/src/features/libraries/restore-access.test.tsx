@@ -21,13 +21,15 @@ const INSTALLED = { ...MISSING, installed: true };
 /** A library's page on a server whose answer about the repository is `now.place`. */
 function renderRestore(
   now: { place: object },
-  { lost = false, refusals = 0, returned = false, url = "" } = {},
+  { lost = false, refusals = 0, returned = false, url = "", apps = [] as string[] } = {},
 ) {
   const asked: unknown[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (to: string, init?: RequestInit) => {
-      if (to.endsWith("/v1/github-apps")) return Response.json({ apps: [] });
+      if (to.endsWith("/v1/github-apps")) {
+        return Response.json({ apps: apps.map((base_url) => ({ base_url })) });
+      }
       const { url: about, library } = JSON.parse(String(init?.body));
       expect(library).toBe("/acme/docs");
       asked.push(about);
@@ -140,9 +142,18 @@ describe("the way back to a repository that no app reads any more", () => {
     expect(await screen.findByRole("button", { name: "Re-sync now" })).toBeInTheDocument();
   });
 
-  it("asks about the https address of a library added over SSH", async () => {
-    const { asked } = renderRestore({ place: NEEDS_ONE }, { url: "git@github.com:acme/docs.git" });
-    await waitFor(() => expect(asked).toEqual(["https://github.com/acme/docs.git"]));
+  it("connects an app for a library added over SSH on the GitHub of that host", async () => {
+    const url = "ssh://git@git.acme.test:2222/acme/docs.git";
+    const apps = ["https://github.com", "https://git.acme.test:8443"];
+    const { asked } = renderRestore({ place: NEEDS_ONE }, { url, apps });
+    expect(
+      await screen.findByText("Connect one for acme on https://git.acme.test:8443"),
+    ).toBeInTheDocument();
+    expect(asked).toEqual([url]); // the server knows which app that is
+  });
+
+  it("knows the https address of a library added over SSH", () => {
+    expect(appAddress("git@github.com:acme/docs.git")).toBe("https://github.com/acme/docs.git");
     for (const ssh of ["ssh://git@git.acme.test:2222", "ssh://git.acme.test"]) {
       expect(appAddress(`${ssh}/acme/docs`)).toBe("https://git.acme.test/acme/docs");
     }

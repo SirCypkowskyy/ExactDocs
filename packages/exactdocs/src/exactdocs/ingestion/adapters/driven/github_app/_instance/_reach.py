@@ -41,6 +41,14 @@ async def ask_reach(reader: GitHubAppReader) -> GitHubAppReach:
         page += 1
 
     async def describe(each: dict[str, Any]) -> AppInstallation:
+        """Describe an installation, once it is its turn.
+
+        Args:
+            each: GitHub's description of it.
+
+        Returns:
+            The installation and its repositories.
+        """
         async with turns:
             return await _installation(reader, each)
 

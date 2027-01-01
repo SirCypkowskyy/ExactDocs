@@ -7,14 +7,14 @@ from exactdocs.bootstrap._wire.git._configured_app import app_opener, configured
 from exactdocs.bootstrap._wire.git._wired_app import WiredGitHubApp
 from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.network.outbound import routed_transport
-from exactdocs.bootstrap.secrets.constants import GITHUB_APP_PURPOSE
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE, GITHUB_APP_PURPOSE
 from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.github_app import (
     ConnectedGitHubApps,
     GitHubAppApiRegistrar,
 )
-from exactdocs.ingestion.adapters.driven.sqlite import SqliteGitHubAppStore
+from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault, SqliteGitHubAppStore
 from exactdocs.ingestion.constants import API_TIMEOUT
 from exactdocs_kernel import SystemClock
 
@@ -46,6 +46,9 @@ def wire_github_app(settings: Settings, engine: AsyncEngine) -> WiredGitHubApp:
     config = settings.github_app
     app = ConnectedGitHubApps(
         store=store,
+        takeovers=SqliteCredentialVault(
+            engine=engine, box=secret_box(settings, CREDENTIALS_KEY_PURPOSE)
+        ),
         opener=opener,
         configured=None if config is None else configured_app(config, opener),
     )

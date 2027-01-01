@@ -1,5 +1,5 @@
 import { CircleAlert, RefreshCw } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { Fragment, type ReactNode, useRef, useState } from "react";
 import { appReads, useGitHubApps } from "@/shared/lib/github-app/queries";
 import { useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
@@ -66,9 +66,9 @@ export function RestoreAccess({
   onResync: () => void;
 }) {
   const t = useMessages(appStepsMessages).restore;
-  const url = appAddress(source);
-  const { place, asking } = useAppPlace(url, true, library);
+  const { place, asking } = useAppPlace(source, true, library);
   const gitHubs = useGitHubApps(true);
+  const url = appAddress(source, gitHubs);
   const region = useRef<HTMLDivElement>(null);
   const broken = lost || returned || place?.installed === false;
   const [open, setOpen] = useState(broken);
@@ -93,7 +93,7 @@ export function RestoreAccess({
         place={place}
         asking={asking}
         another={appReads(gitHubs, url)}
-        connect={connect}
+        connect={connect && <Fragment key={url}>{connect}</Fragment>}
         last={{
           title: t.sync,
           hint: t.syncHint,

@@ -30,7 +30,7 @@ from exactdocs.ingestion.models import (
     IssuedAccess,
     RepositoryUrl,
 )
-from exactdocs.ingestion.ports.driven import GitHubAppStore
+from exactdocs.ingestion.ports.driven import AppTakeovers, GitHubAppStore
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,6 +43,8 @@ class ConnectedGitHubApps:
 
     store: GitHubAppStore
     """Where the apps connected in the web UI are kept."""
+    takeovers: AppTakeovers
+    """Told when a library is read with another app than the one it stores."""
     opener: GitHubAppOpener
     """Builds their readers."""
     configured: GitHubAppReader | None = None
@@ -151,7 +153,7 @@ class ConnectedGitHubApps:
         """Return a token that reads this one repository.
 
         The app that connected the library is asked first, then the others: one of them may have
-        taken its place.
+        taken its place. That one is stored, unless GitHub just did not answer for the first.
 
         Args:
             repository: The library's repository.
@@ -165,7 +167,9 @@ class ConnectedGitHubApps:
             worst: Why no app reads it.
         """
         refusals: list[Exception] = []
-        for reader in await self._readers(first=self._reading.get(access, access.client_id)):
+        readers = await self._readers(first=self._reading.get(access, access.client_id))
+        working = {reader.api.client_id for reader in readers}
+        for reader in readers:
             try:
                 issued = await reader.issue(repository, access, fresh=fresh)
             except (
@@ -176,8 +180,12 @@ class ConnectedGitHubApps:
                 GitHubAppSuspendedError,
             ) as refused:
                 refusals.append(refused)
+                if not isinstance(refused, GitHubUnavailableError):
+                    working.discard(reader.api.client_id)
             else:
                 self._reading[access] = reader.api.client_id
+                if access.client_id not in working:
+                    await self.takeovers.take_over(access, reader.api.client_id)
                 return issued
         raise worst(refusals)
 

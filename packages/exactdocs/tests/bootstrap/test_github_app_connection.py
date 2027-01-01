@@ -469,8 +469,11 @@ async def test_after_the_secret_key_changed_the_app_is_connected_again(
 
 
 async def _place(client: httpx.AsyncClient, github: FakeGitHubApp, name: str) -> dict[str, Any]:
-    body = {"url": github.clone_url(name)}
-    answer = await client.post(f"{APPS}/installation", json=body)
+    return await _place_at(client, github.clone_url(name))
+
+
+async def _place_at(client: httpx.AsyncClient, url: str) -> dict[str, Any]:
+    answer = await client.post(f"{APPS}/installation", json={"url": url})
     assert answer.status_code == 200, answer.text
     return answer.json()
 
@@ -513,6 +516,8 @@ async def test_every_repository_is_read_with_the_app_of_its_owner(
     assert await _place(client, github, "Umbrella/docs") == needs_one
     github.people.add("ann")
     assert await _place(client, github, "ann/notes") == {**needs_one, "organization": False}
+    over_ssh = f"ssh://git@{urlsplit(github.url).hostname}:2222/umbrella/docs"
+    assert await _place_at(client, over_ssh) == needs_one
 
     started = await _start(client, github, account="umbrella")
     state = parse_qs(urlsplit(started["action"]).query)["state"][0]
@@ -817,6 +822,36 @@ async def test_a_library_another_app_took_over_is_read_while_the_first_is_not_an
     github.limited.add(CLIENT_ID)
     answer = await client.post("/api/v1/libraries/acme/docs/versions", json={"ref": "v1.4.0"})
     assert answer.is_success, answer.text
+
+
+async def test_a_library_counts_for_the_app_that_took_it_over(
+    client: httpx.AsyncClient, github: FakeGitHubApp
+) -> None:
+    await _connect(client, github)
+    added = await _add(client, github, "acme/docs")
+    assert await _finished(client, added.json()["job_id"]) == "succeeded"
+
+    public = github.add_app("umbrella")  # another account's, installed on this one
+    github.repositories["acme/docs"].app = public
+    github.repositories["acme/docs"].installation = 8
+    await client.put(APPS, json=_details(github, client_id=public))
+    github.limited.add(CLIENT_ID)  # it may still read the library: GitHub does not say
+    synced = await client.post("/api/v1/libraries/acme/docs/sync")
+    assert synced.is_success, synced.text
+    assert await _libraries(client) == {CLIENT_ID: 1, public: 0}
+
+    github.limited.clear()
+    assert (await client.delete(APP)).status_code == 204
+    assert (await client.get("/api/v1/jobs/latest")).json()["no_access"] == ["/acme/docs"]
+    synced = await client.post("/api/v1/libraries/acme/docs/sync")
+    assert synced.is_success, synced.text
+    assert await _libraries(client) == {public: 1}
+    assert (await client.get("/api/v1/jobs/latest")).json()["no_access"] == []
+
+
+async def _libraries(client: httpx.AsyncClient) -> dict[str, int]:
+    apps = (await client.get(APPS)).json()["apps"]
+    return {app["client_id"]: app["libraries"] for app in apps}
 
 
 async def test_a_library_belongs_to_the_account_of_its_repository_whatever_its_id(
