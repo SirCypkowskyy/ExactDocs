@@ -455,7 +455,7 @@ describe("adding a version of a library read with the GitHub App", () => {
     expect(calls.some((c) => c.url.includes("/repositories/refs"))).toBe(false);
   });
 
-  it("takes a token instead once the app was refused, next to the way to install it", async () => {
+  it("stays with the app that was refused, and takes a token instead when asked to", async () => {
     const calls = serve({
       kind: "github_app",
       version: (body) => (body.credential ? undefined : refusal("github_app_no_access")),
@@ -465,13 +465,20 @@ describe("adding a version of a library read with the GitHub App", () => {
     await userEvent.selectOptions(await screen.findByLabelText("Version to import"), "tag:v2.0.0");
     await userEvent.click(screen.getByRole("button", { name: "Add version" }));
 
-    const box = await screen.findByLabelText("Access token");
-    expect(box).toHaveFocus();
-    expect(box).toHaveAccessibleDescription(/has no access to this repository/);
+    const version = await screen.findByLabelText("Version to import");
+    await waitFor(() =>
+      expect(version).toHaveAccessibleDescription(/has no access to this repository/),
+    );
+    expect(version).toHaveFocus();
+    expect(screen.queryByLabelText("Access token")).toBeNull();
     expect(await screen.findByRole("link", { name: /Install the app/ })).toHaveAttribute(
       "href",
       INSTALL,
     );
+    await userEvent.click(screen.getByRole("button", { name: "Use an access token instead" }));
+    const box = screen.getByLabelText("Access token");
+    expect(box).toHaveFocus();
+    expect(screen.queryByText(/has no access to this repository/)).toBeNull();
     const token = ["typed", "access", "value"].join("-");
     await userEvent.type(box, token);
     await userEvent.click(screen.getByRole("button", { name: "Add version" }));
@@ -484,11 +491,25 @@ describe("adding a version of a library read with the GitHub App", () => {
   });
 
   it("links to the installation page when the app can't list them", async () => {
-    serve({ kind: "github_app", refs: () => refusal("github_app_no_access") });
+    const refused = () => refusal("github_app_no_access");
+    serve({ kind: "github_app", refs: refused, version: refused });
     renderPage();
     await open();
     expect(await screen.findByText(/has no access to this repository/)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Install the app/ })).toBeInTheDocument();
+
+    // Refused again at the import: said once, and the library stays with the app.
+    await userEvent.type(screen.getByRole("textbox", { name: /Branch, tag or commit/ }), "v2.0.0");
+    await userEvent.click(screen.getByRole("button", { name: "Add version" }));
+    const typed = screen.getByRole("textbox", { name: /Branch, tag or commit/ });
+    await waitFor(() =>
+      expect(typed).toHaveAccessibleDescription(/has no access to this repository/),
+    );
+    expect(screen.queryByLabelText("Access token")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /access token instead/ })).toHaveLength(1);
+    expect(screen.getAllByText(/has no access to this repository/)).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: /Install the app/ })).toHaveLength(1);
+    expect(screen.getByText(/can't be listed now: type a version/)).toBeInTheDocument();
   });
 });
 
