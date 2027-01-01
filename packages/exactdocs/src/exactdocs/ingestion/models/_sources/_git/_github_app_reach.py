@@ -1,10 +1,9 @@
 """Which repositories a GitHub App reads, and which libraries are read with one."""
 
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
 from exactdocs.ingestion.models._sources._git._credentials import GitHubAppAccess
-from exactdocs.ingestion.models._sources._git._github_app import GitHubAppProfile
+from exactdocs.ingestion.models._sources._git._github_app import GitHubAppProfile, is_on_github
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,4 +98,4 @@ class AppLibrary:
         Returns:
             Whether it does.
         """
-        return app.readable and urlsplit(app.base_url).hostname == urlsplit(self.scope).hostname
+        return app.readable and is_on_github(self.scope, app.base_url)

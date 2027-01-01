@@ -2,10 +2,9 @@
 
 from collections.abc import Collection
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
 from exactdocs.ingestion.dtos import AppInstallationsOut, AppRepositoriesOut, AppRepositoryOut
-from exactdocs.ingestion.models import RepositoryUrl
+from exactdocs.ingestion.models import RepositoryUrl, is_on_github
 from exactdocs.ingestion.ports.driven import CredentialVault, GitHubApp, KnownLibraries
 
 
@@ -34,14 +33,13 @@ class ListAppRepositoriesUseCase:
             Where it is installed, and what it reads there.
         """
         reach = await self.github_app.reach(client_id)
-        host = urlsplit(reach.base_url).hostname
         libraries = {
             read.access.repository_id: read.library
             for read in await self.vault.read_by_apps()
-            if urlsplit(read.scope).hostname == host
+            if is_on_github(read.scope, reach.base_url)
         }
         by_address = await self._by_address(
-            host, {bound.casefold() for bound in libraries.values()}
+            reach.base_url, {bound.casefold() for bound in libraries.values()}
         )
         return AppRepositoriesOut(
             install_page=reach.install_page,
@@ -67,11 +65,11 @@ class ListAppRepositoriesUseCase:
             ],
         )
 
-    async def _by_address(self, host: str | None, bound: Collection[str]) -> dict[str, str]:
+    async def _by_address(self, base_url: str, bound: Collection[str]) -> dict[str, str]:
         """Find the libraries of a GitHub by where they come from.
 
         Args:
-            host: The GitHub's host name.
+            base_url: Where the GitHub is.
             bound: The libraries to leave out, case-folded: they are found by GitHub's ID.
 
         Returns:
@@ -84,5 +82,5 @@ class ListAppRepositoriesUseCase:
         return {
             "/".join(url.owner_and_name).lower(): library
             for url, library in urls
-            if url.hostname == host and library.casefold() not in bound
+            if is_on_github(url.credential_scope, base_url) and library.casefold() not in bound
         }

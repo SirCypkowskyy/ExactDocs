@@ -22,6 +22,7 @@ from exactdocs.ingestion.models._sources._git._github_app import (
     GitHubAppSetup,
     StoredGitHubApps,
     github_address,
+    is_on_github,
 )
 from exactdocs.ingestion.models._sources._git._github_app_reach import (
     AppInstallation,
@@ -66,6 +67,7 @@ __all__ = [
     "check_credential_fits",
     "dump_credential",
     "github_address",
+    "is_on_github",
     "kind_of",
     "load_credential",
     "ref_tips",

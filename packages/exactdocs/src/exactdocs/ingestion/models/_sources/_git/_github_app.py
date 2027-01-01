@@ -150,3 +150,22 @@ def github_address(text: str) -> str:
         raise InvalidGitHubAppError(GitHubAppProblem.ADDRESS)
     shown = f"[{host}]" if ":" in host else host
     return f"{parts.scheme}://{shown}" + (f":{port}" if port else "")
+
+
+def is_on_github(scope: str, base_url: str) -> bool:
+    """Say whether repositories of a scope are on a GitHub.
+
+    Two servers may share a host name and differ in the port. An SSH address has a port of its own,
+    so there the host name alone decides.
+
+    Args:
+        scope: The ``credential_scope`` of a repository.
+        base_url: Where the GitHub is.
+
+    Returns:
+        Whether they are.
+    """
+    own, home = urlsplit(scope), urlsplit(base_url)
+    if own.scheme == "ssh":
+        return own.hostname == home.hostname
+    return own.netloc.lower() == home.netloc.lower()
