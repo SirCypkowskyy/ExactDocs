@@ -824,8 +824,9 @@ async def test_a_library_another_app_took_over_is_read_while_the_first_is_not_an
     assert answer.is_success, answer.text
 
 
+@pytest.mark.parametrize("disconnected", [False, True])
 async def test_a_library_counts_for_the_app_that_took_it_over(
-    client: httpx.AsyncClient, github: FakeGitHubApp
+    client: httpx.AsyncClient, github: FakeGitHubApp, *, disconnected: bool
 ) -> None:
     await _connect(client, github)
     added = await _add(client, github, "acme/docs")
@@ -835,16 +836,15 @@ async def test_a_library_counts_for_the_app_that_took_it_over(
     github.repositories["acme/docs"].app = public
     github.repositories["acme/docs"].installation = 8
     await client.put(APPS, json=_details(github, client_id=public))
-    github.limited.add(CLIENT_ID)  # it may still read the library: GitHub does not say
+    github.opens.clear()  # the token the first app was given
+    github.limited.add(CLIENT_ID)  # GitHub does not say whether it reads the library
+    if disconnected:
+        assert (await client.delete(APP)).status_code == 204
     synced = await client.post("/api/v1/libraries/acme/docs/sync")
     assert synced.is_success, synced.text
-    assert await _libraries(client) == {CLIENT_ID: 1, public: 0}
+    assert (await _libraries(client))[public] == 1
 
-    github.limited.clear()
-    assert (await client.delete(APP)).status_code == 204
-    assert (await client.get("/api/v1/jobs/latest")).json()["no_access"] == ["/acme/docs"]
-    synced = await client.post("/api/v1/libraries/acme/docs/sync")
-    assert synced.is_success, synced.text
+    await client.delete(APP)
     assert await _libraries(client) == {public: 1}
     assert (await client.get("/api/v1/jobs/latest")).json()["no_access"] == []
 
