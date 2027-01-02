@@ -20,6 +20,7 @@ from exactdocs.ingestion.dtos import (
     ListLibraryJobsQuery,
     ReimportedVersion,
     ReimportVersionCommand,
+    ReplaceCredentialCommand,
     SyncedLibrary,
     SyncLibraryCommand,
     TagArticleCommand,
@@ -74,6 +75,25 @@ class GetLibraryAccess(Protocol):
 
         Returns:
             Whether it has a stored credential.
+        """
+        ...
+
+
+class ReplaceCredential(Protocol):
+    """Read a library's repository with another credential from now on; its versions stay.
+
+    Nothing changes when the new credential cannot read the repository: raises what checking a
+    repository raises.
+    """
+
+    async def __call__(self, command: ReplaceCredentialCommand) -> LibraryAccess:
+        """Run the use case.
+
+        Args:
+            command: The library and its new credential.
+
+        Returns:
+            The library's access: private.
         """
         ...
 

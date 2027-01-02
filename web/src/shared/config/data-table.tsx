@@ -6,6 +6,7 @@ import {
   Clock,
   LoaderCircle,
   TriangleAlert,
+  Unplug,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { pill, pillTone } from "@/shared/config/recipes";
@@ -26,6 +27,7 @@ export const STATE_LOOKS: Readonly<Record<string, StateLook>> = {
   succeeded: { tone: "positive", icon: CircleCheck },
   failed: { tone: "destructive", icon: CircleX },
   cancelled: { tone: "neutral", icon: Ban },
+  no_access: { tone: "warning", icon: Unplug },
   skipped: { tone: "neutral", icon: CircleSlash },
   warning: { tone: "warning", icon: TriangleAlert },
 };

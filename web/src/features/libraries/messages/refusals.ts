@@ -35,6 +35,8 @@ export const refusalMessages = defineMessages(
         "No git repository there. Check the address; a private repository looks the same.",
       authRequired:
         "That repository asks for a login. If it is private, give a token or deploy key that can read it.",
+      authRequiredOrApp:
+        "That repository asks for a login. If it is private, read it with the GitHub App, or give an access token.",
       unreachable: "Couldn't reach that address. Check it, and that the server can get online.",
       noGit: "The server has no git installed, so it can't read repositories.",
       idTakenBy: (id: string) => `A library with this repository's ID, ${id}, already exists.`,
@@ -84,6 +86,8 @@ export const refusalMessages = defineMessages(
         "Pod tym adresem nie ma repozytorium git. Sprawdź adres; prywatne repozytorium wygląda tak samo.",
       authRequired:
         "To repozytorium wymaga logowania. Jeśli jest prywatne, podaj token lub klucz wdrożeniowy z prawem odczytu.",
+      authRequiredOrApp:
+        "To repozytorium wymaga logowania. Jeśli jest prywatne, odczytaj je za pomocą aplikacji GitHub App albo podaj token dostępu.",
       unreachable:
         "Nie udało się połączyć z tym adresem. Sprawdź go oraz to, czy serwer ma dostęp do internetu.",
       noGit: "Na serwerze nie zainstalowano gita, więc nie może on odczytywać repozytoriów.",

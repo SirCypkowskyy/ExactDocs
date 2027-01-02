@@ -1,4 +1,3 @@
-import { Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { control, controlHeight } from "@/shared/config/recipes";
 import { common, useMessages } from "@/shared/lib/i18n";
@@ -11,7 +10,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "./alert-dialog";
-import { Button } from "./button";
+import { ConfirmAction } from "./confirm-dialog/confirm-action";
 import { useReturnFocus } from "./dialog";
 import { FormAlert } from "./form-alert";
 import { messages } from "./messages";
@@ -56,6 +55,13 @@ interface ConfirmDialogProps {
   errorTone?: "error" | "info" | undefined;
   /** A way out of the refusal, after its sentence ("Sign in" after the session ended). */
   errorLink?: { href: string; label: string } | undefined;
+  /** The way out is installing the GitHub App of this library (`/owner/repo`). */
+  errorInstallFor?: string | undefined;
+  /**
+   * The confirm is done on another site: its page, opened in a new tab by a link in place of the
+   * button. `onConfirm` runs as it opens.
+   */
+  confirmHref?: string | undefined;
   onConfirm: () => void;
   /**
    * Where focus goes when it closes; call `preventDefault` and focus something yourself. By
@@ -85,6 +91,8 @@ function ConfirmShell({
   cause,
   errorTone,
   errorLink,
+  errorInstallFor,
+  confirmHref,
   armed,
   onSubmit,
   onCloseAutoFocus,
@@ -131,6 +139,7 @@ function ConfirmShell({
                 message={error}
                 cause={cause}
                 link={errorLink}
+                installFor={errorInstallFor}
                 tone={errorTone}
               />
             </div>
@@ -139,26 +148,15 @@ function ConfirmShell({
             <AlertDialogCancel aria-disabled={pending || undefined}>
               {cancelLabel ?? c.cancel}
             </AlertDialogCancel>
-            <Button
-              type="submit"
-              variant={tone === "destructive" ? "destructive-solid" : "default"}
+            <ConfirmAction
+              href={confirmHref}
+              label={confirmLabel}
+              tone={tone}
+              icon={icon}
+              armed={armed}
               pending={pending}
-              aria-disabled={blocked || undefined}
-              className={cn(
-                "min-w-32",
-                // Not armed yet (typed confirmation): a neutral, readable button that is clearly
-                // not ready. The colour arrives with the matching text.
-                !armed &&
-                  "aria-disabled:cursor-not-allowed aria-disabled:bg-secondary aria-disabled:text-muted-foreground aria-disabled:ring-1 aria-disabled:ring-border aria-disabled:ring-inset aria-disabled:hover:bg-secondary",
-              )}
-            >
-              {icon === undefined && tone === "destructive" ? (
-                <Trash2 aria-hidden="true" data-icon-motion="warn" />
-              ) : (
-                icon
-              )}
-              {confirmLabel}
-            </Button>
+              onOpen={onSubmit}
+            />
           </AlertDialogFooter>
         </form>
       </AlertDialogContent>

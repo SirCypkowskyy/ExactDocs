@@ -8,6 +8,7 @@ from exactdocs.ingestion.adapters.driving.http._jobs import cancel_router, read_
 from exactdocs.ingestion.adapters.driving.http._libraries import add_library_routes, add_sync_route
 from exactdocs.ingestion.adapters.driving.http._removals import removal_router
 from exactdocs.ingestion.adapters.driving.http._repositories import add_repository_routes
+from exactdocs.ingestion.adapters.driving.http._senders import CredentialSenders
 from exactdocs.ingestion.adapters.driving.http._settings import manual_tags_router, settings_router
 from exactdocs.ingestion.adapters.driving.http._sources import sources_router
 from exactdocs.ingestion.ports.driving import (
@@ -27,6 +28,7 @@ from exactdocs.ingestion.ports.driving import (
     ReimportVersion,
     RemoveLibrary,
     RemoveVersion,
+    ReplaceCredential,
     SyncLibrary,
     TagArticle,
     UpdateLibrarySettings,
@@ -49,11 +51,13 @@ def build_router(
     remove_library: RemoveLibrary,
     sync_library: SyncLibrary,
     reimport_version: ReimportVersion,
+    replace_credential: ReplaceCredential,
     tag_article: TagArticle,
     update_library_settings: UpdateLibrarySettings,
     plan_sources: PlanSources,
     apply_sources: ApplySources,
     require_session: Callable[[Request], Awaitable[object]],
+    require_admin_session: Callable[[Request], Awaitable[object]],
     require_operator: Callable[..., Awaitable[object]],
     cancel_job: CancelJob,
     caller_name: Callable[..., Awaitable[str | None]],
@@ -79,11 +83,14 @@ def build_router(
         remove_library: Removes a library.
         sync_library: Re-syncs a library's branch versions.
         reimport_version: Re-imports a tag version that moved upstream.
+        replace_credential: Reads a library's repository with another credential.
         tag_article: Sets an article path's manual tags.
         update_library_settings: Replaces a library's settings.
         plan_sources: Compares a sources file with the instance.
         apply_sources: Applies a sources file.
         require_session: Refuses (401) a request without a session cookie.
+        require_admin_session: Refuses also (403) an account that is not an instance admin: only
+            admins use the GitHub App.
         require_operator: Refuses (403) a caller that is not an operator; a session or an
             API token may call (the CLI and CI only have tokens).
         cancel_job: Cancels a queued or running job.
@@ -103,19 +110,23 @@ def build_router(
             require_operator=require_operator,
         )
     )
+    senders = CredentialSenders(
+        require_session=require_session, require_admin_session=require_admin_session
+    )
     add_repository_routes(
         router,
         check_repository=check_repository,
         list_repository_refs=list_repository_refs,
         preview_repository=preview_repository,
-        require_session=require_session,
+        senders=senders,
     )
     add_library_routes(
         router,
         add_library=add_library,
         add_version=add_version,
         reimport_version=reimport_version,
-        require_session=require_session,
+        replace_credential=replace_credential,
+        senders=senders,
     )
     router.include_router(removal_router(remove_version, remove_library))
     add_sync_route(router, sync_library=sync_library)

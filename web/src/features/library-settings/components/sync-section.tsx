@@ -1,13 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, CircleAlert, RefreshCw, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { toast } from "sonner";
+import { refreshGitHubApps } from "@/shared/lib/github-app/queries";
+import { mendedInAccess } from "@/shared/lib/github-app/refusals";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { relativeTime } from "@/shared/lib/time";
 import { useNow } from "@/shared/lib/use-now";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { refreshLibraries, reimportVersion, syncLibrary } from "../api/settings";
+import { ACCESS_SECTION } from "../constants";
+import { useAppAccess } from "../hooks/use-app-access";
 import { pageMessages } from "../messages/page";
 import { syncMessages } from "../messages/sync";
 import { explainReimport, explainSync } from "../model/explain";
@@ -28,6 +33,12 @@ interface Props {
   repo: string;
   Line: JobViews["Line"];
   activity: Activity;
+  /** Its button, which the end of the repository's access steps presses too. */
+  button: RefObject<HTMLButtonElement | null>;
+  operator: boolean;
+  /** The last one was refused because of the GitHub App: the access section says so. */
+  refused: boolean;
+  onSynced: (refused: boolean) => void;
   onStart: () => void;
 }
 
@@ -74,7 +85,11 @@ function Reimport({
         </Button>
       )}
       <div className={problem ? "mt-3" : undefined}>
-        <FormAlert id={`reimport-alert-${v.ref}`} {...problem} />
+        <FormAlert
+          id={`reimport-alert-${v.ref}`}
+          {...problem}
+          installFor={problem?.install ? `/${owner}/${repo}` : undefined}
+        />
       </div>
     </div>
   );
@@ -136,12 +151,23 @@ function Row({ owner, repo, v, Line, onReimported }: RowProps) {
 }
 
 /** Asks the remote where each branch is now and shows what each version did, with live progress. */
-export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
+export function SyncSection({
+  owner,
+  repo,
+  Line,
+  activity,
+  button,
+  operator,
+  refused,
+  onSynced,
+  onStart,
+}: Props) {
   const language = useLanguage();
   const t = syncMessages[language];
   const { sections } = useMessages(pageMessages);
   const queryClient = useQueryClient();
   const now = useNow();
+  const { unread } = useAppAccess(owner, repo);
   const [result, setResult] = useState<{ data: SyncedLibrary; at: string }>();
   const [problem, setProblem] = useState<Problem>();
 
@@ -152,15 +178,24 @@ export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
     mutationFn: () => syncLibrary(owner, repo),
     onSuccess: (data) => {
       setProblem(undefined);
+      onSynced(false);
       setResult({ data, at: new Date().toISOString() });
       toast.success(t.finished, { description: syncHeadline(data, language) });
       refreshLibraries(queryClient);
     },
-    onError: (error) => {
+    onError: async (error) => {
       setResult(undefined);
-      const p = explainSync(error, language);
-      setProblem(p);
-      toast.error(t.failed, { description: p.message });
+      if (mendedInAccess(error, operator)) {
+        // One error in one place: the access section says what is wrong, and what to do. What
+        // GitHub says of the app now decides the words, so it is asked first.
+        setProblem(undefined);
+        await refreshGitHubApps(queryClient);
+        onSynced(true);
+      } else {
+        const p = explainSync(error, language);
+        setProblem(p);
+        toast.error(t.failed, { description: p.message });
+      }
       // A 409 means something is importing: the sync badges on the list should show it.
       refreshLibraries(queryClient);
     },
@@ -175,8 +210,11 @@ export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
     <SettingsSection id="sync" title={sections.sync} description={t.description}>
       <div>
         <Button
+          ref={button}
           type="button"
           variant="outline"
+          // Nothing to press while no app reads the library; pressed just now, it keeps the focus.
+          hidden={unread && !refused}
           // The arrows turn while the remote is asked (icon-motion.css, `refresh`).
           pending={sync.isPending}
           onClick={() => {
@@ -190,8 +228,22 @@ export function SyncSection({ owner, repo, Line, activity, onStart }: Props) {
           {t.syncNow}
         </Button>
       </div>
+      <p role="status" className="text-body text-muted-foreground">
+        {(unread || refused) && (
+          <span className={cn("block", refused && "mt-4")}>
+            {t.waits}{" "}
+            <a href={ACCESS_SECTION} className="text-foreground underline underline-offset-2">
+              {t.toAccess}
+            </a>
+          </span>
+        )}
+      </p>
       <div className={shownProblem ? "mt-4" : undefined}>
-        <FormAlert id="sync-alert" {...shownProblem} />
+        <FormAlert
+          id="sync-alert"
+          {...shownProblem}
+          installFor={shownProblem?.install ? `/${owner}/${repo}` : undefined}
+        />
       </div>
       {/* Only the headline is announced; the live job lines below would chatter on every poll. */}
       <p role="status" className={shown ? "mt-4 font-medium" : undefined}>

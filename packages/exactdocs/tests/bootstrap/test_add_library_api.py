@@ -62,7 +62,10 @@ async def test_access_says_whether_a_known_library_is_private(client: httpx.Asyn
     known = await client.get("/api/v1/libraries/acme/payments/access")
     unknown = await client.get("/api/v1/libraries/acme/nope/access")
 
-    assert (known.status_code, known.json()) == (200, {"private": False})
+    assert (known.status_code, known.json()) == (
+        200,
+        {"private": False, "credential": None},
+    )
     assert unknown.status_code == 404
 
 

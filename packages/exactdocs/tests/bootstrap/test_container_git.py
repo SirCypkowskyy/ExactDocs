@@ -8,6 +8,7 @@ import pytest
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit
+from exactdocs.ingestion.adapters.driven.github_app import GitHubAppGit
 
 NAMES = ("remote", "gateway", "renames", "tree", "files")
 
@@ -26,13 +27,19 @@ def wired(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return seen
 
 
+def _system(git: object) -> GitCli:
+    """The system git behind the GitHub App's reader, which is there before any app is connected."""
+    assert isinstance(git, GitHubAppGit)
+    assert isinstance(git.git, GitCli)
+    return git.git
+
+
 def test_the_system_git_does_everything_by_default(tmp_path: Path, wired: dict[str, Any]) -> None:
     container = Container.build(Settings(data_dir=tmp_path))
 
     git = wired["remote"]
-    assert isinstance(git, GitCli)
     assert all(wired[name] is git for name in NAMES)
-    assert git.work_root == tmp_path / "work"
+    assert _system(git).work_root == tmp_path / "work"
     assert container.work_owner is None  # one process owns the data directory
 
 
@@ -42,7 +49,7 @@ def test_a_gateway_of_its_own_detects_no_renames(tmp_path: Path, wired: dict[str
 
     assert wired["gateway"] is gateway
     assert wired["renames"] is None
-    assert all(isinstance(wired[name], GitCli) for name in ("remote", "tree", "files"))
+    assert all(_system(wired[name]) for name in ("remote", "tree", "files"))
 
 
 def test_no_git_is_looked_for_when_all_three_are_given(
@@ -68,4 +75,4 @@ def test_processes_on_postgresql_have_a_work_folder_each(
 
     assert first.work_owner is not None
     assert first.work_owner.parent == tmp_path / "work"
-    assert git.work_root == first.work_owner != second.work_owner
+    assert _system(git).work_root == first.work_owner != second.work_owner

@@ -55,11 +55,12 @@ newer release is refused before anything is written. Then start the server as us
 
 !!! warning "The secret key is not in the archive"
     Unless you pass `--include-secret-key`, the archive leaves the secret key out. Whoever holds the
-    archive then cannot read the encrypted repository credentials in it, and the restored instance
-    needs the original key to read them: set the same `EXACTDOCS_SECRET_KEY`, or copy the old
-    `secret.key` into the new data directory (before or after the restore, but before `serve`).
-    Without the key every library keeps serving its docs, and adding a version asks for its
-    credential again (`credentials_required`).
+    archive then cannot read the encrypted repository credentials in it, nor the private keys of the
+    GitHub Apps connected in the web UI. The restored instance needs the original key to read them:
+    set the same `EXACTDOCS_SECRET_KEY`, or copy the old `secret.key` into the new data directory
+    (before or after the restore, but before `serve`). Without the key every library keeps serving
+    its docs, adding a version asks for its credential again (`credentials_required`), and an admin
+    connects the GitHub Apps again.
 
     With `--include-secret-key` the archive opens those credentials by itself, so store it as
     carefully as the key.

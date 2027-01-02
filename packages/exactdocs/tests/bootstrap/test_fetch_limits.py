@@ -12,6 +12,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
+from exactdocs.ingestion.adapters.driven.github_app import GitHubAppGit
 from exactdocs.ingestion.constants import (
     MAX_FETCH_BYTES,
     MAX_FETCH_FILES,
@@ -97,7 +98,8 @@ async def test_limits_above_the_defaults_reach_the_container_s_git() -> None:
         await container.engine.dispose()
 
     assert isinstance(preview, PreviewRepositoryUseCase)
-    git = preview.tree
+    assert isinstance(preview.tree, GitHubAppGit)
+    git = preview.tree.git
     assert isinstance(git, GitCli)
     assert (git.max_tree_listing_bytes, git.max_fetch_files, git.max_fetch_bytes) == (
         128 * 2**20,

@@ -1,9 +1,11 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
+import { GITHUB_APP } from "@/shared/config/credentials";
+import { BROWSE_KEY, GITHUB_APP_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import type { Credential } from "@/shared/lib/credentials";
 import { getJson, sendJson } from "@/shared/lib/http";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
 import { LIBRARY_JOBS, RECENT_JOBS } from "../constants";
+import { appLostAccess } from "../model/access";
 import type { SelectionDraft } from "../model/selection";
 import { settingsOf } from "../model/selection";
 import type {
@@ -32,21 +34,35 @@ export const saveDetails = (
 ) => sendJson<SettingsLibrary>("PATCH", lib(owner, repo), patch);
 
 /**
- * The library's newest `reprocess`, `rechunk` and `retag` jobs, newest first: one that failed and
- * was not redone since is offered again, and decides what an edit queues (`unhealedJob`).
- * Under the browse key, so every library refresh (and a finished job line) reloads it.
+ * The library's newest jobs, newest first. Under the browse key, so every library refresh (and a
+ * finished job line) reloads them.
  */
-export const reprocessJobsQueryOptions = (owner: string, repo: string) =>
+const recentJobsQueryOptions = (owner: string, repo: string) =>
   queryOptions({
-    queryKey: [...BROWSE_KEY, owner, repo, "reprocess"] as const,
+    queryKey: [...BROWSE_KEY, owner, repo, "jobs"] as const,
     queryFn: async ({ signal }) => {
       const { jobs } = await getJson<JobList>(`${lib(owner, repo)}/jobs`, {
         signal,
         query: { limit: RECENT_JOBS },
       });
-      return jobs.filter((j) => LIBRARY_JOBS.has(j.kind));
+      return jobs;
     },
   });
+
+/**
+ * Its `reprocess`, `rechunk` and `retag` jobs: one that failed and was not redone since is offered
+ * again, and decides what an edit queues (`unhealedJob`).
+ */
+export const reprocessJobsQueryOptions = (owner: string, repo: string) => ({
+  ...recentJobsQueryOptions(owner, repo),
+  select: (jobs: JobList["jobs"]) => jobs.filter((j) => LIBRARY_JOBS.has(j.kind)),
+});
+
+/** Whether the library's GitHub App could not read the repository the last time it was asked. */
+export const lostAccessQueryOptions = (owner: string, repo: string) => ({
+  ...recentJobsQueryOptions(owner, repo),
+  select: appLostAccess,
+});
 
 /**
  * The library's versions a view asks for, as numbered pages by offset (DataTable v2's server mode); under the
@@ -76,6 +92,15 @@ export const accessQueryOptions = (owner: string, repo: string) =>
     queryKey: [...BROWSE_KEY, owner, repo, "access"] as const,
     queryFn: ({ signal }) => getJson<LibraryAccess>(`${lib(owner, repo)}/access`, { signal }),
     staleTime: 60_000,
+  });
+
+/**
+ * From now on the instance's GitHub App reads the library's repository. The server tries it first:
+ * without access nothing changes. Then the stored token or key is deleted.
+ */
+export const readWithGitHubApp = (owner: string, repo: string) =>
+  sendJson<LibraryAccess>("PUT", `${lib(owner, repo)}/credential`, {
+    credential: GITHUB_APP,
   });
 
 /** Replace the paths and tag rules as a whole; a 202 carries the job re-processing every version. */
@@ -115,4 +140,6 @@ export function refreshLibraries(queryClient: QueryClient) {
 export function forgetLibrary(queryClient: QueryClient, owner: string, repo: string) {
   queryClient.removeQueries({ queryKey: [...BROWSE_KEY, owner, repo] });
   void queryClient.invalidateQueries({ queryKey: LIBRARIES_KEY });
+  // An app's page counts the libraries read with it.
+  void queryClient.invalidateQueries({ queryKey: GITHUB_APP_KEY });
 }

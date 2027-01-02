@@ -135,7 +135,7 @@ def step_version_imports(context: Context) -> None:
 @then("the library is reported as private")
 def step_reported_private(context: Context) -> None:
     response = context.client.get(f"/api/v1/libraries{LIBRARY}/access")
-    assert response.json() == {"private": True}, response.text
+    assert response.json() == {"private": True, "credential": "token"}, response.text
     assert context.token not in response.text
 
 

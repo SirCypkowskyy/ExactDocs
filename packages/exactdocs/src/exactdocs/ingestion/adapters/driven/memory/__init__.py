@@ -3,6 +3,7 @@
 from exactdocs.ingestion.adapters.driven.memory._auto_syncs import InMemoryAutoSyncStore
 from exactdocs.ingestion.adapters.driven.memory._checkpoints import InMemoryCheckpoints
 from exactdocs.ingestion.adapters.driven.memory._credentials import InMemoryCredentialVault
+from exactdocs.ingestion.adapters.driven.memory._github_app import InMemoryGitHubAppStore
 from exactdocs.ingestion.adapters.driven.memory._jobs import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.memory._sources import InMemoryLibrarySources
 from exactdocs.ingestion.adapters.driven.memory._stand_ins import (
@@ -18,6 +19,7 @@ __all__ = [
     "InMemoryAutoSyncStore",
     "InMemoryCheckpoints",
     "InMemoryCredentialVault",
+    "InMemoryGitHubAppStore",
     "InMemoryJobRepository",
     "InMemoryLibrarySources",
     "InMemoryWebhookDeliveries",

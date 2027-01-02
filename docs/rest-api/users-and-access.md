@@ -144,7 +144,7 @@ Every library route asks for one role:
 |---|---|
 | `viewer` | reads and searches: `GET`s, search, outline, jobs, the schedule |
 | `contributor` | imports: `POST .../versions`, `.../versions/reimport`,<br/>`.../sync`, `PUT .../tags` |
-| `admin` | configures: `PATCH` and `PUT .../settings`, `.../default-version`,<br/>`.../retrieval`, `.../auto-sync`; removes versions |
+| `admin` | configures: `PATCH` and `PUT .../settings`, `.../default-version`,<br/>`.../retrieval`, `.../auto-sync`, `.../credential`; removes versions |
 | `creator` | deletes the library |
 
 - Below the role the answer is 403 `forbidden`, the same over MCP (a tool error `forbidden: ...`).

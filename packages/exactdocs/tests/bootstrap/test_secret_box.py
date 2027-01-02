@@ -27,7 +27,7 @@ from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault
 from exactdocs.ingestion.constants import PINNED
 from exactdocs.ingestion.errors import CredentialsRequiredError
-from exactdocs.ingestion.models import AccessToken, DeployKey
+from exactdocs.ingestion.models import AccessToken, AppLibrary, DeployKey, GitHubAppAccess
 from exactdocs.ingestion.ports import CredentialVault
 from exactdocs.retrieval.models import RetrievalMode
 from exactdocs.retrieval.use_cases import AgenticPipeline, HydePipeline, SearchDocsUseCase
@@ -107,6 +107,25 @@ async def vault(request: pytest.FixtureRequest) -> AsyncIterator[CredentialVault
     await engine.dispose()
 
 
+async def test_another_app_takes_over_the_libraries_that_still_store_the_first(
+    vault: CredentialVault,
+) -> None:
+    if not isinstance(vault, SqliteCredentialVault):
+        pytest.skip("only the database keeps them for the apps")
+    first = GitHubAppAccess(installation_id=7, repository_id=42, client_id="first")
+    other = GitHubAppAccess(installation_id=7, repository_id=43, client_id="first")
+    await vault.save("/a/b", SCOPE, first)
+    await vault.save("/c/d", SCOPE, other)
+    await vault.save("/e/f", SCOPE, AccessToken(token=TOKEN))
+
+    second = GitHubAppAccess(installation_id=8, repository_id=42, client_id="second")
+    await vault.take_over(first, second)
+
+    assert await vault.load("/a/b", SCOPE) == second
+    assert await vault.load("/c/d", SCOPE) == other
+    assert await vault.load("/e/f", SCOPE) == AccessToken(token=TOKEN)
+
+
 async def test_the_vault_round_trips_and_forgets(vault: CredentialVault) -> None:
     assert await vault.load("/a/b", SCOPE) is None
     await vault.save("/a/b", SCOPE, AccessToken(token=TOKEN, username="bot"))
@@ -124,6 +143,39 @@ async def test_the_vault_round_trips_and_forgets(vault: CredentialVault) -> None
     await vault.delete("/a/b")
     assert await vault.load("/a/b", SCOPE) is None
     assert not await vault.has("/a/b")
+
+
+async def test_finding_the_apps_libraries_opens_no_other_credential() -> None:
+    opened: list[str] = []
+    inner = FernetSecretBox.from_secret(SECRET, purpose=CREDENTIALS)
+
+    class Counting:
+        """Seals as the instance does, and notes what it opens."""
+
+        seal = staticmethod(inner.seal)
+
+        @staticmethod
+        def open(sealed: str) -> str:
+            opened.append(sealed)
+            return inner.open(sealed)
+
+    engine = open_database(Settings())
+    await migrate(engine)
+    vault = SqliteCredentialVault(engine=engine, box=Counting())
+    access = GitHubAppAccess(installation_id=7, repository_id=1000)
+    await vault.save("/a/b", SCOPE, AccessToken(token=TOKEN))
+    await vault.save("/c/d", SCOPE, DeployKey(private_key=KEY))
+    assert await vault.read_by_apps() == []
+    assert opened == []
+
+    await vault.save("/a/b", SCOPE, access)  # switched to the app
+    assert await vault.read_by_apps() == [AppLibrary(library="/a/b", scope=SCOPE, access=access)]
+    assert len(opened) == 1
+
+    await vault.save("/a/b", SCOPE, AccessToken(token=TOKEN))  # and back
+    assert await vault.read_by_apps() == []
+    assert len(opened) == 1
+    await engine.dispose()
 
 
 async def test_the_database_holds_no_plaintext_and_a_new_key_cannot_read_it() -> None:

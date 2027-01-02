@@ -16,10 +16,10 @@ from exactdocs.ingestion.constants._dtos import (
     REFS_TRUNCATED_DESCRIPTION,
 )
 from exactdocs.ingestion.dtos._base import Dto
+from exactdocs.ingestion.kinds import CredentialKind
 from exactdocs.ingestion.models import (
     AccessToken,
     Context7Config,
-    Credential,
     DeployKey,
     RefKind,
     RepositoryHost,
@@ -34,10 +34,14 @@ class GetLibraryAccessQuery(Dto):
 
 
 class LibraryAccess(Dto):
-    """Whether the library's repository is private: it has a stored credential (token or key)."""
+    """Whether the library's repository is private: it is read with a credential."""
 
     private: bool
-    """True when a token or deploy key is stored for the library."""
+    """True when a token, a deploy key or the GitHub App reads the library's repository."""
+    credential: CredentialKind | None
+    """Which of them, never the secret itself; null when the library is not private, or when what
+    is stored cannot be read any more (the server's secret key changed).
+    """
 
 
 class AccessTokenIn(Dto):
@@ -52,7 +56,7 @@ class AccessTokenIn(Dto):
     repository tokens use `x-token-auth`.
     """
 
-    def to_model(self) -> Credential:
+    def to_model(self) -> AccessToken:
         """Validate and convert to the domain value.
 
         Returns:
@@ -70,7 +74,7 @@ class DeployKeyIn(Dto):
     private_key: SecretStr = Field(max_length=32768)
     """The private key as its file holds it, BEGIN and END lines included."""
 
-    def to_model(self) -> Credential:
+    def to_model(self) -> DeployKey:
         """Validate and convert to the domain value.
 
         Returns:
@@ -79,7 +83,14 @@ class DeployKeyIn(Dto):
         return DeployKey(private_key=self.private_key.get_secret_value())
 
 
-CredentialIn = Annotated[AccessTokenIn | DeployKeyIn, Field(discriminator="kind")]
+class GitHubAppIn(Dto):
+    """Read the repository with the instance's GitHub App. For instance admins only."""
+
+    kind: Literal["github_app"]
+    """Always `github_app`."""
+
+
+CredentialIn = Annotated[AccessTokenIn | DeployKeyIn | GitHubAppIn, Field(discriminator="kind")]
 
 
 class CheckRepositoryCommand(Dto):
@@ -183,6 +194,9 @@ class ListRepositoryRefsQuery(Dto):
     """The repository URL; its schema description is ``_URL_DESCRIPTION``."""
     credential: CredentialIn | None = Field(default=None, description=_CREDENTIAL_DESCRIPTION)
     """The credential of a private repository; it is used for this call only, never stored."""
+    library: str | None = Field(default=None, min_length=1, max_length=200)
+    """The library that comes from it, if there is one: with a GitHub App, the refs are those of the
+    repository the library is read from, also when it was renamed and `url` is another one's now."""
 
 
 class RefOut(Dto):

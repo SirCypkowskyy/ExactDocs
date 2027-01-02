@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { History, Share2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { cn } from "@/shared/lib/utils";
@@ -16,8 +16,10 @@ import { buttonVariants } from "@/shared/ui/button";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { SECTIONS } from "../constants";
+import { useSyncOutcome } from "../hooks/use-app-access";
 import { pageMessages } from "../messages/page";
 import type { Activity, JobViews, SettingsLibrary } from "../model/settings";
+import { AccessSection } from "./access/access-section";
 import { AiSection } from "./ai-section";
 import { DangerSection } from "./danger-section";
 import { DetailsForm } from "./details-form";
@@ -32,6 +34,16 @@ interface Props {
   repo: string;
   library: SettingsLibrary;
   jobs: JobViews;
+  /** An instance admin, who may have the repository read with the instance's GitHub App. */
+  operator?: boolean;
+  /** The way back to a repository that no GitHub App reads any more (the libraries slice's steps). */
+  restoreAccess?: (props: {
+    lost: boolean;
+    /** How many syncs on this page were refused because of the app, since one went well. */
+    refusals: number;
+    synced: number;
+    onResync: () => void;
+  }) => ReactNode;
 }
 
 /** The section being read: the last heading above the top third of the viewport. */
@@ -162,10 +174,19 @@ export function SharingLinks({ owner, repo }: { owner: string; repo: string }) {
 }
 
 /** Everything a person can change about one library, on one page. */
-export function LibrarySettingsPage({ owner, repo, library, jobs }: Props) {
+export function LibrarySettingsPage({
+  owner,
+  repo,
+  library,
+  jobs,
+  operator = false,
+  restoreAccess,
+}: Props) {
   const t = useMessages(pageMessages);
   const name = library.title || library.id;
   const heading = usePageTitle(t.title(name));
+  const syncButton = useRef<HTMLButtonElement>(null);
+  const sync = useSyncOutcome();
   // Each section clears its old notices when another one starts something.
   const [activity, setActivity] = useState<Activity>({ by: "", n: 0 });
   const start = (by: string) => () => setActivity((a) => ({ by, n: a.n + 1 }));
@@ -209,8 +230,29 @@ export function LibrarySettingsPage({ owner, repo, library, jobs }: Props) {
               repo={repo}
               library={library}
               Import={jobs.Import}
+              operator={operator}
               activity={activity}
               onStart={start("versions")}
+            />
+            <AccessSection
+              owner={owner}
+              repo={repo}
+              library={library}
+              operator={operator}
+              restore={(lost) =>
+                restoreAccess?.({
+                  lost,
+                  refusals: sync.refusals,
+                  synced: sync.read,
+                  // Pressed for the person: its progress and its answer show right there.
+                  onResync: () => {
+                    syncButton.current?.focus();
+                    syncButton.current?.click();
+                  },
+                })
+              }
+              refused={sync.refused}
+              onStart={start("access")}
             />
             <AiSection owner={owner} repo={repo} activity={activity} onStart={start("ai")} />
             <SyncSection
@@ -218,6 +260,10 @@ export function LibrarySettingsPage({ owner, repo, library, jobs }: Props) {
               repo={repo}
               Line={jobs.Line}
               activity={activity}
+              button={syncButton}
+              operator={operator}
+              refused={sync.refused === true}
+              onSynced={sync.onSynced}
               onStart={start("sync")}
             />
             <SettingsSection

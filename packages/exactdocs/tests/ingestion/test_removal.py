@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from exactdocs.ingestion import IngestionModule, collect_job
+from exactdocs.ingestion import IngestionModule, SecretStores, collect_job
 from exactdocs.ingestion.adapters.driven.git_cli import MissingGit
 from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCredentialVault,
@@ -122,7 +122,7 @@ def build(
         libraries=None,  # ty: ignore[invalid-argument-type]
         removals=catalog,
         index=index,
-        vault=vault,
+        secrets=SecretStores(vault=vault),
         handlers=handlers,  # ty: ignore[invalid-argument-type]
     )
     return World(module, jobs, catalog, index, calls, vault)

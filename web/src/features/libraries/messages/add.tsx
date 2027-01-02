@@ -29,6 +29,8 @@ export const addMessages = defineMessages(
       label: "Repository address",
       hint: "A git repository with Markdown docs.",
       openLibrary: (id: string) => `Open ${id}`,
+      takenLost: "No GitHub App reads it any more.",
+      restoreAccess: "Restore its access",
       hosts: {
         github: "GitHub",
         gitlab: "GitLab",
@@ -43,6 +45,14 @@ export const addMessages = defineMessages(
       hostKeyHint:
         "Compare it with the fingerprint your git host publishes before you add the library. If they differ, don't add it: someone may be in the middle.",
       private: "This repository is private",
+      way: "How ExactDocs reads it",
+      githubApp: "GitHub App",
+      githubAppHint:
+        "Nothing to paste, and nothing that expires. It reads only the repositories it is installed on.",
+      connectFirst: "Connect the GitHub App below first, or choose an access token.",
+      accessToken: "Access token",
+      accessTokenHint:
+        "You paste a token that can read this repository, and renew it when it expires.",
       privateNeedsAddress:
         "A private repository needs an https:// address (with an access token) or an ssh:// or git@host:path address (with a deploy key).",
       credentialNeedsAddress:
@@ -134,6 +144,8 @@ export const addMessages = defineMessages(
       label: "Adres repozytorium",
       hint: "Repozytorium git z dokumentacją w formacie Markdown.",
       openLibrary: (id) => `Otwórz ${id}`,
+      takenLost: "Nie odczytuje jej już żadna aplikacja GitHub App.",
+      restoreAccess: "Przywróć dostęp",
       hosts: {
         github: "GitHubie",
         gitlab: "GitLabie",
@@ -148,6 +160,14 @@ export const addMessages = defineMessages(
       hostKeyHint:
         "Zanim dodasz bibliotekę, porównaj go z odciskiem klucza publikowanym przez Twój serwis git. Jeśli się różnią, nie dodawaj jej: ktoś może przechwytywać połączenie.",
       private: "To repozytorium jest prywatne",
+      way: "Jak ExactDocs je odczytuje",
+      githubApp: "GitHub App",
+      githubAppHint:
+        "Niczego nie wklejasz i nic nie wygasa. Aplikacja czyta tylko repozytoria, w których jest zainstalowana.",
+      connectFirst: "Najpierw podłącz poniżej aplikację GitHub App albo wybierz token dostępu.",
+      accessToken: "Token dostępu",
+      accessTokenHint:
+        "Wklejasz token z prawem odczytu tego repozytorium i odnawiasz go, gdy wygaśnie.",
       privateNeedsAddress:
         "Prywatne repozytorium wymaga adresu https:// (z tokenem dostępu) albo adresu ssh:// lub git@host:path (z kluczem wdrożeniowym).",
       credentialNeedsAddress:

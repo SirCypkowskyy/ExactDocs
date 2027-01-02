@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._wire.git import WiredGitHubApp
 from exactdocs.bootstrap._wire.ingestion._inputs import (
     default_chunker,
     import_extras,
@@ -11,7 +12,11 @@ from exactdocs.bootstrap._wire.ingestion._inputs import (
 )
 from exactdocs.bootstrap._wire.ingestion._locks import library_locks
 from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
-from exactdocs.bootstrap._wire.ingestion._triggers import auto_sync_store, webhook_stores
+from exactdocs.bootstrap._wire.ingestion._triggers import (
+    auto_sync_store,
+    schedule_switch,
+    secret_stores,
+)
 from exactdocs.bootstrap.access.caller import current_person
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
@@ -26,13 +31,11 @@ from exactdocs.ingestion import IngestionModule, collect_job, import_job
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
-    DbosScheduleSwitch,
 )
 from exactdocs.ingestion.adapters.driven.sqlite import (
     SqliteCredentialVault,
     SqliteJobRepository,
 )
-from exactdocs.ingestion.constants import SCHEDULE
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.ports.driven import (
     Chunker,
@@ -101,6 +104,7 @@ def build_ingestion(
     catalog: CatalogModule,
     retrieval: RetrievalModule,
     vault: CredentialVault,
+    github: WiredGitHubApp,
     access: IdentityAccessPolicy,
     remote: GitRemote,
     gateway: GitGateway,
@@ -117,6 +121,7 @@ def build_ingestion(
         catalog: Supplies library metadata and manifests.
         retrieval: Indexes imported chunks.
         vault: Repository credentials.
+        github: The GitHub App, and what an admin connects one with.
         access: The server's library policy.
         remote: Lists refs.
         gateway: Fetches repositories.
@@ -144,7 +149,7 @@ def build_ingestion(
         sources=providers.catalog.sources,
         removals=providers.removals,
         index=providers.retrieval.index,
-        vault=vault,
+        secrets=secret_stores(settings, engine, vault=vault, github=github),
         # The catalog first: retrieval keeps every manifest the catalog still knows.
         handlers=traced_jobs(
             settings,
@@ -163,11 +168,10 @@ def build_ingestion(
         texts=providers.catalog.texts,
         runner=DbosJobQueue(),
         auto_syncs=auto_sync_store(engine),
-        schedule_switch=DbosScheduleSwitch(SCHEDULE),
+        schedule_switch=schedule_switch(),
         embedder=providers.retrieval.embedder,
         checkpoints=DbosCheckpoints(),
         known_libraries=providers.catalog.known_libraries,
-        webhooks=webhook_stores(settings, engine),
         wrap_handler=traced_job(settings),  # the `push` handler, built inside the module
         access=access,
         requester=current_person,

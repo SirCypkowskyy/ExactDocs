@@ -346,6 +346,33 @@ describe("add library flow", () => {
     expect(screen.queryByRole("link", { name: "Open /acme/payments" })).not.toBeInTheDocument();
   });
 
+  it("leads to the library's access when no GitHub App reads the taken one any more", async () => {
+    const { fetchMock } = serve({
+      check: () => ({
+        status: 409,
+        body: {
+          error: "library_id_taken",
+          detail: "taken",
+          fields: [],
+          library_id: "/acme/payments",
+        },
+      }),
+    });
+    const served = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (...args: Parameters<NonNullable<typeof served>>) =>
+      String(args[0]).endsWith("/v1/jobs/latest")
+        ? Response.json({ jobs: [], no_access: ["/acme/payments"] })
+        : (served?.(...args) as Promise<Response>),
+    );
+    renderAdd();
+    await checkRepo();
+    expect(await screen.findByRole("link", { name: "Restore its access" })).toHaveAttribute(
+      "href",
+      "/libraries/acme/payments/settings#access-heading",
+    );
+    expect(screen.getByRole("link", { name: "Open /acme/payments" })).toBeInTheDocument();
+  });
+
   it("sends a signed-out user to sign in", async () => {
     serve({ check: () => err(401, "unauthenticated") });
     renderAdd();

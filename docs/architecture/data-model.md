@@ -172,7 +172,19 @@ erDiagram
     }
     ingestion_library_credentials {
         text library PK "by value"
-        text sealed "Fernet-encrypted token or key"
+        text sealed "Fernet-encrypted token, key or GitHub App IDs"
+        text kind "token, ssh_key or github_app, NULL for an older token or key"
+    }
+    ingestion_github_apps {
+        text client_id PK "GitHub's, public"
+        text sealed "Fernet-encrypted app connected in the web UI"
+        text connected_at "the order they are listed in"
+    }
+    ingestion_github_app_setups {
+        text state_hash PK "SHA-256 of the one-time state"
+        text owner "account and hash of its session"
+        text base_url
+        text created_at "pruned after an hour"
     }
     ingestion_auto_syncs {
         text library PK "by value"

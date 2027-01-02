@@ -82,6 +82,9 @@ credentials = Table(
     Column("library", Text, primary_key=True),
     # Fernet token of `dump_credential`'s JSON; the only place a secret is ever stored.
     Column("sealed", Text, nullable=False),
+    # `CredentialKind`, to find the GitHub Apps' rows without opening every one. NULL: stored
+    # before an app could read a library, so a token or a deploy key.
+    Column("kind", Text),
 )
 
 
@@ -96,6 +99,24 @@ auto_syncs = Table(
     Column("checked_at", Text),  # UTC ISO-8601
     Column("last_error", Text),
     Column("revision", Text, nullable=False, server_default=""),
+)
+
+
+github_apps = Table(
+    "ingestion_github_apps",
+    metadata,
+    Column("client_id", Text, primary_key=True),  # GitHub's, public
+    # Fernet token of the app's JSON, its private key included, sealed under its own purpose.
+    Column("sealed", Text, nullable=False),
+    Column("connected_at", Text, nullable=False),  # UTC ISO-8601
+)
+github_app_setups = Table(
+    "ingestion_github_app_setups",
+    metadata,
+    Column("state_hash", Text, primary_key=True),
+    Column("owner", Text, nullable=False),  # who started it, hashed session included
+    Column("base_url", Text, nullable=False),
+    Column("created_at", Text, nullable=False),  # UTC ISO-8601
 )
 
 

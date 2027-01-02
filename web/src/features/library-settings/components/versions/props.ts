@@ -5,6 +5,8 @@ export interface Props {
   repo: string;
   library: SettingsLibrary;
   Import: JobViews["Import"];
+  /** An instance admin: only they list a repository's refs with the GitHub App. */
+  operator: boolean;
   activity: Activity;
   onStart: () => void;
 }

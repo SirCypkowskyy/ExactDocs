@@ -16,7 +16,11 @@ export interface Listed {
 }
 
 /** One listing with a credential, held by the component: never a query (its key, its cache). */
-function usePrivateRefs(url: string, credential: Credential | undefined): Listed {
+function usePrivateRefs(
+  url: string,
+  credential: Credential | undefined,
+  library: string | undefined,
+): Listed {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     data?: RepositoryRefs;
@@ -29,14 +33,14 @@ function usePrivateRefs(url: string, credential: Credential | undefined): Listed
     setState((s) => ({ ...s, fetching: true }));
     // `attempt` re-runs this for "Try again".
     void attempt;
-    sendJson<RepositoryRefs>("POST", "/v1/repositories/refs", { url, credential }).then(
+    sendJson<RepositoryRefs>("POST", "/v1/repositories/refs", { url, credential, library }).then(
       (data) => live && setState({ data, fetching: false }),
       (error: unknown) => live && setState({ error: error ?? new Error("refs"), fetching: false }),
     );
     return () => {
       live = false;
     };
-  }, [url, credential, attempt]);
+  }, [url, credential, library, attempt]);
   return {
     data: state.data,
     isPending: !state.data && !state.error,
@@ -51,14 +55,16 @@ function usePrivateRefs(url: string, credential: Credential | undefined): Listed
  * The branches and tags of a repository. A public one is a cached query by URL; with a
  * credential the list is fetched with `POST` (the secret in the body, never in the URL) and kept
  * in component state, so the secret reaches no query key or cache. `enabled: false` asks nothing.
+ * `library`: the one that is read from there, whose repository may have another address by now.
  */
 export function useRepositoryRefs(
   url: string,
   credential: Credential | undefined,
   enabled = true,
+  library?: string,
 ): Listed {
   const query = useQuery({ ...repositoryRefsQueryOptions(url), enabled: enabled && !credential });
-  const listed = usePrivateRefs(url, credential);
+  const listed = usePrivateRefs(url, credential, library);
   if (credential) return listed;
   return enabled ? query : NOT_ASKED;
 }

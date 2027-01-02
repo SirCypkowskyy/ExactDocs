@@ -1,4 +1,5 @@
 import { CircleAlert, Info } from "lucide-react";
+import { GitHubAppInstallLink } from "./github-app/install-link";
 import { RequestId } from "./states/load-failed";
 
 interface FormAlertProps {
@@ -8,6 +9,8 @@ interface FormAlertProps {
   cause?: unknown;
   /** A way out of the problem: a plain link after the message. */
   link?: { href: string; label: string } | undefined;
+  /** The way out is GitHub: the library (`/owner/repo`) whose GitHub App is to be installed. */
+  installFor?: string | undefined;
   /** `info` is for a wait state, not a mistake: neutral ink, no red. */
   tone?: "error" | "info" | undefined;
 }
@@ -16,7 +19,14 @@ interface FormAlertProps {
  * Form-level error. The `role="alert"` region is always mounted, so screen readers announce the
  * text when it arrives; it fades in (opacity and a 4 px rise, never the height).
  */
-export function FormAlert({ id, message, cause, link, tone = "error" }: FormAlertProps) {
+export function FormAlert({
+  id,
+  message,
+  cause,
+  link,
+  installFor,
+  tone = "error",
+}: FormAlertProps) {
   const open = Boolean(message);
   return (
     <div id={id} role="alert">
@@ -41,6 +51,12 @@ export function FormAlert({ id, message, cause, link, tone = "error" }: FormAler
                 <a href={link.href} className="underline underline-offset-2">
                   {link.label}
                 </a>
+              </>
+            )}
+            {installFor && (
+              <>
+                {" "}
+                <GitHubAppInstallLink library={installFor} />
               </>
             )}
             <RequestId error={cause} />

@@ -1,8 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck, Plus } from "lucide-react";
 import { useId } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { buttonVariants } from "@/shared/ui/button";
+import { latestJobsQueryOptions } from "../api/libraries-query";
 import { inlineLink } from "../constants";
 import { addMessages } from "../messages/add";
 import { listMessages } from "../messages/list";
@@ -19,13 +21,42 @@ export function AddLibraryLink() {
 }
 
 /** `/owner/repo` as a link to that library's page, named so it reads well out of context too. */
-export function LibraryLink({ id }: { id: string }) {
+function LibraryLink({ id }: { id: string }) {
   const t = useMessages(addMessages).address;
   const [owner = "", repo = ""] = id.slice(1).split("/");
   return (
     <Link to="/libraries/$owner/$repo" params={{ owner, repo }} className={inlineLink}>
       {t.openLibrary(id)}
     </Link>
+  );
+}
+
+/**
+ * The library that is there already. Someone who adds it again because no GitHub App reads it any
+ * more is led to where it gets its access back.
+ */
+export function TakenLinks({ id }: { id: string }) {
+  const t = useMessages(addMessages).address;
+  const lost = useQuery(latestJobsQueryOptions()).data?.no_access.includes(id);
+  const [owner = "", repo = ""] = id.slice(1).split("/");
+  return (
+    <>
+      <LibraryLink id={id} />
+      {lost && (
+        <>
+          {". "}
+          {t.takenLost}{" "}
+          <Link
+            to="/libraries/$owner/$repo/settings"
+            params={{ owner, repo }}
+            hash="access-heading"
+            className={inlineLink}
+          >
+            {t.restoreAccess}
+          </Link>
+        </>
+      )}
+    </>
   );
 }
 

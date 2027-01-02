@@ -182,8 +182,8 @@ class LibraryDetail(Dto):
         )
 
 
-SyncState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
-"""The state of a library's latest sync: its newest import job's (ingestion's ``JobState``)."""
+SyncState = Literal["queued", "running", "succeeded", "failed", "cancelled", "no_access"]
+"""The state of a library's latest sync, or that nothing reads it (ingestion's ``SyncState``)."""
 
 
 class ListLibrariesQuery(Dto):
@@ -218,7 +218,9 @@ class ListLibrariesQuery(Dto):
         default=None,
         description=(
             "Only libraries whose latest sync (their newest `import` or `refresh` job) is in one "
-            "of these states; repeat for several. A library that never synced matches none."
+            "of these states; repeat for several. A library that never synced matches none. "
+            "`no_access`, instead of `succeeded`: it synced, but the GitHub App that read it is "
+            "not connected any more."
         ),
     )
     """Only libraries whose latest sync is in one of these states (resolved by the instance)."""

@@ -1768,6 +1768,30 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/libraries/{owner}/{repo}/credential": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Replace
+         * @description Read the library's repository with another credential from now on.
+         *
+         *     The credential is tried on the repository first: one that cannot read it changes
+         *     nothing. The old one is deleted; versions are kept. For the library's admins signed in
+         *     with a session, not an API token; `github_app` is for instance admins only.
+         */
+        readonly put: operations["ingestion-replace"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/libraries/{owner}/{repo}/versions/reimport": {
         readonly parameters: {
             readonly query?: never;
@@ -1865,7 +1889,7 @@ export interface paths {
         };
         /**
          * List Latest Jobs
-         * @description List the newest job of every library version, in one call (no per-library requests).
+         * @description List the newest import or refresh of every library version, in one call.
          */
         readonly get: operations["ingestion-list_latest_jobs"];
         readonly put?: never;
@@ -1905,7 +1929,9 @@ export interface paths {
         };
         /**
          * Get Library Access
-         * @description Say whether the library's repository is private (it has a stored credential).
+         * @description Say whether the library's repository is private, and what it is read with.
+         *
+         *     The answer names the kind of the stored credential, never the credential.
          */
         readonly get: operations["ingestion-get_library_access"];
         readonly put?: never;
@@ -1959,6 +1985,180 @@ export interface paths {
          *     (`succeeded`, `failed` or `cancelled`) answers 409 `job_finished`, with its `job_state`.
          */
         readonly post: operations["ingestion-cancel_job"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/github-apps": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Apps
+         * @description List the GitHub Apps that read private repositories.
+         *
+         *     For those who may choose and change them: instance admins signed in with a session. No key
+         *     is ever returned. GitHub is not asked.
+         */
+        readonly get: operations["ingestion-apps"];
+        /**
+         * Connect
+         * @description Connect an app that exists on GitHub, or give a connected one a new key.
+         *
+         *     The key is tried on GitHub first, then stored encrypted; it counts at once, without a
+         *     restart. 409 `github_app_read_only` when the server's configuration sets this app, 422
+         *     `invalid_github_app`, `github_app_refused` or `github_unavailable`; then nothing changes.
+         */
+        readonly put: operations["ingestion-connect"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/github-apps/{client_id}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Remove
+         * @description Forget an app and its key; the app itself stays on GitHub.
+         *
+         *     The libraries read with it keep their versions, but do not sync until another app is
+         *     installed on their repositories or they get another credential. 409 `github_app_read_only`
+         *     as for `PUT`.
+         */
+        readonly delete: operations["ingestion-remove"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/github-apps/setups": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start Setup
+         * @description Begin creating an app on GitHub: the browser posts the answer to `action` as a form.
+         *
+         *     The form has one field, `manifest`, written as JSON. The app it describes only reads
+         *     contents, receives no events and is not public: it reads the repositories of the account
+         *     that owns it. GitHub then sends the browser to `return_url` with a `code` and a `state`;
+         *     pass both to `POST /github-apps/setups/finish` within an hour, from the same session.
+         */
+        readonly post: operations["ingestion-start_setup"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/github-apps/setups/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Finish Setup
+         * @description Connect the app GitHub just created.
+         *
+         *     422 `github_app_setup_failed` when this session did not start it, it was finished already
+         *     or an hour has passed.
+         */
+        readonly post: operations["ingestion-finish_setup"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/github-apps/installation": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Installation
+         * @description Say which app a repository can be read with, as GitHub has it now.
+         *
+         *     For the add form, before the repository is checked: the app installed on it, else the one
+         *     that belongs to its owner. The body keeps the address out of the access log. 422
+         *     `invalid_repository_url` or `github_unavailable`.
+         */
+        readonly post: operations["ingestion-installation"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/github-apps/{client_id}/repositories": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Repositories
+         * @description List the repositories an app reads, and which of them are libraries already.
+         *
+         *     GitHub is asked each time. Only GitHub changes the list: `page` is where. 422
+         *     `github_app_not_configured` for an app the instance does not have, `github_app_gone` when
+         *     it was deleted on GitHub, `github_app_refused` or `github_unavailable`.
+         */
+        readonly get: operations["ingestion-repositories"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/libraries/{owner}/{repo}/access/installation-page": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Library Installation Page
+         * @description Find the page on GitHub where the app is installed on a library's repository.
+         *
+         *     For anyone who may read the library and can see that the app lost it. 422
+         *     `github_app_no_access` when none of the instance's apps can be installed there.
+         */
+        readonly get: operations["ingestion-library_installation_page"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2434,9 +2634,9 @@ export interface components {
             readonly tag_rules?: readonly components["schemas"]["TagRuleIn"][];
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
             /**
              * @description How articles are cut into chunks; stored before the import is queued. Null: the
              *     defaults.
@@ -2461,9 +2661,9 @@ export interface components {
             readonly ref: string;
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned. Replaces the library's stored credential; needed again when it answers `credentials_required`.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned. Replaces the library's stored credential; needed again when it answers `credentials_required`.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * AddedLibrary
@@ -2802,6 +3002,146 @@ export interface components {
          * @enum {string}
          */
         readonly AnthropicPlatform: "api" | "vertex" | "foundry" | "bedrock";
+        /**
+         * AppInstallationOut
+         * @description Which of the instance's apps a repository can be read with, as GitHub has it now.
+         */
+        readonly AppInstallationOut: {
+            /**
+             * Installed
+             * @description Whether `app` is installed on the repository; that it can read there, a check tells.
+             */
+            readonly installed: boolean;
+            /**
+             * Suspended
+             * @description `app` is installed there, but someone paused it on GitHub: it reads nothing until it is
+             *     resumed on `page`. `installed` is false then.
+             * @default false
+             */
+            readonly suspended: boolean;
+            /**
+             * App
+             * @description The name of the app installed there, or of the one that belongs to the repository's owner;
+             *     null: a new app is needed, in the owner's account.
+             */
+            readonly app?: string | null;
+            /**
+             * Page
+             * @description Where `app` is installed on GitHub, or given more repositories.
+             */
+            readonly page?: string | null;
+            /**
+             * Lost
+             * @description Without an `app`: the name of the owner's app that does not work any more.
+             */
+            readonly lost?: string | null;
+            /**
+             * @description What happened to it. Without `lost`, `unreadable`: the instance's secret key has changed, so
+             *     none of its apps can be read and each is connected again.
+             */
+            readonly lost_because?: components["schemas"]["LostGitHubApp"] | null;
+            /**
+             * Organization
+             * @description Without an `app`: whether the repository's owner is an organization, whose app is created
+             *     in the organization's settings; false for a person, null when GitHub does not say.
+             */
+            readonly organization?: boolean | null;
+        };
+        /**
+         * AppInstallationQuery
+         * @description Ask which of the instance's apps a repository can be read with.
+         */
+        readonly AppInstallationQuery: {
+            /**
+             * Url
+             * @description The repository's address, without a user name or a password.
+             */
+            readonly url: string;
+            /**
+             * Library
+             * @description The library that comes from it, if there is one: GitHub is then asked about the repository
+             *     the library is read from, also when it was renamed and `url` is another one's now.
+             */
+            readonly library?: string | null;
+        };
+        /**
+         * AppInstallationsOut
+         * @description An app on one account.
+         */
+        readonly AppInstallationsOut: {
+            /**
+             * Account
+             * @description The account.
+             */
+            readonly account: string;
+            /**
+             * Page
+             * @description Where on GitHub its owner chooses the repositories, or uninstalls the app.
+             */
+            readonly page: string;
+            /**
+             * Every Repository
+             * @description The app reads all of the account's, those created later too; false: only chosen ones.
+             */
+            readonly every_repository: boolean;
+            /**
+             * Suspended
+             * @description Someone paused the app on GitHub: it reads nothing, and its repositories are not known.
+             */
+            readonly suspended: boolean;
+            /**
+             * Total
+             * @description How many repositories it reads there.
+             */
+            readonly total: number;
+            /**
+             * Repositories
+             * @description Up to 1000 of them, sorted by name.
+             */
+            readonly repositories: readonly components["schemas"]["AppRepositoryOut"][];
+        };
+        /**
+         * AppRepositoriesOut
+         * @description What an app reads, as GitHub has it now.
+         */
+        readonly AppRepositoriesOut: {
+            /**
+             * Install Page
+             * @description Where on GitHub people install the app on an account.
+             */
+            readonly install_page: string;
+            /**
+             * Installations
+             * @description The accounts it is installed on; empty: nowhere. A private app has its owner's at most.
+             */
+            readonly installations: readonly components["schemas"]["AppInstallationsOut"][];
+        };
+        /**
+         * AppRepositoryOut
+         * @description A repository an app is installed on.
+         */
+        readonly AppRepositoryOut: {
+            /**
+             * Name
+             * @description `owner/name`.
+             */
+            readonly name: string;
+            /**
+             * Url
+             * @description Its address, to add it as a library with.
+             */
+            readonly url: string;
+            /**
+             * Private
+             * @description Whether it needs the app (or a token) to be read; false: anyone can read it.
+             */
+            readonly private: boolean;
+            /**
+             * Library
+             * @description The library that already comes from it; null without one.
+             */
+            readonly library?: string | null;
+        };
         /**
          * AppliedSources
          * @description The plan that was applied and what was done, library by library.
@@ -3429,9 +3769,9 @@ export interface components {
             readonly url: string;
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * CheckedRepository
@@ -3617,6 +3957,29 @@ export interface components {
             readonly chunker: string;
         };
         /**
+         * ConnectGitHubAppCommand
+         * @description An app that exists on GitHub already. The key is write-only: no response repeats it.
+         */
+        readonly ConnectGitHubAppCommand: {
+            /**
+             * Client Id
+             * @description The app's client ID, from its settings page on GitHub.
+             */
+            readonly client_id: string;
+            /**
+             * Private Key
+             * Format: password
+             * @description The text of the `.pem` file GitHub generated, BEGIN and END lines included.
+             */
+            readonly private_key: string;
+            /**
+             * Base Url
+             * @description The GitHub the app is registered on.
+             * @default https://github.com
+             */
+            readonly base_url: string;
+        };
+        /**
          * Context7Out
          * @description What the repository's `context7.json` says (LIB-06). All of it is untrusted text.
          *
@@ -3760,6 +4123,12 @@ export interface components {
              */
             readonly role: components["schemas"]["Role"];
         };
+        /**
+         * CredentialKind
+         * @description What a library's private repository is read with; the ``kind`` of a credential sent.
+         * @enum {string}
+         */
+        readonly CredentialKind: "token" | "ssh_key" | "github_app";
         /**
          * DefaultVersionPin
          * @description The version to pin as a library's default.
@@ -4026,6 +4395,142 @@ export interface components {
              * @description False when the file was imported despite the problem.
              */
             readonly is_skip: boolean;
+        };
+        /**
+         * FinishGitHubAppSetupCommand
+         * @description What GitHub sent back once the app was created.
+         */
+        readonly FinishGitHubAppSetupCommand: {
+            /**
+             * Code
+             * Format: password
+             * @description Exchanged once for the app's key.
+             */
+            readonly code: string;
+            /**
+             * State
+             * Format: password
+             * @description The `state` the creation was started with.
+             */
+            readonly state: string;
+        };
+        /**
+         * GitHubAppIn
+         * @description Read the repository with the instance's GitHub App. For instance admins only.
+         */
+        readonly GitHubAppIn: {
+            /**
+             * @description Always `github_app`. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            readonly kind: "github_app";
+        };
+        /**
+         * GitHubAppInstallationPage
+         * @description Where on GitHub people install an app.
+         */
+        readonly GitHubAppInstallationPage: {
+            /**
+             * Url
+             * @description The page: it installs the app, or changes the repositories it may read.
+             */
+            readonly url: string;
+            /**
+             * Installed
+             * @description Whether the app is installed on the library's repository now, and not paused there.
+             */
+            readonly installed: boolean;
+            /**
+             * Suspended
+             * @description The app is installed there, but someone paused it: `url` is where it is resumed.
+             * @default false
+             */
+            readonly suspended: boolean;
+        };
+        /**
+         * GitHubAppOrigin
+         * @description Where the instance's GitHub App comes from, which says who can change it.
+         * @enum {string}
+         */
+        readonly GitHubAppOrigin: "configuration" | "web_ui";
+        /**
+         * GitHubAppOut
+         * @description A GitHub App the instance reads private repositories with. Nothing here is secret.
+         */
+        readonly GitHubAppOut: {
+            /**
+             * Client Id
+             * @description The app's client ID, which names it here.
+             */
+            readonly client_id: string;
+            /** @description Where the app comes from: `configuration` cannot be changed here. */
+            readonly origin: components["schemas"]["GitHubAppOrigin"];
+            /**
+             * Base Url
+             * @description The GitHub its repositories are on, such as `https://github.com`; null when `unreadable`.
+             */
+            readonly base_url?: string | null;
+            /**
+             * Name
+             * @description Its name on GitHub; null for an app of the configuration, whose name is not stored.
+             */
+            readonly name?: string | null;
+            /**
+             * Page
+             * @description Its page on GitHub, as `name`.
+             */
+            readonly page?: string | null;
+            /**
+             * Owner
+             * @description The account it belongs to, as `name`: a private app is installed only there.
+             */
+            readonly owner?: string | null;
+            /**
+             * Organization
+             * @description Whether that account is an organization, not a person; null when GitHub did not say.
+             */
+            readonly organization?: boolean | null;
+            /**
+             * Unreadable
+             * @description True when the server's secret key changed since it was connected: connect it again.
+             * @default false
+             */
+            readonly unreadable: boolean;
+            /**
+             * Libraries
+             * @description How many libraries are read with it.
+             * @default 0
+             */
+            readonly libraries: number;
+        };
+        /**
+         * GitHubAppSetupOut
+         * @description What the browser posts to GitHub, as a form, to create the app.
+         */
+        readonly GitHubAppSetupOut: {
+            /**
+             * Action
+             * @description Where to post it, the one-time `state` included.
+             */
+            readonly action: string;
+            /**
+             * Manifest
+             * @description The form's `manifest` field, to be written as JSON: what the app may do.
+             */
+            readonly manifest: {
+                readonly [key: string]: unknown;
+            };
+        };
+        /**
+         * GitHubAppsOut
+         * @description The instance's GitHub Apps.
+         */
+        readonly GitHubAppsOut: {
+            /**
+             * Apps
+             * @description The one of the server's configuration first, then in the order they were connected.
+             */
+            readonly apps: readonly components["schemas"]["GitHubAppOut"][];
         };
         /**
          * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
@@ -4475,6 +4980,12 @@ export interface components {
              * @description One job per (library, version); the jobs of a whole library count as one version.
              */
             readonly jobs: readonly components["schemas"]["LatestJob"][];
+            /**
+             * No Access
+             * @description The libraries among them that a GitHub App read which is not connected any more: they keep
+             *     what was imported, and no sync of theirs can succeed.
+             */
+            readonly no_access: readonly string[];
         };
         /**
          * Leaderboard
@@ -4574,14 +5085,19 @@ export interface components {
         };
         /**
          * LibraryAccess
-         * @description Whether the library's repository is private: it has a stored credential (token or key).
+         * @description Whether the library's repository is private: it is read with a credential.
          */
         readonly LibraryAccess: {
             /**
              * Private
-             * @description True when a token or deploy key is stored for the library.
+             * @description True when a token, a deploy key or the GitHub App reads the library's repository.
              */
             readonly private: boolean;
+            /**
+             * @description Which of them, never the secret itself; null when the library is not private, or when what
+             *     is stored cannot be read any more (the server's secret key changed).
+             */
+            readonly credential: components["schemas"]["CredentialKind"] | null;
         };
         /**
          * LibraryBudgets
@@ -5360,9 +5876,15 @@ export interface components {
             readonly url: string;
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
+            /**
+             * Library
+             * @description The library that comes from it, if there is one: with a GitHub App, the refs are those of the
+             *     repository the library is read from, also when it was renamed and `url` is another one's now.
+             */
+            readonly library?: string | null;
         };
         /**
          * ListedVersion
@@ -5450,6 +5972,12 @@ export interface components {
              */
             readonly expires_at?: string | null;
         };
+        /**
+         * LostGitHubApp
+         * @description Why an app the instance has does not work any more.
+         * @enum {string}
+         */
+        readonly LostGitHubApp: "deleted" | "refused" | "unreadable";
         /**
          * ManualTagInfo
          * @description A tag set by hand, and the article path it was set on.
@@ -5902,9 +6430,9 @@ export interface components {
             readonly exclude_paths?: readonly string[];
             /**
              * Credential
-             * @description A token (https URL) or deploy key (ssh URL) for a private repository. It is stored encrypted, offered only to the repository's own host and never returned.
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
              */
-            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"]) | null;
+            readonly credential?: (components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"]) | null;
         };
         /**
          * PreviousVersionOut
@@ -6348,6 +6876,17 @@ export interface components {
              * @description Percent of the content kept; 100 is a move unchanged.
              */
             readonly similarity: number;
+        };
+        /**
+         * ReplaceCredentialBody
+         * @description The request body of replacing a library's credential; the library is in the path.
+         */
+        readonly ReplaceCredentialBody: {
+            /**
+             * Credential
+             * @description A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to read it with the instance's GitHub App (instance admins only). It is stored encrypted, offered only to the repository's own host and never returned.
+             */
+            readonly credential: components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"] | components["schemas"]["GitHubAppIn"];
         };
         /**
          * RepoGuidance
@@ -7403,6 +7942,34 @@ export interface components {
              *     `?link_error=<code>` is added to it.
              */
             readonly return_to?: string | null;
+        };
+        /**
+         * StartGitHubAppSetupCommand
+         * @description Begin creating an app on GitHub.
+         */
+        readonly StartGitHubAppSetupCommand: {
+            /**
+             * Return Url
+             * @description The page of this instance GitHub sends the browser back to, with `code` and `state`.
+             */
+            readonly return_url: string;
+            /**
+             * Account
+             * @description Who will own the app, an organization or a person: it is named after them. Null: the
+             *     personal account signed in on GitHub.
+             */
+            readonly account?: string | null;
+            /**
+             * Organization
+             * @description Whether `account` is an organization; null: GitHub is asked.
+             */
+            readonly organization?: boolean | null;
+            /**
+             * Base Url
+             * @description The GitHub to create it on.
+             * @default https://github.com
+             */
+            readonly base_url: string;
         };
         /**
          * Subject
@@ -11813,8 +12380,8 @@ export interface operations {
                 readonly has_versions?: boolean | null;
                 /** @description `true`: only libraries that may use AI providers; `false`: only those with AI turned off. */
                 readonly ai_enabled?: boolean | null;
-                /** @description Only libraries whose latest sync (their newest `import` or `refresh` job) is in one of these states; repeat for several. A library that never synced matches none. */
-                readonly sync_state?: readonly ("queued" | "running" | "succeeded" | "failed" | "cancelled")[] | null;
+                /** @description Only libraries whose latest sync (their newest `import` or `refresh` job) is in one of these states; repeat for several. A library that never synced matches none. `no_access`, instead of `succeeded`: it synced, but the GitHub App that read it is not connected any more. */
+                readonly sync_state?: readonly ("queued" | "running" | "succeeded" | "failed" | "cancelled" | "no_access")[] | null;
                 /** @description Only libraries whose latest import is at or after this time (ISO 8601). */
                 readonly updated_after?: string | null;
                 /** @description Only libraries whose latest import is before this time (ISO 8601). */
@@ -15943,6 +16510,87 @@ export interface operations {
             };
         };
     };
+    readonly "ingestion-replace": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly owner: string;
+                readonly repo: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ReplaceCredentialBody"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["LibraryAccess"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     readonly "ingestion-reimport": {
         readonly parameters: {
             readonly query?: never;
@@ -16568,6 +17216,619 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["JobSummary"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-apps": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GitHubAppsOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-connect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ConnectGitHubAppCommand"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GitHubAppsOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly client_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 204: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-start_setup": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["StartGitHubAppSetupCommand"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 201: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GitHubAppSetupOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-finish_setup": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["FinishGitHubAppSetupCommand"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GitHubAppsOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-installation": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["AppInstallationQuery"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AppInstallationOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-repositories": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly client_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AppRepositoriesOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ingestion-library_installation_page": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly owner: string;
+                readonly repo: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["GitHubAppInstallationPage"];
                 };
             };
             /** @description The request cannot be processed (error code in `error`). */

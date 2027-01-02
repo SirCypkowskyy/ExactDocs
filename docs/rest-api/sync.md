@@ -90,6 +90,7 @@ The body lists every version with a `status`. Read it rather than the HTTP statu
 | 409 `version_importing` | an import is running and nothing could be queued |
 | 422 `repo_unreachable` | the remote cannot be read[^unreachable] |
 | 422 `auth_failed` | the stored token or key was refused, e.g. expired or revoked,<br/>or cannot be read with the current secret key |
+| 422 `github_app_no_access`, `github_app_suspended`, `github_app_gone`,<br/>`github_app_refused`, `github_unavailable`, `github_app_not_configured`,<br/>`github_app_unreadable` | the library is read through the [GitHub App](../getting-started/private-repositories.md#when-something-is-wrong) |
 | `host_key_changed` | an SSH host key that changed stays this code |
 | `git_not_installed` | a server without git |
 

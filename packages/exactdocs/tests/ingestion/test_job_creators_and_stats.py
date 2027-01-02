@@ -15,7 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
-from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
+from exactdocs.ingestion.adapters.driven.memory import (
+    InMemoryCredentialVault,
+    InMemoryJobRepository,
+)
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.constants import MAX_STATS_DAYS
 from exactdocs.ingestion.dtos import (
@@ -26,8 +29,10 @@ from exactdocs.ingestion.dtos import (
     SyncStatesQuery,
 )
 from exactdocs.ingestion.errors import InvalidStatsRangeError
-from exactdocs.ingestion.kinds import JOB_KINDS, JobKind, JobState
+from exactdocs.ingestion.kinds import JOB_KINDS, JobKind, JobState, SyncState
 from exactdocs.ingestion.models import Job, JobDayCount, JobId, Person, RefKind, VersionOrigin
+from exactdocs.ingestion.module._absent._no_github_app import NoGitHubApp
+from exactdocs.ingestion.module._absent._stores._no_known_libraries import NoKnownLibraries
 from exactdocs.ingestion.ports import JobRepository
 from exactdocs.ingestion.use_cases import (
     EnqueueJobUseCase,
@@ -35,6 +40,8 @@ from exactdocs.ingestion.use_cases import (
     ListJobsUseCase,
     ListLibrariesInSyncStatesUseCase,
 )
+from exactdocs.ingestion.use_cases._github_app._libraries._lost import LostLibraries
+from exactdocs.ingestion.use_cases._github_app._libraries._owners import RepositoryOwners
 from library_access import FakeAccess
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
@@ -382,10 +389,18 @@ async def test_only_readable_libraries_in_the_states_asked_for_are_named() -> No
             finished(job("c1", library="/acme/c"), JobState.SUCCEEDED),
         ],
     )
-    use_case = ListLibrariesInSyncStatesUseCase(jobs=jobs, access=_Reads("/acme/a", "/acme/c"))
+    use_case = ListLibrariesInSyncStatesUseCase(
+        jobs=jobs,
+        access=_Reads("/acme/a", "/acme/c"),
+        lost=LostLibraries(
+            github_app=NoGitHubApp(),
+            vault=InMemoryCredentialVault(),
+            owners=RepositoryOwners(known=NoKnownLibraries()),
+        ),
+    )
 
-    failed = await use_case(SyncStatesQuery(states=[JobState.FAILED]))
-    either = await use_case(SyncStatesQuery(states=[JobState.FAILED, JobState.SUCCEEDED]))
+    failed = await use_case(SyncStatesQuery(states=[SyncState.FAILED]))
+    either = await use_case(SyncStatesQuery(states=[SyncState.FAILED, SyncState.SUCCEEDED]))
 
     assert failed.libraries == ["/acme/a"]  # /acme/b is hidden from the caller
     assert either.libraries == ["/acme/a", "/acme/c"]

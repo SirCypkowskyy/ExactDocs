@@ -1,4 +1,5 @@
 import type { components } from "@/shared/lib/api-schema";
+import { explainGitHubApp } from "@/shared/lib/github-app/refusals";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import { explained, failureReason } from "@/shared/ui/states/failure";
@@ -23,6 +24,7 @@ export function explainReimport(
   cause?: unknown;
   tone?: "info";
   final?: boolean;
+  install?: boolean;
 } {
   const t = listMessages[language].reimport;
   const kept = (why: string) => `${why} ${t.kept}`;
@@ -30,6 +32,8 @@ export function explainReimport(
   if (!(error instanceof HttpError)) return failed;
   if (error.status === 401) return { message: t.sessionEnded };
   if (error.status === 403) return { message: t.forbidden };
+  const app = explainGitHubApp(error, language);
+  if (app) return { ...app, message: kept(app.message) };
   switch (error.code) {
     case "not_found":
       return { message: t.notFound, final: true };
@@ -97,15 +101,17 @@ export type Sync =
   | { kind: "running"; job: LatestJob }
   | { kind: "failed"; job: LatestJob; failures: number }
   | { kind: "cancelled"; job: LatestJob }
+  | { kind: "no_access"; job: LatestJob }
   | { kind: "ok"; skipped: number; job: LatestJob };
 
 const live = (job: LatestJob) => job.state === "queued" || job.state === "running";
 
 /**
  * A failed version stays visible even when another version synced after it; failed beats
- * running beats ok. `jobs` are the newest job per version of one library.
+ * running beats ok. `jobs` are the newest job per version of one library. `lost`: it synced, but the
+ * GitHub App that read it is not connected any more.
  */
-export function syncOf(jobs: readonly LatestJob[]): Sync {
+export function syncOf(jobs: readonly LatestJob[], lost = false): Sync {
   const failed = jobs.filter((j) => j.state === "failed").sort((a, b) => b.id.localeCompare(a.id));
   const [newestFailure] = failed;
   if (newestFailure) return { kind: "failed", job: newestFailure, failures: failed.length };
@@ -114,6 +120,7 @@ export function syncOf(jobs: readonly LatestJob[]): Sync {
   const [last] = [...jobs].sort((a, b) => b.id.localeCompare(a.id));
   if (!last) return { kind: "none" };
   if (last.state === "cancelled") return { kind: "cancelled", job: last };
+  if (lost) return { kind: "no_access", job: last };
   return { kind: "ok", job: last, skipped: jobs.reduce((n, j) => n + j.skipped, 0) };
 }
 

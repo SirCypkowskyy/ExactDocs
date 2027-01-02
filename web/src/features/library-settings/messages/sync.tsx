@@ -7,6 +7,9 @@ export const syncMessages = defineMessages(
     description:
       "Check the repository for new commits on each branch version and import only what changed. Tags and commits are pinned: a tag that moved upstream is reported, and re-imported only when you confirm it.",
     syncNow: "Re-sync now",
+    /** Instead of a second error: what is wrong is said, and put right, in Repository access. */
+    waits: "New commits wait until a GitHub App can read the repository.",
+    toAccess: "Go to Repository access",
     finished: "Re-sync finished",
     failed: "Re-sync failed",
     /** `time`: when it was checked, as a relative <time>. */
@@ -57,6 +60,8 @@ export const syncMessages = defineMessages(
     description:
       "Sprawdź, czy w gałęziach, z których pochodzą wersje, pojawiły się nowe commity, i zaimportuj tylko to, co się zmieniło. Tagi i commity są przypięte: tag przesunięty w repozytorium zostanie zgłoszony i ponownie zaimportowany dopiero wtedy, gdy to potwierdzisz.",
     syncNow: "Synchronizuj teraz",
+    waits: "Nowe commity czekają, aż aplikacja GitHub App będzie mogła odczytać repozytorium.",
+    toAccess: "Przejdź do sekcji Dostęp do repozytorium",
     finished: "Synchronizacja zakończona",
     failed: "Synchronizacja nie powiodła się",
     checked: (time) => <>Sprawdzono {time}.</>,

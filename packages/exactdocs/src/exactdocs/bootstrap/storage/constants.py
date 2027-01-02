@@ -14,6 +14,7 @@ from typing import Final
 from exactdocs.bootstrap.secrets.constants import (
     AI_KEYS_PURPOSE,
     CREDENTIALS_KEY_PURPOSE,
+    GITHUB_APP_PURPOSE,
     SIGN_IN_TOKENS_PURPOSE,
     WEBHOOK_SECRETS_PURPOSE,
 )
@@ -184,6 +185,7 @@ Other tables in the schema, such as PostGIS's ``spatial_ref_sys``, are not Exact
 MOVE_SEALED_COLUMNS: Final[tuple[tuple[str, str, bytes], ...]] = (
     ("ingestion_library_credentials", "sealed", CREDENTIALS_KEY_PURPOSE),
     ("ingestion_webhooks", "sealed", WEBHOOK_SECRETS_PURPOSE),
+    ("ingestion_github_apps", "sealed", GITHUB_APP_PURPOSE),
     ("retrieval_ai_providers", "sealed_key", AI_KEYS_PURPOSE),
     ("identity_external_identities", "sealed_tokens", SIGN_IN_TOKENS_PURPOSE),
 )

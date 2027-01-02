@@ -15,7 +15,7 @@ from exactdocs.ingestion.module import (
     ImportExtras,
     ImportLimits,
     IngestionModule,
-    WebhookStores,
+    SecretStores,
     collect_job,
     import_job,
 )
@@ -26,8 +26,8 @@ __all__ = [
     "ImportLimits",
     "IngestionModule",
     "MarkupReaders",
+    "SecretStores",
     "TagLocks",
-    "WebhookStores",
     "collect_job",
     "import_job",
 ]

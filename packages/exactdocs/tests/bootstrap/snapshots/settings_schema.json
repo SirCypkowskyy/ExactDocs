@@ -654,6 +654,72 @@
       "title": "EmbeddingRoleSettings",
       "type": "object"
     },
+    "GitHubAppSettings": {
+      "additionalProperties": false,
+      "description": "The ``github_app`` section (``EXACTDOCS_GITHUB_APP__...``).\n\nThe TOML file may not hold ``private_key``: use ``private_key_file`` or the environment.",
+      "properties": {
+        "client_id": {
+          "description": "The app's client ID, from its settings page on GitHub.",
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Client Id",
+          "type": "string"
+        },
+        "private_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The app's private key: the text of the `.pem` file GitHub generated. Line breaks may be\nwritten as `\\n`. Set this or `private_key_file`.",
+          "title": "Private Key"
+        },
+        "private_key_file": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The `.pem` file itself, read once at start: mount it from outside the data directory.",
+          "title": "Private Key File"
+        },
+        "base_url": {
+          "default": "https://github.com",
+          "description": "Where the repositories are: GitHub.com, an Enterprise Server or `https://<name>.ghe.com`.",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "api_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The API's address. Unset, it follows from `base_url`: `https://api.github.com`,\n`https://api.<name>.ghe.com` or `<base_url>/api/v3`.",
+          "title": "Api Url"
+        }
+      },
+      "required": [
+        "client_id"
+      ],
+      "title": "GitHubAppSettings",
+      "type": "object"
+    },
     "HydeSettings": {
       "description": "HyDE (``EXACTDOCS_AI__HYDE__<FIELD>`` or ``[ai.hyde]``, #94).",
       "properties": {
@@ -1850,6 +1916,18 @@
     "auth": {
       "$ref": "#/$defs/AuthSettings",
       "description": "Sign-in through identity providers (`[auth.providers.<name>]` in the\n`EXACTDOCS_CONFIG_FILE` TOML file, or `EXACTDOCS_AUTH__PROVIDERS__<NAME>__<FIELD>`)."
+    },
+    "github_app": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GitHubAppSettings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The GitHub App instance admins may read private repositories with, instead of a person's\ntoken (`[github_app]` in the TOML file, or `EXACTDOCS_GITHUB_APP__CLIENT_ID` and\n`EXACTDOCS_GITHUB_APP__PRIVATE_KEY_FILE`). Unset, or with every value blank: none."
     },
     "usage": {
       "$ref": "#/$defs/UsageSettings",

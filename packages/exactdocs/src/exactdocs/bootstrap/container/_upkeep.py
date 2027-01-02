@@ -90,6 +90,8 @@ class ContainerUpkeep:
     """The instance roles on local profiles, loaded at start."""
     sign_in_client: httpx2.AsyncClient | None = field(default=None, repr=False)
     """Calls the identity providers; ``None`` when none is configured. Closed by ``running()``."""
+    github_client: httpx2.AsyncClient | None = field(default=None, repr=False)
+    """Calls GitHub as the instance's GitHub App. Closed by ``running()``."""
     index_backends: IndexBackends = field(default_factory=IndexBackends, repr=False)
     """The external search and vector backends (#352), opened in ``running()``."""
     resolve_host: ResolveHost = field(default=resolve_addresses, repr=False)

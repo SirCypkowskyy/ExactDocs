@@ -1,10 +1,10 @@
 """Routes that look at a repository before it is added."""
 
-from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, status
 
+from exactdocs.ingestion.adapters.driving.http._senders import CredentialSenders
 from exactdocs.ingestion.dtos import (
     CheckedRepository,
     CheckRepositoryCommand,
@@ -13,21 +13,11 @@ from exactdocs.ingestion.dtos import (
     RepositoryPreview,
     RepositoryRefs,
 )
-from exactdocs.ingestion.ports.driving import CheckRepository, ListRepositoryRefs, PreviewRepository
-
-
-async def session_for(
-    require_session: Callable[[Request], Awaitable[object]], credential: object, request: Request
-) -> None:
-    """Demand a signed-in session when the request carries a credential.
-
-    Args:
-        require_session: Refuses (401) a request without a session cookie.
-        credential: The credential the request carries, if any.
-        request: The HTTP request.
-    """
-    if credential is not None:
-        await require_session(request)
+from exactdocs.ingestion.ports.driving import (
+    CheckRepository,
+    ListRepositoryRefs,
+    PreviewRepository,
+)
 
 
 def add_repository_routes(
@@ -36,7 +26,7 @@ def add_repository_routes(
     check_repository: CheckRepository,
     list_repository_refs: ListRepositoryRefs,
     preview_repository: PreviewRepository,
-    require_session: Callable[[Request], Awaitable[object]],
+    senders: CredentialSenders,
 ) -> None:
     """Add the checks, the refs and the preview of a repository.
 
@@ -45,7 +35,7 @@ def add_repository_routes(
         check_repository: Validates a git URL.
         list_repository_refs: Lists a repository's branches and tags.
         preview_repository: Lists the files an import would take.
-        require_session: Refuses (401) a request without a session cookie.
+        senders: Refuses a caller who may not send the credential of a request.
     """
 
     @router.post("/repositories/check")
@@ -61,7 +51,7 @@ def add_repository_routes(
         Returns:
             What a new library from the repository would look like.
         """
-        await session_for(require_session, command.credential, request)
+        await senders.check(command.credential, request)
         return await check_repository(command)
 
     @router.get("/repositories/refs")
@@ -97,7 +87,7 @@ def add_repository_routes(
         Returns:
             The repository's refs.
         """
-        await session_for(require_session, query.credential, request)
+        await senders.check(query.credential, request)
         return await list_repository_refs(query)
 
     @router.post(
@@ -135,5 +125,5 @@ def add_repository_routes(
         Returns:
             The files the import would take.
         """
-        await session_for(require_session, command.credential, request)
+        await senders.check(command.credential, request)
         return await preview_repository(command)

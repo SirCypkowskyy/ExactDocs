@@ -8,7 +8,7 @@ from pydantic import ConfigDict, Field
 
 from exactdocs.ingestion.constants._jobs import MAX_STATS_DAYS
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.kinds import JOB_KINDS, JobState
+from exactdocs.ingestion.kinds import JOB_KINDS, JobState, SyncState
 from exactdocs.ingestion.models import JobDayCount
 
 
@@ -103,8 +103,8 @@ class JobStats(Dto):
 class SyncStatesQuery(Dto):
     """Which libraries to find by the state of their latest sync."""
 
-    states: list[JobState] = Field(min_length=1)
-    """The states the library's newest `import` or `refresh` job may be in."""
+    states: list[SyncState] = Field(min_length=1)
+    """The states the library may be in: its newest `import` or `refresh` job's, or no access."""
 
 
 class LibrariesInSyncStates(Dto):

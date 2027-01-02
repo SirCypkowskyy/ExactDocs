@@ -3,9 +3,14 @@
 from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import GetLibraryAccessQuery, LibraryAccess
-from exactdocs.ingestion.errors import UnknownLibraryError
-from exactdocs.ingestion.models import Access, ProposedId
-from exactdocs.ingestion.ports.driven import AccessPolicy, CredentialVault, LibraryIds
+from exactdocs.ingestion.errors import CredentialsRequiredError, UnknownLibraryError
+from exactdocs.ingestion.models import Access, ProposedId, kind_of
+from exactdocs.ingestion.ports.driven import (
+    AccessPolicy,
+    CredentialVault,
+    LibraryIds,
+    LibrarySources,
+)
 from exactdocs.ingestion.use_cases._access import require_role
 
 
@@ -15,6 +20,8 @@ class GetLibraryAccessUseCase:
 
     vault: CredentialVault
     """Where credentials are kept."""
+    sources: LibrarySources
+    """Where a library's articles come from: a credential opens for its repository's host only."""
     library_ids: LibraryIds
     """Tells which libraries exist."""
     access: AccessPolicy
@@ -30,7 +37,7 @@ class GetLibraryAccessUseCase:
             query: The library.
 
         Returns:
-            Whether it is private.
+            Whether it is private, and what it is read with.
 
         Raises:
             UnknownLibraryError: No library has that ID.
@@ -39,4 +46,12 @@ class GetLibraryAccessUseCase:
         library = query.library.lower()
         if not await self.library_ids.is_taken(ProposedId(library)):
             raise UnknownLibraryError(query.library)
-        return LibraryAccess(private=await self.vault.has(library))
+        if not await self.vault.has(library):
+            return LibraryAccess(private=False, credential=None)
+        source = await self.sources.get(library)
+        try:
+            credential = await self.vault.load(library, source.url.credential_scope)
+        except CredentialsRequiredError:
+            credential = None
+        kind = kind_of(credential) if credential is not None else None
+        return LibraryAccess(private=True, credential=kind)

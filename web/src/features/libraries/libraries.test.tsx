@@ -52,13 +52,17 @@ const job = (over: Record<string, unknown> = {}) => ({
 });
 
 /** `jobs` is what `/jobs/latest` answers; a function lets a test change it between polls. */
-function serve(libraries: unknown[], jobs: unknown[] | (() => unknown[]) = []) {
+function serve(
+  libraries: unknown[],
+  jobs: unknown[] | (() => unknown[]) = [],
+  no_access: string[] = [],
+) {
   const fetchMock = vi.fn(async (url: string) => {
     if (url.includes("/v1/libraries?")) {
       return Response.json({ libraries, next_cursor: null, total: libraries.length });
     }
     if (url.endsWith("/v1/jobs/latest")) {
-      return Response.json({ jobs: typeof jobs === "function" ? jobs() : jobs });
+      return Response.json({ jobs: typeof jobs === "function" ? jobs() : jobs, no_access });
     }
     if (url.includes("/v1/jobs/")) {
       // One job with its skipped files: a failure's details.
@@ -106,6 +110,26 @@ function renderPage() {
 describe("libraries slice", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("does not call a library synced that nothing reads any more, and says where to fix it", async () => {
+    serve([library()], [job()], ["/acme/payments"]);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "No access" }));
+    expect(screen.queryByText("Synced")).toBeNull();
+    const why = await screen.findByRole("dialog", { name: "Why /acme/payments can't be synced" });
+    expect(within(why).getByText(/not connected any more/)).toBeInTheDocument();
+    expect(within(why).getByRole("link", { name: "Open its repository access" })).toHaveAttribute(
+      "href",
+      "/libraries/acme/payments/settings#access-heading",
+    );
+  });
+
+  it("keeps the reason of a failed sync, which says more", async () => {
+    serve([library()], [job({ state: "failed", error: "boom" })], ["/acme/payments"]);
+    renderPage();
+    expect(await screen.findByRole("button", { name: /Sync failed/ })).toBeInTheDocument();
+    expect(screen.queryByText("No access")).toBeNull();
   });
 
   it("lists a library with its default version, when it was imported and its sync", async () => {
@@ -327,6 +351,34 @@ describe("libraries slice", () => {
       // The error code stays visible in the row.
       expect(screen.getByText("ref_deleted")).toBeInTheDocument();
     });
+  });
+
+  it("says how to undo a suspension of the GitHub App, and when that was done", async () => {
+    const url = "https://github.com/settings/installations/7";
+    let suspended = true;
+    const latest = serve(
+      [library()],
+      [job({ state: "failed", error_code: "github_app_suspended", error: "it is suspended" })],
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (asked: string) =>
+        asked.endsWith("/access/installation-page")
+          ? Response.json({ url, installed: !suspended, suspended })
+          : latest(asked),
+      ),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /Sync failed/ }));
+    expect(
+      await screen.findByRole("link", { name: /Unsuspend the app on GitHub/ }),
+    ).toHaveAttribute("href", url);
+
+    suspended = false;
+    act(() => void window.dispatchEvent(new Event("visibilitychange")));
+    expect(await screen.findByText(/no longer suspended/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /on GitHub/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open settings to sync again" })).toBeInTheDocument();
   });
 
   it("keeps a failed version visible when another version synced", async () => {

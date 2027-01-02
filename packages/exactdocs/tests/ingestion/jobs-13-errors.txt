@@ -217,6 +217,17 @@ exactdocs.ingestion.errors.VersionImportingError
 exactdocs.ingestion.errors.WebhookSecretUnreadableError
 exactdocs.ingestion.errors._access.LibraryAccessDeniedError
 exactdocs.ingestion.errors._access.LibraryCreationDeniedError
+exactdocs.ingestion.errors._github_app.GitHubAppGoneError
+exactdocs.ingestion.errors._github_app.GitHubAppNoAccessError
+exactdocs.ingestion.errors._github_app.GitHubAppNotConfiguredError
+exactdocs.ingestion.kinds.GitHubAppProblem
+exactdocs.ingestion.errors._github_app.GitHubAppReadOnlyError
+exactdocs.ingestion.errors._github_app.GitHubAppRefusedError
+exactdocs.ingestion.errors._github_app.GitHubAppSetupError
+exactdocs.ingestion.errors._github_app.GitHubAppSuspendedError
+exactdocs.ingestion.errors._github_app.GitHubAppUnreadableError
+exactdocs.ingestion.errors._github_app.GitHubUnavailableError
+exactdocs.ingestion.errors._github_app.InvalidGitHubAppError
 exactdocs.ingestion.errors._imports.CommitImportedError
 exactdocs.ingestion.errors._imports.EmbeddingUnavailableError
 exactdocs.ingestion.errors._imports.ImportInProgressError
