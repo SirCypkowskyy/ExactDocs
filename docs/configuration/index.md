@@ -42,6 +42,7 @@ When the same setting appears in several places, the environment wins over `.env
 over the TOML file, field by field.
 
 !!! warning "No secrets in the TOML file"
-    The TOML file may not hold API keys, client secrets or `secret_key`, and the server refuses to
+    The TOML file may not hold API keys, client secrets, the GitHub App's private key or `secret_key`, and the server refuses to
     start if it does. Those come from the environment, or from the file that a model provider's
-    `api_key_file` or a sign-in provider's `client_secret_file` names.
+    `api_key_file`, a sign-in provider's `client_secret_file` or the GitHub App's
+    `private_key_file` names.

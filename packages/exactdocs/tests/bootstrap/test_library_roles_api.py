@@ -207,6 +207,14 @@ ACTIONS = [
     Action(
         "set its retrieval mode", "admin", "PUT", f"{PATH}/retrieval", {"json": {"mode": "bm25"}}
     ),
+    Action(
+        "replace its credential",
+        "admin",
+        "PUT",
+        f"{PATH}/credential",
+        {"json": {"credential": {"kind": "token", "token": "t0ken"}}},
+        reaches_git=True,
+    ),
     Action("schedule its syncs", "admin", "PUT", f"{PATH}/auto-sync", {"json": {"keep_last": 3}}),
     Action("stop its schedule", "admin", "DELETE", f"{PATH}/auto-sync", {}),
     Action("remove a version", "admin", "DELETE", f"{PATH}/versions/v1.3.0", {}),

@@ -1,12 +1,14 @@
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import { type CredentialDraft, credentialKindFor } from "@/shared/lib/credentials";
 import { useMessages } from "@/shared/lib/i18n";
 import { CredentialField } from "@/shared/ui/credential-field";
 import { Field } from "@/shared/ui/field";
 import { FieldError } from "@/shared/ui/states/field-error";
-import type { Checked, usePrivateAccess } from "../../hooks/use-private-access";
+import type { AccessWay, Checked, usePrivateAccess } from "../../hooks/use-private-access";
 import { addMessages } from "../../messages/add";
-import { LibraryLink } from "../add-library-link";
+import { TakenLinks } from "../add-library-link";
+import { AccessWays } from "./access-ways";
 
 function RepoFound({ checked }: { checked: Checked | undefined }) {
   const t = useMessages(addMessages).address;
@@ -47,56 +49,97 @@ function HostKey({ fingerprint }: { fingerprint: string }) {
   );
 }
 
-/** Opt in to a token or deploy key; the kind follows the address (https or ssh). */
-function PrivateAccess({
-  open,
+/** The secret's box; without an address that says which one, what such an address looks like. */
+function SecretAccess({
   url,
   draft,
   error,
-  onOpen,
   onChange,
 }: {
-  open: boolean;
   url: string;
   draft: CredentialDraft;
   error: string | undefined;
-  onOpen: (open: boolean) => void;
   onChange: (draft: CredentialDraft) => void;
 }) {
   const t = useMessages(addMessages).address;
   const kind = credentialKindFor(url);
+  if (kind) {
+    return (
+      <div className="fade-in">
+        <CredentialField
+          id="credential"
+          kind={kind}
+          draft={draft}
+          error={error}
+          onChange={onChange}
+        />
+      </div>
+    );
+  }
+  return (
+    <div id="credential" tabIndex={-1} className="fade-in text-body outline-none">
+      {error ? (
+        <FieldError id="credential-error">{error}</FieldError>
+      ) : (
+        <p className="text-muted-foreground">{t.privateNeedsAddress}</p>
+      )}
+    </div>
+  );
+}
+
+/** Opt in to a private repository: the GitHub App where it applies, else a token or deploy key. */
+function PrivateAccess({
+  access,
+  url,
+  error,
+  install,
+  connect,
+  onOpen,
+  onChoose,
+  onChange,
+}: {
+  access: ReturnType<typeof usePrivateAccess>;
+  url: string;
+  error: string | undefined;
+  install: boolean;
+  connect: ReactNode;
+  onOpen: (open: boolean) => void;
+  onChoose: (way: AccessWay) => void;
+  onChange: (draft: CredentialDraft) => void;
+}) {
+  const t = useMessages(addMessages).address;
+  const way = access.wayFor(url);
   return (
     <div className="flex flex-col gap-3">
       <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 self-start text-body font-medium md:min-h-8">
         <input
           id="private"
           type="checkbox"
-          checked={open}
+          checked={access.open}
           onChange={(e) => onOpen(e.target.checked)}
           className="size-4 cursor-pointer accent-primary"
         />
         {t.private}
       </label>
-      {open &&
-        (kind ? (
-          <div className="fade-in">
-            <CredentialField
-              id="credential"
-              kind={kind}
-              draft={draft}
-              error={error}
-              onChange={onChange}
-            />
-          </div>
-        ) : (
-          <div id="credential" tabIndex={-1} className="fade-in text-body outline-none">
-            {error ? (
-              <FieldError id="credential-error">{error}</FieldError>
-            ) : (
-              <p className="text-muted-foreground">{t.privateNeedsAddress}</p>
-            )}
-          </div>
-        ))}
+      {access.open && access.offersWays(url) && (
+        <div className="fade-in">
+          <AccessWays
+            url={url}
+            way={way}
+            read={access.checked?.credential?.kind === "github_app"}
+            error={error}
+            install={install}
+            place={access.place}
+            asking={access.asking}
+            another={access.hasApps}
+            connect={access.needsApp ? (connect ?? null) : undefined}
+            onChoose={onChoose}
+          />
+        </div>
+      )}
+      {access.open && way === "secret" && (
+        <SecretAccess url={url} draft={access.draft} error={error} onChange={onChange} />
+      )}
     </div>
   );
 }
@@ -109,6 +152,9 @@ export function AddressStep({
   alertId,
   access,
   accessError,
+  install,
+  connect,
+  picker,
   checked,
   onEdit,
   onAccessChanged,
@@ -120,6 +166,12 @@ export function AddressStep({
   alertId: string | undefined;
   access: ReturnType<typeof usePrivateAccess>;
   accessError: string | undefined;
+  /** `accessError` is fixed by installing the GitHub App on the repository. */
+  install: boolean;
+  /** Connects a GitHub App in this form, for when none can read the repository. */
+  connect: ReactNode;
+  /** Another way to fill the address in. */
+  picker: ReactNode;
   checked: Checked | undefined;
   onEdit: (url: string) => void;
   /** `restart`: what was checked no longer holds, so the form goes back to the check. */
@@ -138,19 +190,25 @@ export function AddressStep({
         placeholder="https://github.com/SirCypkowskyy/acme-payments"
         value={url}
         error={error}
-        errorAction={taken ? <LibraryLink id={taken} /> : undefined}
+        errorAction={taken ? <TakenLinks id={taken} /> : undefined}
         alertId={alertId}
         hint={error ? undefined : t.hint}
         onChange={(e) => onEdit(e.target.value)}
       />
+      {picker}
       <PrivateAccess
-        open={access.open}
+        access={access}
         url={url}
-        draft={access.draft}
         error={accessError}
+        install={install}
+        connect={connect}
         onOpen={(open) => {
           access.setOpen(open);
           onAccessChanged(Boolean(checked && (open || checked.credential)));
+        }}
+        onChoose={(way) => {
+          access.choose(way);
+          onAccessChanged(Boolean(checked));
         }}
         onChange={(draft) => {
           access.setDraft(draft);

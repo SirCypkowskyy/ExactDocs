@@ -94,7 +94,7 @@ async def instance(tmp_path: Path) -> Instance:
             (b"\x89PNG\x00\xff",),
         )
         db.execute(
-            "INSERT INTO ingestion_library_credentials VALUES ('/acme/x', ?)",
+            "INSERT INTO ingestion_library_credentials (library, sealed) VALUES ('/acme/x', ?)",
             (FernetSecretBox.from_secret(KEY, purpose=CREDENTIALS_KEY_PURPOSE).seal("token"),),
         )
     return Instance(settings=settings, database=database)

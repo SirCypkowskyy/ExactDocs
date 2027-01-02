@@ -9,7 +9,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.identity.adapters.driving import http as identity_http
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.identity.dtos import AccountSummary
-from exactdocs.identity.models import Role
+from exactdocs.identity.models import Role, hash_token
 from exactdocs.ingestion.adapters.driving import http as ingestion_http
 from exactdocs_kernel import ForbiddenError
 
@@ -46,6 +46,7 @@ def include_library_routers(
     *,
     current_caller: identity_http.CurrentCaller,
     require_session: Callable[[Request], Awaitable[None]],
+    session_caller: identity_http.CurrentCaller,
 ) -> None:
     """Add the routes that add, change and remove libraries, and read their jobs.
 
@@ -54,7 +55,28 @@ def include_library_routers(
         container: The wired application.
         current_caller: The dependency that names the calling account (session or API token).
         require_session: The dependency that refuses an API token.
+        session_caller: The dependency that names the account signed in with a session.
     """
+    admin_only = identity_http.build_operator(
+        caller=session_caller, action="reads repositories with the GitHub App"
+    )
+
+    async def admin_session(request: Request) -> str:
+        """Let only an ``admin`` signed in with a session cookie through, and name the session.
+
+        Args:
+            request: The HTTP request, for its session cookie.
+
+        Returns:
+            The account and a hash of its session: the same for the same browser until it signs
+            out, and of no use to sign in with. Someone signed in without a session cookie, as
+            through Cloudflare Access, has the same one in every browser: that of their account.
+        """
+        token = request.cookies.get(SESSION_COOKIE)
+        account = await session_caller(request, token)
+        await admin_only(account)
+        return f"{account.id}:{hash_token(token or '')}"
+
     protected.include_router(
         ingestion_http.build_router(
             get_job=container.ingestion.get_job,
@@ -68,10 +90,12 @@ def include_library_routers(
             add_library=container.ingestion.add_library,
             add_version=container.ingestion.add_version,
             require_session=require_session,
+            require_admin_session=admin_session,
             remove_version=container.ingestion.remove_version,
             remove_library=container.ingestion.remove_library,
             sync_library=container.ingestion.sync_library,
             reimport_version=container.ingestion.reimport_version,
+            replace_credential=container.ingestion.replace_credential,
             tag_article=container.ingestion.tag_article,
             update_library_settings=container.ingestion.update_library_settings,
             plan_sources=container.ingestion.plan_sources,
@@ -82,6 +106,19 @@ def include_library_routers(
             ),
             cancel_job=container.ingestion.cancel_job,
             caller_name=_username_of(current_caller),
+        )
+    )
+    protected.include_router(
+        ingestion_http.build_github_app_router(
+            check_app_installation=container.ingestion.check_app_installation,
+            connect_github_app=container.ingestion.connect_github_app,
+            finish_github_app_setup=container.ingestion.finish_github_app_setup,
+            list_app_repositories=container.ingestion.list_app_repositories,
+            get_library_installation_page=container.ingestion.get_library_installation_page,
+            list_github_apps=container.ingestion.list_github_apps,
+            remove_github_app=container.ingestion.remove_github_app,
+            start_github_app_setup=container.ingestion.start_github_app_setup,
+            admin_session=admin_session,
         )
     )
 

@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LibraryBig,
   type LucideIcon,
+  Plug,
   ScrollText,
   Search,
   ShieldCheck,
@@ -25,6 +26,7 @@ type To =
   | "/leaderboard"
   | "/overview"
   | "/ai"
+  | "/github-app"
   | "/users"
   | "/access-log";
 
@@ -93,6 +95,13 @@ export const groups = (t: Nav): Group[] => [
         motion: "pop",
       },
       { to: "/ai", label: t.ai, description: t.aiHint, icon: Cpu, motion: "pop" },
+      {
+        to: "/github-app",
+        label: t.githubApp,
+        description: t.githubAppHint,
+        icon: Plug,
+        motion: "pop",
+      },
       { to: "/users", label: t.users, description: t.usersHint, icon: Users, motion: "pop" },
       {
         to: "/access-log",

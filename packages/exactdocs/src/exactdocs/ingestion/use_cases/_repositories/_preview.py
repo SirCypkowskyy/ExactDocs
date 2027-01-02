@@ -5,7 +5,11 @@ from dataclasses import dataclass
 from exactdocs.ingestion.constants import MAX_PREVIEW_FILES
 from exactdocs.ingestion.dtos import PreviewRepositoryCommand, RepositoryPreview
 from exactdocs.ingestion.models import PathSelection, RepositoryUrl, resolve_ref
-from exactdocs.ingestion.ports.driven import GitRemote, RepositoryTree
+from exactdocs.ingestion.ports.driven import (
+    GitHubApp,
+    GitRemote,
+    RepositoryTree,
+)
 from exactdocs.ingestion.use_cases._credentials import checked_credential
 from exactdocs.ingestion.use_cases._repositories._context7 import (
     context7_out,
@@ -23,6 +27,8 @@ class PreviewRepositoryUseCase:
     """Lists a repository's refs."""
     tree: RepositoryTree
     """Lists a commit's files and reads its ``context7.json``."""
+    github_app: GitHubApp
+    """Reads repositories when the client chose the instance's GitHub App."""
 
     async def __call__(self, command: PreviewRepositoryCommand) -> RepositoryPreview:
         """Validate, pin the ref, list the commit's tree and apply the selection to it.
@@ -40,7 +46,7 @@ class PreviewRepositoryUseCase:
             The matching files, the paths applied and the ``context7.json`` found.
         """
         repository = RepositoryUrl.parse(command.url)
-        credential = checked_credential(command.credential, repository)
+        credential = await checked_credential(command.credential, repository, self.github_app)
         selection = PathSelection.of(command.include_paths, command.exclude_paths)
         refs = await self.remote.list_refs(repository, credential=credential)
         resolved = resolve_ref(refs, command.ref)

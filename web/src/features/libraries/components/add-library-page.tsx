@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useLanguage } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { FormAlert } from "@/shared/ui/form-alert";
@@ -7,6 +8,8 @@ import { ADD_ALERT_ID } from "../constants";
 import { useAddForm } from "../hooks/use-add-form";
 import { addMessages } from "../messages/add";
 import type { AddedLibrary } from "../model/add-library";
+import { type ConnectInPlace, connectFor } from "../model/connect-app";
+import { keepAddress } from "../model/kept-address";
 import { AddressStep } from "./add/address-step";
 import { CheckedFields } from "./add/checked-fields";
 import { AddFrame, FormActions } from "./add/frame";
@@ -26,12 +29,24 @@ function useAddPhase(added: AddedLibrary | undefined, checked: boolean): AddPhas
   return jobState === "failed" || jobState === "cancelled" ? jobState : "import";
 }
 
-export function AddLibraryPage() {
+/** The add form. */
+export function AddLibraryPage({
+  operator = false,
+  connectApp,
+  picker,
+}: {
+  /** An instance admin, who may use the instance's GitHub Apps. */
+  operator?: boolean;
+  /** Connects an app right in the form, for when none can read the repository. */
+  connectApp?: (props: ConnectInPlace) => ReactNode;
+  /** Offers known repositories beside the address box; each is private or not. */
+  picker?: ((onPick: (url: string, isPrivate: boolean) => void) => ReactNode) | undefined;
+}) {
   const language = useLanguage();
   const t = addMessages[language];
   const heading = usePageTitle(t.title);
-  const form = useAddForm(language);
-  const { added, addedEarlier, problem, url, errors, taken, access, checked } = form;
+  const form = useAddForm(language, operator);
+  const { added, addedEarlier, problem, url, errors, taken, install, access, checked } = form;
   const { edit, accessChanged, clear, focusAfterRender, preview, older, submit, reset } = form;
   const phase = useAddPhase(added, Boolean(checked));
 
@@ -59,6 +74,16 @@ export function AddLibraryPage() {
             alertId={problem?.message ? ADD_ALERT_ID : undefined}
             access={access}
             accessError={errors.credential}
+            install={install}
+            connect={connectApp?.({
+              ...connectFor(url, access.place),
+              onLeave: () => keepAddress(url, true),
+              onConnected: () => {
+                accessChanged(false);
+                focusAfterRender(() => document.getElementById("credential"));
+              },
+            })}
+            picker={checked ? undefined : picker?.(form.pick)}
             checked={checked}
             onEdit={edit}
             onAccessChanged={accessChanged}
@@ -83,7 +108,11 @@ export function AddLibraryPage() {
             />
           )}
 
-          <FormActions pending={form.pending} checked={Boolean(checked)} />
+          <FormActions
+            pending={form.pending}
+            checked={Boolean(checked)}
+            waiting={access.open && access.needsApp}
+          />
         </form>
       )}
     </AddFrame>

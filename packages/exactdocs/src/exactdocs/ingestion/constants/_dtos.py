@@ -16,8 +16,9 @@ ERROR_CODE: Final[str] = (
 )
 """Description of a job's ``error_code`` field."""
 _CREDENTIAL_DESCRIPTION: Final[str] = (
-    "A token (https URL) or deploy key (ssh URL) for a private repository. It is stored "
-    "encrypted, offered only to the repository's own host and never returned."
+    "A token (https URL) or deploy key (ssh URL) for a private repository, or `github_app` to "
+    "read it with the instance's GitHub App (instance admins only). It is stored encrypted, "
+    "offered only to the repository's own host and never returned."
 )
 """Description of the credential a private repository is added with."""
 _CONTEXT7: Final[str] = (

@@ -31,7 +31,7 @@ export function useSyncStates(): SyncStates {
   const query = useQuery(latestJobsQueryOptions());
   const importing = useRef(new Set<string>());
   useEffect(() => {
-    const now = new Set((query.data ?? []).filter(isLive).map((j) => j.library));
+    const now = new Set((query.data?.jobs ?? []).filter(isLive).map((j) => j.library));
     if ([...importing.current].some((id) => !now.has(id))) {
       void queryClient.invalidateQueries({ queryKey: librariesKeys.list() });
       // A finished import may have changed what an open browse page shows.
@@ -42,8 +42,10 @@ export function useSyncStates(): SyncStates {
   const { data, error, isError, refetch } = query;
   const syncs = useMemo(() => {
     const byLibrary = new Map<string, LatestJob[]>();
-    for (const j of data ?? []) byLibrary.set(j.library, [...(byLibrary.get(j.library) ?? []), j]);
-    return new Map([...byLibrary].map(([id, jobs]) => [id, syncOf(jobs)]));
+    for (const j of data?.jobs ?? [])
+      byLibrary.set(j.library, [...(byLibrary.get(j.library) ?? []), j]);
+    const lost = new Set(data?.no_access);
+    return new Map([...byLibrary].map(([id, jobs]) => [id, syncOf(jobs, lost.has(id))]));
   }, [data]);
   const kinds = [...syncs.values()].map((s) => s.kind);
   return {

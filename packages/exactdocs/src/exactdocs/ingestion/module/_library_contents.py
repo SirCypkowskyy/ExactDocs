@@ -75,6 +75,7 @@ class LibraryContents:
                 switch=fallbacks.switch,
                 webhooks=fallbacks.webhooks,
                 deliveries=fallbacks.deliveries,
+                locks=fallbacks.library_locks,
                 access=access,
             ),
             tag_article=TagArticleUseCase(

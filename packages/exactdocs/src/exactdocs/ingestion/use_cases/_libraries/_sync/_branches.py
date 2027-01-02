@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from exactdocs.ingestion.constants import CHECKED_KINDS
 from exactdocs.ingestion.dtos import SyncedLibrary, SyncedVersion, SyncLibraryCommand
 from exactdocs.ingestion.errors import SyncFailedError, VersionImportingError
-from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobState
 from exactdocs.ingestion.models import (
     Access,
     Credential,
@@ -145,8 +145,8 @@ class SyncLibraryUseCase:
         busy = busy_refs(jobs)
         newest: dict[str, Job] = {}
         for job in jobs:
-            # A `push` job names its ref too, but says nothing about how the version fared.
-            if job.version and job.kind != JobKind.PUSH:
+            # As in `list_latest`: an `embed` or `push` job says nothing about how the sync fared.
+            if job.version and job.kind in IMPORT_KINDS:
                 newest.setdefault(job.version, job)
         tips: dict[tuple[RefKind, str], str] = {}
         if checked:

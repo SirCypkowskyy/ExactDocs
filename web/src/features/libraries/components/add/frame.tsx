@@ -9,11 +9,23 @@ import { type AddPhase, AddSteps } from "../add-steps";
 
 /* What stands around the add form: the title, the steps and the buttons. */
 
+interface Actions {
+  pending: boolean;
+  checked: boolean;
+  /** Something above has to be done first, and its button is the main one. */
+  waiting: boolean;
+}
+
 /** `aria-disabled` while busy keeps focus on the button; the submit handler ignores repeats. */
-function SubmitButton({ pending, checked }: { pending: boolean; checked: boolean }) {
+function SubmitButton({ pending, checked, waiting }: Actions) {
   const t = useMessages(addMessages);
   return (
-    <Button type="submit" pending={pending} className="min-w-36">
+    <Button
+      type="submit"
+      variant={waiting ? "outline" : "default"}
+      pending={pending}
+      className="min-w-36"
+    >
       {checked ? (
         <Plus aria-hidden="true" data-icon-motion="turn" />
       ) : (
@@ -24,7 +36,7 @@ function SubmitButton({ pending, checked }: { pending: boolean; checked: boolean
   );
 }
 
-export function FormActions({ pending, checked }: { pending: boolean; checked: boolean }) {
+export function FormActions(actions: Actions) {
   const c = useMessages(common);
   return (
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -32,7 +44,7 @@ export function FormActions({ pending, checked }: { pending: boolean; checked: b
         <X aria-hidden="true" data-icon-motion="turn" />
         {c.cancel}
       </Link>
-      <SubmitButton pending={pending} checked={checked} />
+      <SubmitButton {...actions} />
     </div>
   );
 }

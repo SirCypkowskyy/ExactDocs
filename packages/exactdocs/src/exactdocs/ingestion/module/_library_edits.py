@@ -10,7 +10,6 @@ from exactdocs.ingestion.ports.driven import (
     GitRemote,
     JobRepository,
     LibraryIds,
-    LibraryLocks,
     LibrarySettingsStore,
     NewLibraries,
     RepositoryTree,
@@ -30,7 +29,6 @@ from exactdocs.ingestion.use_cases import (
     GetLibraryAccessUseCase,
     ReimportVersionUseCase,
     SyncLibraryUseCase,
-    TagLocks,
     UpdateLibrarySettingsUseCase,
 )
 from exactdocs_kernel import Clock
@@ -69,13 +67,12 @@ class LibraryEdits:
         libraries: NewLibraries,
         tree: RepositoryTree | None,
         settings: LibrarySettingsStore | None,
-        settings_locks: LibraryLocks | None,
     ) -> Self:
         """Build the ports; settings edits and added versions share one store and its locks.
 
         Args:
             remote: Lists a repository's refs.
-            fallbacks: The shared adapters: sources and credentials are read here.
+            fallbacks: The shared adapters: sources, credentials and the libraries' locks.
             jobs: Where jobs are stored.
             clock: Tells the time.
             enqueue_job: Queues the imports.
@@ -86,15 +83,13 @@ class LibraryEdits:
             libraries: Where new libraries go.
             tree: Reads context7.json on add; None: it is not read.
             settings: Where edited settings are stored; None: no library can be edited.
-            settings_locks: Order the settings edits of one library; local to this process
-                by default.
 
         Returns:
             The ports.
         """
         store = settings or NoSettings()
-        locks = settings_locks or TagLocks()
-        sources, vault = fallbacks.sources, fallbacks.vault
+        locks = fallbacks.library_locks
+        sources, vault, github_app = fallbacks.sources, fallbacks.vault, fallbacks.github_app
         return cls(
             add_library=AddLibraryUseCase(
                 access=access,
@@ -103,6 +98,7 @@ class LibraryEdits:
                 libraries=libraries,
                 enqueue_job=enqueue_job,
                 vault=vault,
+                github_app=github_app,
                 tree=tree,
             ),
             # Edits and retries take turns under one lock.
@@ -114,6 +110,7 @@ class LibraryEdits:
                 jobs=jobs,
                 enqueue_job=enqueue_job,
                 vault=vault,
+                github_app=github_app,
                 access=access,
             ),
             update_library_settings=UpdateLibrarySettingsUseCase(
@@ -143,6 +140,6 @@ class LibraryEdits:
                 access=access,
             ),
             get_library_access=GetLibraryAccessUseCase(
-                vault=vault, library_ids=library_ids, access=access
+                vault=vault, sources=sources, library_ids=library_ids, access=access
             ),
         )

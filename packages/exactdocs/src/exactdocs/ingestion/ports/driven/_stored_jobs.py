@@ -1,4 +1,4 @@
-"""The reads of the job repository."""
+"""The reads of the job repository, and what a running job reports to it."""
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -10,6 +10,7 @@ from exactdocs.ingestion.models import (
     JobDayCount,
     JobFilter,
     JobId,
+    ProblemCode,
 )
 from exactdocs_kernel import Sort, SortValue
 
@@ -127,12 +128,14 @@ class StoredJobs(Protocol):
         ...
 
     async def list_latest(self) -> Sequence[Job]:
-        """Return the newest job of every (library, version), ordered by library and version.
+        """Return the newest ``import`` or ``refresh`` job of every (library, version).
 
-        ``push`` jobs are left out: they name a ref but say nothing about how its version fared.
+        Any other kind is left out before the newest is chosen: a later ``embed`` or ``push`` says
+        nothing about how the version's last sync fared.
 
         Returns:
-            One job per pair; the jobs without a version count as one pair per library.
+            One job per pair, ordered by library and version; the jobs without a version count as
+            one pair per library.
         """
         ...
 
@@ -169,5 +172,46 @@ class StoredJobs(Protocol):
 
         Returns:
             The queued jobs.
+        """
+        ...
+
+
+class JobProgress(Protocol):
+    """What a running job reports to; stored soon (not at every call), and at the job's end."""
+
+    async def report(self, *, done: int, total: int) -> None:
+        """``done`` of ``total`` files processed.
+
+        Args:
+            done: Files processed so far.
+            total: Files to process in all.
+        """
+        ...
+
+    async def problem(self, path: str, code: ProblemCode, reason: str) -> None:
+        """Record a problem with a file (skipped or imported with a note); the job goes on.
+
+        Args:
+            path: The file's repository path.
+            code: What kind of problem it is.
+            reason: What happened, in words for users.
+        """
+        ...
+
+    async def chunking(self, *, chunked: int, reused: int) -> None:
+        """``chunked`` articles were cut into chunks, ``reused`` took the chunks stored before.
+
+        Args:
+            chunked: Articles cut into chunks by this import.
+            reused: Articles whose chunks were already stored under the same chunking.
+        """
+        ...
+
+    async def parsing(self, *, parsed: int, taken: int) -> None:
+        """Record how many articles were parsed and how many taken as an import stored them.
+
+        Args:
+            parsed: Articles parsed by this import.
+            taken: Articles whose parsed text an earlier import stored, taken as they were.
         """
         ...

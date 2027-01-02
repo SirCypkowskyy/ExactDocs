@@ -71,6 +71,13 @@ class RepositoryUrl:
         return urlsplit(self.url).netloc.rpartition("@")[2].lower()
 
     @property
+    def owner_and_name(self) -> tuple[str, str]:
+        """The last two path segments as the URL spells them, without ``.git``."""
+        scp = None if "://" in self.url else _SCP_LIKE.fullmatch(self.url)
+        *_, owner, name = _segments(scp["path"] if scp else urlsplit(self.url).path)
+        return owner, _GIT_SUFFIX.sub("", name)
+
+    @property
     def credential_scope(self) -> str:
         """``scheme://host[:port]``, lower-case: the only place a credential may be offered."""
         scheme = self.transport or urlsplit(self.url).scheme.lower()  # never ``None://``

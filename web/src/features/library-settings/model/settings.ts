@@ -29,6 +29,8 @@ export interface Problem extends Failure {
   /** The way out is another part of this page (a refused version is a branch to re-sync). */
   jump?: { href: `#${string}`; label: string };
   link?: { href: "/sign-in" | "/setup"; label: string };
+  /** Installing the GitHub App on the repository fixes it: link to the app's page on GitHub. */
+  install?: boolean;
   /** Asking again would get the same answer (a moved tag moved back): offer no retry. */
   final?: boolean;
 }

@@ -14,7 +14,7 @@
 | Method | Path | Purpose | Caller or role |
 |---|---|---|---|
 | `GET` | `/jobs` | list jobs | readable libraries |
-| `GET` | `/jobs/latest` | the newest job of every library version | readable libraries |
+| `GET` | `/jobs/latest` | the newest sync of every library version | readable libraries |
 | `GET` | `/jobs/{id}` | one job | `viewer` |
 | `POST` | `/jobs/{id}/cancel` | cancel a job | `contributor` |
 | `GET` | `/libraries/{owner}/{repo}/jobs` | one library's jobs, newest first | `viewer` |
@@ -99,10 +99,14 @@ An `embed` job embeds one version with the instance's embedding model.
 
 ## The newest jobs
 
-`GET /jobs/latest` is the newest job of every library version in one call (`{"jobs": [...]}`),
+`GET /jobs/latest` is the newest sync of every library version in one call (`{"jobs": [...], "no_access": [...]}`),
 with `skipped` instead of the problem list.
 
-- A `push` job never counts; its outcome shows through the sync it queued.
+- Only syncs (`import` and `refresh` jobs) count: a later job of another kind (`embed`, `retag`, ...)
+  does not hide them, and the outcome of a `push` shows through the sync it queued.
+- `no_access` names the libraries among them that a GitHub App read which is not connected any more:
+  they keep what was imported, and no sync of theirs can succeed. Only the connected apps are looked
+  at; an app deleted or uninstalled on GitHub shows as the error of the next sync.
 - The library list uses it to show freshness and sync errors without a request per library.
 
 `GET /libraries/{owner}/{repo}/jobs` pages one library's jobs, newest first.

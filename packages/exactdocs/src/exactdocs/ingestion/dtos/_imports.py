@@ -132,6 +132,20 @@ class AddVersionCommand(AddVersionBody):
     """Replace include paths for a retry before the library has an imported version."""
 
 
+class ReplaceCredentialBody(Dto):
+    """The request body of replacing a library's credential; the library is in the path."""
+
+    credential: CredentialIn = Field(description=_CREDENTIAL_DESCRIPTION)
+    """The new credential; its schema description is ``_CREDENTIAL_DESCRIPTION``."""
+
+
+class ReplaceCredentialCommand(ReplaceCredentialBody):
+    """Read an existing library's repository with another credential from now on."""
+
+    library: str = Field(min_length=1, max_length=200)
+    """The canonical `/owner/repo`."""
+
+
 class AddedVersion(_PinnedImport):
     """The existing library, the commit the new version's ref was pinned to, and its import."""
 

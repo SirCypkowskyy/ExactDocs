@@ -5,6 +5,7 @@ import {
   hostKeyChanged,
   refusedCredential,
 } from "@/shared/lib/credentials";
+import { explainGitHubApp } from "@/shared/lib/github-app/refusals";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import {
@@ -34,6 +35,9 @@ export type PreviewCommand = components["schemas"]["PreviewRepositoryCommand"];
 
 export type AddedVersion = components["schemas"]["AddedVersion"];
 
+/** The app a repository is, or can be, read with, as GitHub has it now. */
+export type AppPlace = components["schemas"]["AppInstallationOut"];
+
 /** Where a failed request belongs in the form: next to the field it is about, else the alert. */
 export type AddField = "url" | "credential" | "id" | "ref" | "paths" | "tags";
 
@@ -43,6 +47,8 @@ export interface AddProblem extends Failure {
   link?: { href: "/sign-in" | "/setup"; label: string };
   /** The library this repository already is (`/owner/repo`): the field links to it. */
   library?: string;
+  /** Installing the GitHub App on the repository fixes it: link to the app's page on GitHub. */
+  install?: boolean;
 }
 
 /** The refusals in the language the UI speaks; model code takes it from the component. */
@@ -94,16 +100,20 @@ const generic: (what: string, error: unknown, language: Language) => AddProblem 
 /**
  * The address step: what to tell a person who pasted a URL that does not work. `sent` is the
  * kind of credential the request carried, if any: a refused login means something else then.
+ * `offersApp`: the form lets the person choose the GitHub App for this address.
  */
 export function explainCheckError(
   error: unknown,
   sent?: CredentialKind,
   language: Language = currentLanguage(),
+  offersApp = false,
 ): AddProblem {
   const t = errorsIn(language);
   if (!(error instanceof HttpError)) return generic(t.checkFailed, error, language);
   const gone = session(error, language);
   if (gone) return gone;
+  const app = explainGitHubApp(error, language);
+  if (app) return { field: "credential", ...app };
   switch (error.code) {
     case "invalid_repository_url":
       return { field: "url", message: t.invalidUrl };
@@ -112,7 +122,7 @@ export function explainCheckError(
     case "repository_auth_required":
       return sent
         ? { field: "credential", message: refusedCredential(sent, language) }
-        : { field: "credential", message: t.authRequired };
+        : { field: "credential", message: offersApp ? t.authRequiredOrApp : t.authRequired };
     case "invalid_credential":
       return { field: "credential", message: explainInvalidCredential(error.message, language) };
     case "host_key_changed":
@@ -143,6 +153,8 @@ export function explainAddError(
   if (!(error instanceof HttpError)) return generic(failed, error, language);
   const gone = session(error, language);
   if (gone) return gone;
+  const app = explainGitHubApp(error, language);
+  if (app) return { field: "credential", ...app };
   const t = errorsIn(language);
   switch (error.code) {
     case "preview_busy":
@@ -232,4 +244,16 @@ export function explainOlderVersionError(
   // Offline, a busy or failing server: worth another go. A refusal about the tag itself is not.
   const retry = !(error instanceof HttpError) || error.status >= 500 || error.status === 429;
   return { message: explainAddError(error, tag, undefined, language, "").message, retry };
+}
+
+/**
+ * Whose repository a whole address names, and its name (`acme` and `payments` of
+ * `https://host/acme/payments.git`); nothing for one that is not whole, or holds a secret.
+ */
+export function ownerAndName(url: string): { owner: string; name: string } | undefined {
+  if (!URL.canParse(url.trim())) return undefined;
+  const { pathname, username, password } = new URL(url.trim());
+  const [owner, last] = pathname.split("/").filter(Boolean);
+  const name = last?.replace(/\.git$/, "");
+  return owner && name && !username && !password ? { owner, name } : undefined;
 }

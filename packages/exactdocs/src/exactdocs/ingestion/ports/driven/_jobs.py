@@ -1,4 +1,4 @@
-"""Where jobs are stored, who queues and sees them, and what runs and reports them."""
+"""Where jobs are stored, who queues and sees them, what runs them, and the scheduled checks."""
 
 from collections.abc import Collection, Sequence
 from datetime import datetime
@@ -6,12 +6,12 @@ from typing import Protocol
 
 from exactdocs.ingestion.models import (
     Access,
+    AutoSync,
     EmbeddedBatch,
     EmbedPlan,
     Job,
     JobId,
     Person,
-    ProblemCode,
     VersionToEmbed,
 )
 from exactdocs.ingestion.ports.driven._stored_jobs import StoredJobs
@@ -95,47 +95,6 @@ class Requester(Protocol):
         Returns:
             Their account, or ``None`` when no person asked (the instance's own work, a webhook,
             the command line).
-        """
-        ...
-
-
-class JobProgress(Protocol):
-    """What a running job reports to; stored soon (not at every call), and at the job's end."""
-
-    async def report(self, *, done: int, total: int) -> None:
-        """``done`` of ``total`` files processed.
-
-        Args:
-            done: Files processed so far.
-            total: Files to process in all.
-        """
-        ...
-
-    async def problem(self, path: str, code: ProblemCode, reason: str) -> None:
-        """Record a problem with a file (skipped or imported with a note); the job goes on.
-
-        Args:
-            path: The file's repository path.
-            code: What kind of problem it is.
-            reason: What happened, in words for users.
-        """
-        ...
-
-    async def chunking(self, *, chunked: int, reused: int) -> None:
-        """``chunked`` articles were cut into chunks, ``reused`` took the chunks stored before.
-
-        Args:
-            chunked: Articles cut into chunks by this import.
-            reused: Articles whose chunks were already stored under the same chunking.
-        """
-        ...
-
-    async def parsing(self, *, parsed: int, taken: int) -> None:
-        """Record how many articles were parsed and how many taken as an import stored them.
-
-        Args:
-            parsed: Articles parsed by this import.
-            taken: Articles whose parsed text an earlier import stored, taken as they were.
         """
         ...
 
@@ -252,5 +211,74 @@ class AccessPolicy(Protocol):
         Args:
             library: The library ID.
             private: Whether it is.
+        """
+        ...
+
+
+class ScheduleSwitch(Protocol):
+    """Turns the scheduled check's tick on or off: with no schedule, nothing is written."""
+
+    async def turn(self, *, on: bool) -> None:
+        """Make the tick run (``on``) or stop; best effort, never raises.
+
+        The worker sets it again from the stored schedules when it starts.
+
+        Args:
+            on: True makes the tick run, False stops it.
+        """
+        ...
+
+
+class AutoSyncStore(Protocol):
+    """Where the libraries' scheduled checks are kept (``AutoSync``, one per library)."""
+
+    async def get(self, library: str) -> AutoSync | None:
+        """Return the library's schedule, or ``None`` when it is not checked on its own.
+
+        Args:
+            library: The library ID.
+
+        Returns:
+            The schedule, or ``None``.
+        """
+        ...
+
+    async def save(self, auto_sync: AutoSync) -> None:
+        """Store the schedule, replacing the library's earlier one.
+
+        Args:
+            auto_sync: The schedule.
+        """
+        ...
+
+    async def record_check(self, read: AutoSync, checked: AutoSync) -> bool:
+        """Store a check's result if the schedule is still the one it read; say whether it was.
+
+        ``checked``'s ``checked_at`` and ``last_error`` are stored in one atomic step only when
+        the stored ``revision`` and ``checked_at`` are ``read``'s: a schedule saved or removed
+        meanwhile is left alone.
+
+        Args:
+            read: The schedule as the check read it.
+            checked: The same schedule with the check's result.
+
+        Returns:
+            True when the result was stored.
+        """
+        ...
+
+    async def delete(self, library: str) -> None:
+        """Forget the library's schedule (nothing happens when it has none).
+
+        Args:
+            library: The library ID.
+        """
+        ...
+
+    async def list_all(self) -> Sequence[AutoSync]:
+        """Return every stored schedule, by library.
+
+        Returns:
+            The schedules.
         """
         ...

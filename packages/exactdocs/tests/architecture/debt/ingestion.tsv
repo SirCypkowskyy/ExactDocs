@@ -19,7 +19,6 @@ packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_svg_reading
 packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_sources_plan.py	single-importer	plan_sources	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_chunk_sets.py	single-importer	chunking_config_hash	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	class-helper	_has_passphrase	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	single-importer	check_credential_fits	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	single-importer	dump_credential	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	single-importer	load_credential	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_urls.py	class-helper	_host_kind	1	packages/exactdocs/src/exactdocs/ingestion/models.py
@@ -39,5 +38,5 @@ packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	sing
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	route_push	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	verify_webhook	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	webhook_provider	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	13	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	12	packages/exactdocs/src/exactdocs/ingestion/module.py
 packages/exactdocs/src/exactdocs/ingestion/module/_jobs/_handlers.py	builder-tuple	import_job	1	packages/exactdocs/src/exactdocs/ingestion/module.py

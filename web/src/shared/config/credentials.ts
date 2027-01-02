@@ -1,6 +1,9 @@
-import type { CredentialDraft } from "@/shared/lib/credentials";
+import type { Credential, CredentialDraft } from "@/shared/lib/credentials";
 
 export const EMPTY_CREDENTIAL: CredentialDraft = { secret: "", username: "" };
+
+/** The instance's GitHub App as the credential: one object, so a list asked with it is asked once. */
+export const GITHUB_APP: Credential = { kind: "github_app" };
 
 export const MAX_TOKEN = 4096;
 

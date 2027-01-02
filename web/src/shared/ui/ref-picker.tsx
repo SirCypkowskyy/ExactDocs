@@ -22,6 +22,8 @@ interface Props {
   url: string;
   /** A private repository's token or key: the list is asked for with it, outside the cache. */
   credential?: Credential | undefined;
+  /** The library that comes from `url`, for a list asked for with `credential`. */
+  library?: string | undefined;
   /**
    * Why there is no list to ask for (a private repository and no credential at hand): nothing is
    * requested and this is shown instead, with the box to type a version.
@@ -190,6 +192,7 @@ function Unavailable({
 export function RefPicker({
   url,
   credential,
+  library,
   unlisted,
   explainRefusal,
   choice,
@@ -208,7 +211,7 @@ export function RefPicker({
     error: listError,
     refetch,
     isFetching,
-  } = useRepositoryRefs(url, credential, !unlisted);
+  } = useRepositoryRefs(url, credential, !unlisted, library);
   const t = useMessages(messages).refs;
   // Without a list the only way to name a version is to type it, so the typed value must count.
   useEffect(() => {

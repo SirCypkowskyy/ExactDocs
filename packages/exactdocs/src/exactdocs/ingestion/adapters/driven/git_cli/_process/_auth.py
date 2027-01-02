@@ -3,14 +3,15 @@
 from dataclasses import dataclass, field
 from typing import Self
 
-from exactdocs.ingestion.models import Credential, RepositoryUrl
+from exactdocs.ingestion.errors import GitHubAppNotConfiguredError
+from exactdocs.ingestion.models import Credential, GitHubAppAccess, GitSecret, RepositoryUrl
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Auth:
     """A credential and the only host it may be offered to."""
 
-    credential: Credential = field(repr=False)
+    credential: GitSecret = field(repr=False)
     """The token or deploy key; never printed."""
     scope: str
     """`scheme://host[:port]`, lower-case."""
@@ -25,9 +26,13 @@ class Auth:
 
         Returns:
             The pair, or None without a credential.
+
+        Raises:
+            GitHubAppNotConfiguredError: The library is read with a GitHub App and none is
+                configured any more: with one, git is only ever given the token it issued.
         """
-        return (
-            None
-            if credential is None
-            else cls(credential=credential, scope=repository.credential_scope)
-        )
+        if credential is None:
+            return None
+        if isinstance(credential, GitHubAppAccess):
+            raise GitHubAppNotConfiguredError
+        return cls(credential=credential, scope=repository.credential_scope)

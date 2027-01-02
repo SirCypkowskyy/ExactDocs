@@ -1,9 +1,10 @@
 """``InMemoryCredentialVault``: credentials in a dict."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from exactdocs.ingestion.errors import CredentialsRequiredError
-from exactdocs.ingestion.models import Credential
+from exactdocs.ingestion.models import AppLibrary, Credential, GitHubAppAccess
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -62,3 +63,15 @@ class InMemoryCredentialVault:
             True when one is stored.
         """
         return library in self.credentials
+
+    async def read_by_apps(self) -> Sequence[AppLibrary]:
+        """Pick the credentials of GitHub Apps.
+
+        Returns:
+            The libraries they read, by ID.
+        """
+        return [
+            AppLibrary(library=library, scope=self.scopes.get(library, ""), access=kept)
+            for library, kept in sorted(self.credentials.items())
+            if isinstance(kept, GitHubAppAccess)
+        ]

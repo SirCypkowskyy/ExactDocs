@@ -144,6 +144,9 @@ class LatestJobs(Dto):
 
     jobs: list[LatestJob]
     """One job per (library, version); the jobs of a whole library count as one version."""
+    no_access: list[str]
+    """The libraries among them that a GitHub App read which is not connected any more: they keep
+    what was imported, and no sync of theirs can succeed."""
 
 
 type RequestedJobKind = Annotated[
