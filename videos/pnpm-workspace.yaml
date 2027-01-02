@@ -2,3 +2,4 @@ allowBuilds:
   esbuild: false # its binary comes as a package of its own
 overrides:
   semver@7.5.3: 7.8.6 # Remotion pins 7.5.3, which has GHSA-rfgr-cjwv-66j6
+  ws@8.23.0: 8.23.4 # Remotion pins 8.23.0, which has GHSA-25qv-j4h4-x525 and three more
